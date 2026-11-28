@@ -1,0 +1,371 @@
+<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Simulator Prior Art</title><style>
+:root{--bg:#fbfbf9;--fg:#1d1d1b;--mut:#6b6b66;--line:#e3e2dc;--acc:#2f5d8a;--card:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#161615;--fg:#e9e8e3;--mut:#a09f98;--line:#33322f;--acc:#86b4e0;--card:#1e1e1c}}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,sans-serif;margin:0;padding:24px 16px}
+main{max-width:980px;margin:0 auto}
+h1{font-size:26px;margin:.2em 0 .6em}h2{margin-top:1.8em;border-bottom:1px solid var(--line);padding-bottom:4px}
+h3{margin-top:1.4em;color:var(--acc)}
+a{color:var(--acc)}
+table{border-collapse:collapse;width:100%;margin:.6em 0;background:var(--card);font-size:14px}
+th,td{border:1px solid var(--line);padding:6px 9px;vertical-align:top;text-align:left}
+th{background:color-mix(in srgb,var(--acc) 10%,var(--card))}
+td:first-child{white-space:nowrap;font-weight:600;width:1%}
+blockquote{border-left:3px solid var(--acc);margin:1em 0;padding:.4em 1em;background:var(--card);color:var(--fg)}
+code{font-size:13px;background:color-mix(in srgb,var(--fg) 8%,transparent);padding:1px 4px;border-radius:3px}
+.meta{color:var(--mut);font-size:13px}
+</style></head><body><main><p class=meta>robot_models · built from the vault note <code>Robot Model Simulators — Off-the-Shelf Prior Art per Type (2026-11-28).md</code> · Claude Opus 5.5</p><h1>Robot Model Simulators — Off-the-Shelf Prior Art per Type (2026-11-28)</h1>
+<blockquote>
+<p><strong>Zach, 2026-11-28</strong></p>
+<p>"there are literally physics simulators already that do analytical simulation of robots.... I don't think we need to build any of these out. For each of our robot models please try to identify prior art for people who have already made analytical closed form simulators for them. ... Analytical, Physics Sim (How can we mock this in mujoco), Kinematics ... for a camera, that means for example being able I think to like just generate a depth image without having like mujoco"</p>
+</blockquote>
+<p>Origin of the question: <em>Daily Note - Nov 25 2026</em> (~L2985–2999): "if you look at pinnochio I think they already have like a closed form simulator". Nobody checked that until now.</p>
+<h2>Verdict</h2>
+<ul>
+<li><strong>You're right: almost nothing here needs building.</strong> Every one of the 12 <code>robot_models</code> types has stock parts for all three tiers. The only real gaps are listed at the bottom.</li>
+<li><strong>Pinocchio itself has no time-stepper.</strong> Its own examples use a 3-line loop (<code>aba</code> → <code>v += a·dt</code> → <code>pin.integrate</code>). For a simulator built on Pinocchio, use <strong>Jiminy</strong> (<code>pip install jiminy-py</code>, 1.8.13) or <strong>Simple</strong> (simple-robotics, not on PyPI). For open chains, <strong>Robotics Toolbox for Python</strong> <code>fdyn</code> (<code>pip install roboticstoolbox-python</code>, 1.5.0) integrates RNE with SciPy.</li>
+<li><strong>MuJoCo 3.11, which sim2real already pins, covers more than we thought.</strong> I checked both of these locally:</li>
+<li><strong><code>&lt;dcmotor&gt;</code></strong> covers servo/BLDC M0–M5: back-EMF, inductance, thermal R(T), cogging, LuGre, a moteus-style on-board PD/ff controller, and current and voltage saturation.</li>
+<li><strong><code>surfacevel</code></strong> gives a native moving belt surface for the conveyor.</li>
+<li><strong>The kinematic tier is a known pattern.</strong> ros2_control's <code>mock_components/GenericSystem</code> is "state = command, optional first-order lag". Copy its meaning; don't depend on ROS.</li>
+<li><strong>Cameras without MuJoCo:</strong> an Open3D <code>RaycastingScene</code> (pip, CPU) gives depth, geometry IDs and normals from meshes plus intrinsics. OpenCV <code>remap</code> adds lens distortion. Our own <code>isp.depth_pipeline</code> already adds the D4xx noise law σ = subpixel·z²/(fx·b).</li>
+<li><strong>What I undid:</strong> an agent built <code>pin_utils.forward_sim</code> (an aba + RK4 integrator) earlier today. I reverted it on bam_ws <code>origin/main</code> @ <code>c9014aeb5</code>. Undo the revert with <code>git revert c9014aeb5</code>.</li>
+<li><strong>One hand-written thing remains:</strong> the analytical pendulum ODE in sim2real <code>hardware/simple.py</code>, which was copied from like_keras <code>examples/hw_backends</code>. It's a 1-DOF teaching case, and RTB <code>fdyn</code> or Jiminy would replace it the day the analytical tier needs more than one degree of freedom.</li>
+</ul>
+<blockquote>
+<p><strong>Challenging the frame</strong></p>
+<p>"Analytical" splits in two. For chains, it means rigid-body ODEs, which come stock from Pinocchio, RTB, Drake and Jiminy. For servos, gearboxes and conveyors, each <em>ladder</em> rung's <code>equation</code> already is the closed form. What stock libraries add there is an executable copy you can use as an independent check: MuJoCo <code>dcmotor</code>, motulator, Modelica MSL via fmpy. So the job is wiring and cross-checking, not modelling. This fits your earlier settled call in <em>Q - What simulator should I use for BAM？</em> (MuJoCo behind a thin interface), and the "Never build: physics engine" column of the Aug sprint plan.</p>
+</blockquote>
+<h2>Per type</h2>
+<p>The three tiers below are Analytical, Physics sim (MuJoCo mock) and Kinematic.</p>
+<h3>Rigid-body chain (pendulum, UR5e, five-bar)</h3>
+<table>
+<thead>
+<tr>
+<th>Tier</th>
+<th>Off the shelf</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Analytical</td>
+<td><strong>Pinocchio</strong> <code>aba</code>/<code>rnea</code>/<code>crba</code>, plus <code>constraintDynamics</code> with proximal settings for closed loops like the five-bar (<a href="https://roboticsproceedings.org/rss17/p017.html">RSS'21</a>). Integrators: <strong>Jiminy</strong> (<a href="https://github.com/Wandercraft/jiminy">repo</a>), <strong>Simple</strong> (<a href="https://github.com/simple-robotics/simple">repo</a>), <strong>RTB</strong> <code>fdyn</code> (<a href="https://petercorke.github.io/robotics-toolbox-python/arm_dh.html">docs</a>), <strong>Drake</strong> <code>Simulator</code>.</td>
+</tr>
+<tr>
+<td>MuJoCo</td>
+<td><code>&lt;joint damping frictionloss armature&gt;</code> plus affine-PD <code>general</code> actuators. The <strong>UR5e</strong> is ready-made in <a href="https://github.com/google-deepmind/mujoco_menagerie">mujoco_menagerie</a>. For the <strong>five-bar</strong>, build two branches and close them with <code>&lt;equality&gt;&lt;connect&gt;</code>.</td>
+</tr>
+<tr>
+<td>Kinematic</td>
+<td>Pinocchio FK, RTB <code>fkine</code>/<code>ikine_LM</code>, ros2_control mock_components semantics.</td>
+</tr>
+</tbody>
+</table>
+<p>UR5e parameters: Universal Robots publishes DH, masses and CoMs (<a href="https://www.universal-robots.com/articles/ur/application-installation/dh-parameters-for-calculations-of-kinematics-and-dynamics/">UR article</a>). Treat them as nominal, because the URDF masses differ slightly from the article. Five-bar: the tools exist, but neither Pinocchio nor MuJoCo ships a five-bar example.</p>
+<h3>Gripper (Robotiq 2F-85)</h3>
+<table>
+<thead>
+<tr>
+<th>Tier</th>
+<th>Off the shelf</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Analytical</td>
+<td>No library. The datasheet's width and force curves are the stock part; they match the <code>finger_width_map</code> / <code>grip_force_map</code> vocabulary.</td>
+</tr>
+<tr>
+<td>MuJoCo</td>
+<td><a href="https://github.com/google-deepmind/mujoco_menagerie/tree/main/robotiq_2f85">menagerie robotiq_2f85</a>. It models the linkage with a <code>fixed</code> tendon and <code>&lt;equality&gt;&lt;connect&gt;</code>, uses one actuator, and sets <code>impratio=10</code>.</td>
+</tr>
+<tr>
+<td>Kinematic</td>
+<td>A width-only joint under mock semantics.</td>
+</tr>
+</tbody>
+</table>
+<h3>Conveyor</h3>
+<table>
+<thead>
+<tr>
+<th>Tier</th>
+<th>Off the shelf</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Analytical</td>
+<td>The lumped drive equation (J/r² + m_belt + m_load)·a = τG/r − F_c − c·v. Simscape's Translational Friction block is the reference definition. In Python: sympy.physics.mechanics plus <code>solve_ivp</code>. No Python part ships a belt drive.</td>
+</tr>
+<tr>
+<td>MuJoCo</td>
+<td><code>surfacevel</code> on a static geom for the ideal belt (verified on 3.11). A slide joint plus a <code>&lt;velocity&gt;</code> actuator for the drum and stretch rungs. Isaac Sim has a <a href="https://docs.isaacsim.omniverse.nvidia.com/latest/assets/asset_utilities/ext_isaacsim_asset_gen_conveyor.html">conveyor extension</a>.</td>
+</tr>
+<tr>
+<td>Kinematic</td>
+<td>Integrate the commanded speed and carry items by the same displacement. The Gazebo/ARIAC plugins do this.</td>
+</tr>
+</tbody>
+</table>
+<h3>Integrated servo (moteus + BLDC + gearbox)</h3>
+<table>
+<thead>
+<tr>
+<th>Tier</th>
+<th>Off the shelf</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Analytical</td>
+<td>The MuJoCo dcmotor maths (<a href="https://mujoco.readthedocs.io/en/latest/_static/dcmotor.pdf">technical note</a>). <strong>Modelica MSL</strong> <code>Rotational</code> (<code>ElastoBacklash</code>, <code>LossyGear</code>, <code>BearingFriction</code>), exported as an FMU and run with <strong>fmpy</strong>.</td>
+</tr>
+<tr>
+<td>MuJoCo</td>
+<td><code>&lt;dcmotor&gt;</code> (since 3.7): <code>motorconst</code>, <code>resistance</code>, <code>inductance</code>, <code>saturation</code>, <code>cogging</code>, <code>thermal</code>, <code>lugre</code>, and a <code>controller</code> (kp/ki/kd, Imax, vmax). Actuator <code>delay</code> covers latency. Training-time wrappers: <a href="https://mujocolab.github.io/mjlab/main/source/actuators.html">mjlab actuators</a>.</td>
+</tr>
+<tr>
+<td>Kinematic</td>
+<td>mock_components; Isaac Lab <code>IdealPDActuator</code>.</td>
+</tr>
+<tr>
+<td>M7 learned</td>
+<td>Actuator net (Hwangbo et al. 2019). Stock classes: Isaac Lab <code>ActuatorNetMLP</code>/<code>ActuatorNetLSTM</code>, mjlab <code>LearnedMlpActuator</code>.</td>
+</tr>
+</tbody>
+</table>
+<h3>BLDC motor</h3>
+<table>
+<thead>
+<tr>
+<th>Tier</th>
+<th>Off the shelf</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Analytical</td>
+<td><a href="https://aalto-electric-drives.github.io/motulator">motulator</a> (Aalto, pip). <a href="https://github.com/upb-lea/gym-electric-motor">gym-electric-motor</a> (pip).</td>
+</tr>
+<tr>
+<td>MuJoCo</td>
+<td><code>&lt;dcmotor&gt;</code> with <code>inductance</code>, <code>thermal</code> and <code>cogging</code>. Cogging has one harmonic per term, so several harmonics need summed terms.</td>
+</tr>
+<tr>
+<td>Kinematic</td>
+<td>An ideal torque source (<code>&lt;motor gear=Kt&gt;</code>).</td>
+</tr>
+</tbody>
+</table>
+<h3>Gearbox</h3>
+<table>
+<thead>
+<tr>
+<th>Tier</th>
+<th>Off the shelf</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Analytical</td>
+<td>Modelica <code>ElastoBacklash</code> / <code>LossyGear</code> via fmpy.</td>
+</tr>
+<tr>
+<td>MuJoCo</td>
+<td><code>gear</code> + <code>armature</code> + <code>frictionloss</code>/<code>damping</code>. Backlash: the dual-joint pattern; see <em>Simulating Gear Backlash — Prior Art and a MuJoCo Bake-off (2026-10-15)</em>.</td>
+</tr>
+<tr>
+<td>Kinematic</td>
+<td><code>out = in / N</code>. ros2_control <code>SimpleTransmission</code>.</td>
+</tr>
+</tbody>
+</table>
+<h3>FOC controller (moteus board)</h3>
+<table>
+<thead>
+<tr>
+<th>Tier</th>
+<th>Off the shelf</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Analytical</td>
+<td><strong>motulator</strong> (DC bus, PWM and sampling delay, current loops). <strong>gym-electric-motor</strong> + gem-control. The moteus Python library has no plant simulator.</td>
+</tr>
+<tr>
+<td>MuJoCo</td>
+<td><code>dyntype="filter"</code> or dcmotor <code>inductance</code> for current-loop lag; <code>saturation</code>, <code>vmax</code>, <code>Imax</code> for the ceiling; <code>delay</code> for latency; <code>forcerange</code> for the torque cap.</td>
+</tr>
+<tr>
+<td>Kinematic</td>
+<td>Torque = command.</td>
+</tr>
+</tbody>
+</table>
+<h3>Encoder</h3>
+<table>
+<thead>
+<tr>
+<th>Tier</th>
+<th>Off the shelf</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Analytical</td>
+<td>No library is needed: quantisation, noise and multi-turn wrap are one numpy line each. Simscape Incremental Shaft Encoder is the reference.</td>
+</tr>
+<tr>
+<td>MuJoCo</td>
+<td><code>jointpos</code>/<code>jointvel</code> sensors with <code>delay</code>/<code>interval</code>. MuJoCo stores sensor <code>noise</code> but doesn't apply it, and has no quantisation, so add both in post-processing.</td>
+</tr>
+<tr>
+<td>Kinematic</td>
+<td>Measured = true.</td>
+</tr>
+</tbody>
+</table>
+<h3>Camera (RGB)</h3>
+<table>
+<thead>
+<tr>
+<th>Tier</th>
+<th>Off the shelf</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Analytical / no engine</td>
+<td><a href="https://www.open3d.org/docs/release/tutorial/geometry/ray_casting.html">Open3D RaycastingScene</a> (pip, CPU). Colour needs a shading pass from the normals. nvdiffrast if a GPU is available. pyrender looks unmaintained. OpenCV <code>projectPoints</code>/<code>remap</code> for distortion.</td>
+</tr>
+<tr>
+<td>MuJoCo</td>
+<td><code>mujoco.Renderer</code>. Set <code>&lt;camera focalpixel principalpixel resolution sensorsize&gt;</code> from K rather than fovy. <a href="https://github.com/google-deepmind/mujoco_warp">MuJoCo Warp</a> for batch GPU rendering. Distortion, exposure and rolling shutter are post-processing.</td>
+</tr>
+<tr>
+<td>Kinematic</td>
+<td>Pose + K + frustum. <code>robot_msgs</code> <code>CameraInfo.project</code> already does the projection.</td>
+</tr>
+</tbody>
+</table>
+<h3>Depth camera (D405/D435)</h3>
+<table>
+<thead>
+<tr>
+<th>Tier</th>
+<th>Off the shelf</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Analytical / no engine</td>
+<td><strong>This is your "depth image without MuJoCo" case.</strong> Open3D raycast gives a z-buffer; add the <a href="https://dev.intelrealsense.com/docs/tuning-depth-cameras-for-best-performance">Intel noise law</a> on top, which we already have in <code>intel_rgbd</code> <code>isp.depth_pipeline</code> and <code>sim2real</code> <code>camera_rgbd.stereo_sigma</code>. For realistic holes and flying pixels: two IR views + <code>cv2.StereoSGBM</code>, or <a href="https://github.com/angli66/simsense">SimSense</a> (GPU), or the <a href="https://github.com/DLR-RM/BlenderProc">BlenderProc</a> stereo postprocessor.</td>
+</tr>
+<tr>
+<td>MuJoCo</td>
+<td><code>Renderer.enable_depth_rendering()</code>, which is what the current D435 twin uses. Two cameras + SGM for artefacts. There's no projector-dot pattern, so textureless surfaces come out pessimistic.</td>
+</tr>
+<tr>
+<td>Kinematic</td>
+<td>Frustum + depth range + ground-truth point cloud (<code>PointCloud.from_depth</code>), with σ(z) as a per-point covariance.</td>
+</tr>
+</tbody>
+</table>
+<h3>Hyperspectral (line-scan SWIR over the belt)</h3>
+<table>
+<thead>
+<tr>
+<th>Tier</th>
+<th>Off the shelf</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Analytical / no engine</td>
+<td>Assembled from parts: an Open3D raycast of one line per belt step gives material IDs; look each material up in a reflectance library (USGS splib07, ECOSTRESS, <strong>SpectralWaste</strong>), then apply Gaussian FWHM band integration (<a href="https://github.com/spectralpython/spectral">Spectral Python</a>). Mitsuba 3 <code>scalar_spectral</code> if you need lighting physics; it's visible-range by default.</td>
+</tr>
+<tr>
+<td>MuJoCo</td>
+<td>Geometry and motion only. A segmentation render feeds a material-to-spectrum lookup. <a href="https://github.com/openhsi/openhsi">OpenHSI</a> <code>SimulatedCamera</code> is a mock pushbroom starting point.</td>
+</tr>
+<tr>
+<td>Kinematic</td>
+<td>Line footprint (<code>sim2real</code> <code>belt_geometry.scan_line_on_plane</code>, which already exists) × belt speed gives which item is under the line and when.</td>
+</tr>
+</tbody>
+</table>
+<h3>ArUco marker</h3>
+<table>
+<thead>
+<tr>
+<th>Tier</th>
+<th>Off the shelf</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Analytical / sensor side</td>
+<td>OpenCV <code>cv2.aruco.generateImageMarker</code> + <code>projectPoints</code> + <code>warpPerspective</code>. <a href="https://arxiv.org/html/2601.07723v1">FMAC</a> for ray-traced accuracy studies.</td>
+</tr>
+<tr>
+<td>MuJoCo</td>
+<td>A marker PNG as a <code>&lt;texture&gt;</code> on a thin box, rendered with <code>mujoco.Renderer</code>. Blender-based <a href="https://noefontana.github.io/render-tag/">render-tag</a> for photoreal corners.</td>
+</tr>
+<tr>
+<td>Kinematic</td>
+<td>A frame on its link, through FK.</td>
+</tr>
+</tbody>
+</table>
+<h2>Genuine gaps (nothing stock)</h2>
+<ul>
+<li><strong>Backlash in MuJoCo:</strong> the dual-joint pattern exists but you assemble it yourself. Backlash wear has nothing stock either.</li>
+<li><strong>Load-dependent gear efficiency in MuJoCo.</strong> Modelica <code>LossyGear</code> covers it analytically.</li>
+<li><strong>Encoder eccentricity and wear terms;</strong> quantisation in any simulator.</li>
+<li><strong>Board thermal and bus regen/over-voltage</strong> in Python. motulator's DC bus is the closest.</li>
+<li><strong>The weakening/capture friction rungs</strong> (ours) and every <strong>M6 grey-box residual.</strong></li>
+<li><strong>A pushbroom SWIR hyperspectral simulator.</strong> SWIR spectra can only come from measured libraries.</li>
+<li><strong>The D4xx projector pattern;</strong> <strong>rolling shutter.</strong></li>
+<li><strong>A five-bar dynamics example.</strong> The tools exist (Pinocchio <code>constraintDynamics</code>, MuJoCo <code>connect</code>), but neither project publishes one.</li>
+</ul>
+<h2>Recommended stack</h2>
+<ol>
+<li><strong>Physics:</strong> MuJoCo 3.11 + menagerie: <code>dcmotor</code>, <code>surfacevel</code>, <code>connect</code>, <code>Renderer</code>.</li>
+<li><strong>Analytical chains:</strong> Pinocchio kinematics and dynamics, with <strong>Jiminy</strong> or <strong>RTB <code>fdyn</code></strong> as the integrator. Don't write our own.</li>
+<li><strong>Analytical actuators:</strong> each rung's equation, cross-checked against MuJoCo <code>dcmotor</code> and motulator. Modelica via fmpy for the gearbox.</li>
+<li><strong>No-engine sensors:</strong> Open3D <code>RaycastingScene</code> + OpenCV + our existing ISP noise code.</li>
+<li><strong>Kinematic:</strong> mock_components semantics in our <code>KinematicConfig</code>.</li>
+</ol>
+<h2>Already in our code</h2>
+<p>These come from the vault sweep and are AI-checked, not exhaustive:
+- sim2real <code>hardware/simple.py</code>: <code>AnalyticalConfig</code> (1-DOF ODE) and <code>KinematicConfig</code>.
+- sim2real <code>hardware/mujoco.py</code>.
+- <code>bam_rack_twin</code>: MuJoCo plus servo electrics.
+- sim2real <code>sim/conveyor_belt.py</code>: the MuJoCo belt twin.
+- <code>intel_rgbd</code> (<code>/home/bam/io-diagnostics/drivers_proposed/intel_rgbd</code>): the MuJoCo D435 twin and its ISP.
+- The <code>pin_utils</code> Pinocchio layer.
+- Related notes: <em>Kinematic vs Physics Simulation — Why MuJoCo, and When You Don't Need It (Deep Research, 2026-07-22)</em>, <em>C - Kinematic Simulation</em>, <em>C - Closed-Form Solution (Analytic vs Numerical)</em>, <em>C - Digital Twin</em>, <em>AGENT - Sim to Real</em>.</p>
+<h2>Source Index</h2>
+<ul>
+<li><a href="https://roboticsproceedings.org/rss17/p017.html">Pinocchio closed-loop dynamics (RSS'21)</a></li>
+<li><a href="https://github.com/Wandercraft/jiminy">Jiminy</a></li>
+<li><a href="https://github.com/simple-robotics/simple">Simple</a></li>
+<li><a href="https://petercorke.github.io/robotics-toolbox-python/arm_dh.html">Robotics Toolbox for Python</a></li>
+<li><a href="https://github.com/google-deepmind/mujoco_menagerie">mujoco_menagerie</a></li>
+<li><a href="https://mujoco.readthedocs.io/en/latest/XMLreference.html">MuJoCo XML reference</a></li>
+<li><a href="https://mujoco.readthedocs.io/en/latest/_static/dcmotor.pdf">MuJoCo dcmotor note</a></li>
+<li><a href="https://mujoco.readthedocs.io/en/latest/changelog.html">MuJoCo changelog</a></li>
+<li><a href="https://docs.ros.org/en/jazzy/p/hardware_interface/doc/mock_components_userdoc.html">ros2_control mock_components</a></li>
+<li><a href="https://aalto-electric-drives.github.io/motulator">motulator</a></li>
+<li><a href="https://github.com/upb-lea/gym-electric-motor">gym-electric-motor</a></li>
+<li><a href="https://mujocolab.github.io/mjlab/main/source/actuators.html">mjlab actuators</a></li>
+<li><a href="https://www.open3d.org/docs/release/tutorial/geometry/ray_casting.html">Open3D ray casting</a></li>
+<li><a href="https://dev.intelrealsense.com/docs/tuning-depth-cameras-for-best-performance">Intel depth tuning whitepaper</a></li>
+<li><a href="https://github.com/angli66/simsense">SimSense</a></li>
+<li><a href="https://github.com/DLR-RM/BlenderProc">BlenderProc</a></li>
+<li><a href="https://github.com/google-deepmind/mujoco_warp">MuJoCo Warp</a></li>
+<li><a href="https://github.com/openhsi/openhsi">OpenHSI</a></li>
+<li><a href="https://github.com/spectralpython/spectral">Spectral Python</a></li>
+<li><a href="https://www.universal-robots.com/articles/ur/application-installation/dh-parameters-for-calculations-of-kinematics-and-dynamics/">UR DH and dynamics parameters</a></li>
+</ul></main></body></html>
