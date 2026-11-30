@@ -1,0 +1,538 @@
+"""The conformance suite: what any implementation of a part type must pass, the same checks for every maker and backend.
+
+    from robot_models.interfaces import IdealServo, SERVO
+    from robot_models.interfaces.conformance import Case, run_case
+
+    case = Case("ideal servo", SERVO, make=lambda: IdealServo("hinge"))
+    for outcome in run_case(case):
+        print(outcome.check, outcome.result, outcome.detail)
+
+A `Case` names one implementation: its contract (`SERVO`, `CAMERA_RGB`, ...) and `make`, a factory that returns a fresh,
+open part (every check builds its own, so one check's state never leaks into the next). `change` is a settings value
+`configure` must accept and `refused` one it must refuse; left out, the suite derives them from `settings()` (half of
+the first positive supported field; any unsupported field set). A check that has nothing to act on (no derivable refusal,
+no `identify` on an encoder) is ``"n/a"``, never a pass.
+
+In pytest, parametrize over `checks(contract)` and call `check.fn(case)`: it raises AssertionError on a failure and
+`NotApplicable` when the check has nothing to act on (tests/test_part_conformance.py is the template).
+
+WHY one suite per type and not per backend (Zach, Daily Note 2026-11-29: "all cameras should look the same from the
+outside"; docs/peps/0005-part-outsides.md): a grid row is a part type, every implementation of it passes the same checks,
+so a MuJoCo twin, an analytical plant and a real board are interchangeable behind the same calls.
+
+The checks touch only the outside (the contract's calls). They run on simulated implementations: an implementation that
+is not `simulated` is refused by every check that moves, interrupts or changes it (`moves`, `interrupts`, `changes`
+utilities, `command`, `configure`), so the suite cannot be pointed at a real part by accident.
+"""
+
+from __future__ import annotations
+
+import math
+import threading
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, fields, replace
+from typing import Any
+
+import numpy as np
+from robot_msgs.control import GripperCommand, ServoCommand, ServoState
+from robot_msgs.sensor import CameraInfo, Image, JointState
+from robot_msgs.std import DiagnosticRecord
+from robot_msgs.std.diagnostic_record import MODES
+
+from robot_models.interfaces import (
+    Contract,
+    RgbdFrame,
+    SpectralFrame,
+    Utility,
+    UtilityResult,
+    same_value,
+    settings_changes,
+    settings_values,
+)
+
+# WHY these tolerances: they test that a command has its effect, not a plant's accuracy (that is the grid's job).
+SERVO_STEP_RAD = 0.1  # 5.7 deg: big enough to see on any plant, small enough for a capped pendulum to hold
+TRACK_FRACTION = 0.25  # the error left after the ticks, as a fraction of the step
+TICKS = 300  # 3 s at a 10 ms period
+IDENTIFY_RETURN_RAD = math.radians(1.0)  # identify must end where it started (RobotDx: "then hold where it started")
+CONVEYOR_SPEED_M_S = 0.1
+COLOUR_ENCODINGS = ("rgb8", "bgr8", "rgba8", "bgra8", "mono8", "mono16", "8UC1", "8UC3")
+DEPTH_ENCODINGS = ("16UC1", "32FC1")
+
+
+class NotApplicable(Exception):  # noqa: N818  WHY no "Error": it is an outcome ("n/a"), not a failure
+    """The check has nothing to act on for this implementation (reported as ``"n/a"``, never as a pass)."""
+
+
+@dataclass(frozen=True)
+class Case:
+    """One implementation under test: a label, its contract, a factory for a fresh open part, and optionally the settings
+    `configure` must accept (`change`) and refuse (`refused`)."""
+
+    name: str
+    contract: Contract
+    make: Callable[[], Any]
+    change: Any = None
+    refused: Any = None
+
+
+@dataclass(frozen=True)
+class Check:
+    name: str
+    doc: str
+    fn: Callable[[Case], None]
+
+
+@dataclass(frozen=True)
+class Outcome:
+    case: str
+    check: str
+    result: str  # "pass" | "fail" | "n/a"
+    detail: str = ""
+
+
+# ---------------------------------------------------------------------------------------------------- helpers
+
+
+class _Opened:
+    """`with _Opened(case) as part:` a fresh part, closed afterwards whatever happened."""
+
+    def __init__(self, case: Case) -> None:
+        self.case = case
+
+    def __enter__(self) -> Any:
+        self.part = self.case.make()
+        return self.part
+
+    def __exit__(self, *exc: Any) -> None:
+        close = getattr(self.part, "close", None)
+        if callable(close):
+            close()
+
+
+def _simulated(part: Any) -> None:
+    if part.simulated is not True:
+        raise NotApplicable(f"{part.name!r} is not simulated: the suite never moves, interrupts or changes a real part")
+
+
+def _actuator(case: Case) -> bool:
+    return case.contract.command_type is not None
+
+
+def _tick(part: Any, command: Any) -> Any:
+    part.command(command)
+    return part.read()
+
+
+def _scalar(values: Any) -> float:
+    return float(np.asarray(values, dtype=float).reshape(-1)[0])
+
+
+def _derived_change(part: Any, case: Case) -> Any:
+    if case.change is not None:
+        return case.change
+    for name, value in settings_values(part.settings()).items():
+        if isinstance(value, bool) or value is None:
+            continue
+        if isinstance(value, (int, float)) and value > 0:
+            return replace(case.contract.settings_type(), **{name: float(value) * 0.5})
+    raise NotApplicable("no positive supported setting to change, and the case names no change")
+
+
+def _derived_refusal(part: Any, case: Case) -> Any:
+    if case.refused is not None:
+        return case.refused
+    blank = case.contract.settings_type()
+    current = part.settings()
+    for f in fields(blank):
+        if f.name == "header" or getattr(current, f.name) is not None:
+            continue
+        for probe in (1.0, True):  # a number, else a switch (CameraSettings.auto_exposure)
+            try:
+                return replace(blank, **{f.name: probe})
+            except (TypeError, ValueError):
+                continue
+    raise NotApplicable("every setting is supported and the case names no refused value")
+
+
+def _same_settings(a: Any, b: Any) -> list[str]:
+    va, vb = settings_values(a), settings_values(b)
+    return [name for name in va if not same_value(va[name], vb[name])]
+
+
+def _position(part: Any) -> float:
+    return _scalar(part.read().position)
+
+
+# ---------------------------------------------------------------------------------------------------- common checks
+
+
+def check_surface(case: Case) -> None:
+    with _Opened(case) as part:
+        assert isinstance(part, case.contract.protocol), (
+            f"{type(part).__name__} lacks part of the {case.contract.key} outside: "
+            f"{sorted(n for n in case.contract.calls if not callable(getattr(part, n, None)))} missing")
+        assert isinstance(part.name, str) and part.name, f"name must be a non-empty str, got {part.name!r}"
+        assert isinstance(part.simulated, bool), f"simulated must be a bool, got {part.simulated!r}"
+        if case.contract.kind:
+            assert part.kind == case.contract.kind, f"kind {part.kind!r}, the contract is {case.contract.kind!r}"
+        if not _actuator(case):
+            assert not callable(getattr(part, "command", None)), "a sensor has no command(): it takes settings, never commands"
+
+
+def check_no_threads(case: Case) -> None:
+    before = threading.active_count()
+    with _Opened(case) as part:
+        part.read()
+        part.status()
+        part.diagnostics()
+        part.settings()
+        part.run("check_comms")
+    after = threading.active_count()
+    assert after == before, f"{after - before} thread(s) left running: the outside is pure and synchronous"
+
+
+def check_utilities(case: Case) -> None:
+    with _Opened(case) as part:
+        offered = part.utilities()
+        assert isinstance(offered, tuple) and all(isinstance(u, Utility) for u in offered), "utilities() is a tuple of Utility"
+        names = [u.name for u in offered]
+        assert len(names) == len(set(names)), f"utility names repeat: {names}"
+        missing = sorted(set(case.contract.utilities) - set(names))
+        assert not missing, f"standard utilities {missing} missing (offers {names})"
+
+
+def check_lifecycle(case: Case) -> None:
+    part = case.make()
+    try:
+        first = part.status()
+        assert first in ("initialization", "operational"), f"a fresh part is {first!r}"
+        part.read()
+        assert part.status() == "operational", f"after a read: {part.status()!r}"
+    finally:
+        part.close()
+    assert part.status() == "offline", f"after close: {part.status()!r}"
+    part.close()  # a second close is harmless
+    assert part.status() == "offline"
+
+
+def check_diagnostics(case: Case) -> None:
+    with _Opened(case) as part:
+        part.read()
+        record = part.diagnostics()
+        assert isinstance(record, DiagnosticRecord), f"diagnostics() returned {type(record).__name__}"
+        assert record.path == part.name, f"record path {record.path!r}, the part is {part.name!r}"
+        assert record.mode == part.status() and record.mode in MODES, f"record mode {record.mode!r} vs status {part.status()!r}"
+        assert record.level == "ok", f"a healthy simulated part reports {record.level!r}: {record.code} {record.message}"
+
+
+def check_settings(case: Case) -> None:
+    with _Opened(case) as part:
+        current = part.settings()
+        assert isinstance(current, case.contract.settings_type), (
+            f"settings() returned {type(current).__name__}, the contract is {case.contract.settings_type.__name__}")
+        assert settings_changes(current), "no supported setting: every part type takes settings (sensors too)"
+
+
+def check_configure(case: Case) -> None:
+    with _Opened(case) as part:
+        _simulated(part)
+        before = part.settings()
+        change = _derived_change(part, case)
+        wanted = settings_changes(change)
+        back = part.configure(change)
+        assert isinstance(back, case.contract.settings_type), f"configure returned {type(back).__name__}"
+        wrong = {k: (v, getattr(back, k)) for k, v in wanted.items() if not same_value(getattr(back, k), v)}
+        assert not wrong, f"configure did not read back as set: {wrong} (set, read)"
+        assert not _same_settings(back, part.settings()), "settings() disagrees with configure's read back"
+        moved = [n for n in _same_settings(before, back) if n not in wanted]
+        assert not moved, f"configure changed settings it was not asked to: {moved}"
+
+
+def check_configure_refuses(case: Case) -> None:
+    with _Opened(case) as part:
+        _simulated(part)
+        before = part.settings()
+        try:
+            part.configure(case.contract.settings_type())
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("configure() of an empty change must refuse (ValueError): it names nothing")
+        try:
+            part.configure({"not": "settings"})
+        except TypeError:
+            pass
+        else:
+            raise AssertionError("configure() of a non-settings value must refuse (TypeError)")
+        refused = _derived_refusal(part, case)
+        try:
+            part.configure(refused)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"configure({settings_changes(refused)}) must refuse (ValueError)")
+        drift = _same_settings(before, part.settings())
+        assert not drift, f"a refused configure changed {drift}"
+
+
+def check_check_comms(case: Case) -> None:
+    with _Opened(case) as part:
+        result = part.run("check_comms")
+        assert isinstance(result, UtilityResult), f"run() returned {type(result).__name__}"
+        assert result.name == "check_comms" and result.ok and not result.dry_run, f"check_comms: {result}"
+
+
+def check_unknown_utility(case: Case) -> None:
+    with _Opened(case) as part:
+        try:
+            part.run("no_such_utility")
+        except KeyError:
+            return
+        raise AssertionError("run() of a utility the part does not offer must raise KeyError")
+
+
+def check_dry_run(case: Case) -> None:
+    with _Opened(case) as part:
+        part.read()
+        risky = [u for u in part.utilities() if u.side_effect != "query"]
+        if not risky:
+            raise NotApplicable("every utility is a query")
+        before, status = part.settings(), part.status()
+        position = _position(part) if _actuator(case) else None
+        for utility in risky:
+            result = part.run(utility.name, dry_run=True)
+            assert result.dry_run and result.ok and result.name == utility.name, f"dry run of {utility.name}: {result}"
+        assert not _same_settings(before, part.settings()), f"a dry run changed settings {_same_settings(before, part.settings())}"
+        assert part.status() == status, f"a dry run changed status {status!r} -> {part.status()!r}"
+        if position is not None:
+            assert same_value(_position(part), position), "a dry run moved the part"
+
+
+def check_reset(case: Case) -> None:
+    with _Opened(case) as part:
+        _simulated(part)
+        initial = part.settings()
+        part.read()
+        part.configure(_derived_change(part, case))
+        result = part.run("reset")
+        assert result.ok and result.name == "reset", f"reset: {result}"
+        lost = _same_settings(initial, part.settings())
+        assert not lost, f"after reset these settings did not return to the part's initial ones: {lost}"
+        assert part.status() != "offline", "reset left the part offline"
+        part.read()
+        assert part.status() == "operational", f"after reset and a read: {part.status()!r}"
+
+
+def check_identify(case: Case) -> None:
+    if "identify" not in case.contract.utilities:
+        raise NotApplicable(f"{case.contract.key} has no harmless way to show itself: no identify (RobotDx's rule)")
+    with _Opened(case) as part:
+        _simulated(part)
+        start = _position(part) if case.contract.part_type == "servo" else None
+        result = part.run("identify")
+        assert result.ok and result.name == "identify", f"identify: {result}"
+        if start is not None:
+            end = _position(part)
+            assert abs(end - start) <= IDENTIFY_RETURN_RAD, (
+                f"identify ended {math.degrees(end - start):.3f} deg from where it started (limit 1 deg)")
+
+
+# ---------------------------------------------------------------------------------------------------- the streams, by type
+
+
+def check_read(case: Case) -> None:
+    with _Opened(case) as part:
+        first = part.read()
+        second = part.read()
+        kind = case.contract.read_type
+        for sample in (first, second):
+            assert isinstance(sample, kind), f"read() returned {type(sample).__name__}, the contract is {kind.__name__}"
+        _READ_RULES[case.contract.key](part, first)
+        stamps = [float(s.header.stamp) for s in (first, second)]
+        assert all(math.isfinite(t) for t in stamps), f"stamps {stamps} must be finite"
+        assert stamps[1] >= stamps[0], f"stamps go backwards: {stamps}"
+
+
+def _one_named(part: Any, state: Any, what: str) -> None:
+    assert tuple(state.name) == (part.name,), f"{what} names {state.name}, the part is {part.name!r}"
+    position = np.asarray(state.position, dtype=float)
+    assert position.shape == (1,) and np.isfinite(position).all(), f"{what} position {position}"
+
+
+def _servo_read(part: Any, state: ServoState) -> None:
+    _one_named(part, state, "ServoState")
+
+
+def _joint_read(part: Any, state: JointState) -> None:
+    _one_named(part, state, "JointState")
+
+
+def _gripper_read(part: Any, state: JointState) -> None:
+    _one_named(part, state, "JointState")
+    assert _scalar(state.position) >= 0.0, f"a gripper's width is never negative: {state.position}"
+    assert state.effort is not None, "a gripper reports its grip force in effort (N)"
+
+
+def _conveyor_read(part: Any, state: JointState) -> None:
+    _one_named(part, state, "JointState")
+    assert state.velocity is not None, "a conveyor reports its belt speed in velocity (m/s)"
+
+
+def _rgb_read(part: Any, image: Image) -> None:
+    assert image.encoding in COLOUR_ENCODINGS, f"an rgb camera's frame is colour or mono, got {image.encoding}"
+
+
+def _rgbd_read(part: Any, frame: RgbdFrame) -> None:
+    assert frame.color.encoding in COLOUR_ENCODINGS, f"colour encoding {frame.color.encoding}"
+    assert frame.depth.encoding in DEPTH_ENCODINGS, f"depth encoding {frame.depth.encoding} (16UC1 mm or 32FC1 m)"
+
+
+def _spectral_read(part: Any, frame: SpectralFrame) -> None:
+    assert frame.data.ndim == 3 and frame.data.shape[2] == len(frame.wavelengths), (
+        f"cube {frame.data.shape} with {len(frame.wavelengths)} wavelengths")
+
+
+_READ_RULES: dict[str, Callable[[Any, Any], None]] = {
+    "servo": _servo_read,
+    "camera/rgb": _rgb_read,
+    "camera/rgbd": _rgbd_read,
+    "camera/hyperspectral": _spectral_read,
+    "gripper": _gripper_read,
+    "conveyor": _conveyor_read,
+    "encoder": _joint_read,
+}
+
+
+def check_camera_info(case: Case) -> None:
+    if case.contract.part_type != "camera":
+        raise NotApplicable("only a camera has camera_info()")
+    with _Opened(case) as part:
+        info = part.camera_info()
+        assert isinstance(info, CameraInfo), f"camera_info() returned {type(info).__name__}"
+        frame = part.read()
+        if isinstance(frame, Image):
+            sizes = {"image": (frame.width, frame.height)}
+        elif isinstance(frame, RgbdFrame):
+            sizes = {"color": (frame.color.width, frame.color.height), "depth": (frame.depth.width, frame.depth.height)}
+        else:
+            sizes = {"cube columns": (frame.data.shape[1], info.height)}
+        wrong = {k: v for k, v in sizes.items() if v != (info.width, info.height)}
+        assert not wrong, f"frame size {wrong} differs from camera_info {info.width}x{info.height}"
+
+
+def check_command(case: Case) -> None:
+    if not _actuator(case):
+        raise NotApplicable("a sensor takes no command")
+    with _Opened(case) as part:
+        _simulated(part)
+        _COMMAND_RULES[case.contract.key](part)
+        try:
+            part.command(_stray_command(case, part))
+        except ValueError:
+            return
+        raise AssertionError("a command naming another part must be refused with ValueError")
+
+
+def _stray_command(case: Case, part: Any) -> Any:
+    if case.contract.command_type is GripperCommand:
+        return {"width": 0.01}  # not a GripperCommand at all
+    return ServoCommand(name=(f"not_{part.name}",), position=np.array([0.0]))
+
+
+def _servo_command(part: Any) -> None:
+    start = _position(part)
+    target = start + SERVO_STEP_RAD
+    state = part.read()
+    for _ in range(TICKS):
+        state = _tick(part, ServoCommand(name=(part.name,), position=np.array([target]), velocity=np.zeros(1)))
+    error = abs(_scalar(state.position) - target)
+    assert error <= TRACK_FRACTION * SERVO_STEP_RAD, (
+        f"after {TICKS} ticks the servo is {math.degrees(error):.3f} deg from a {math.degrees(SERVO_STEP_RAD):.2f} deg step")
+    part.command(ServoCommand(name=(part.name,), position=np.array([math.nan]), mode=("stop",)))
+
+
+def _gripper_command(part: Any) -> None:
+    start = _scalar(part.read().position)
+    target = start * 0.5
+    state = part.read()
+    for _ in range(TICKS):
+        state = _tick(part, GripperCommand(width=target, max_effort=10.0))
+    error = abs(_scalar(state.position) - target)
+    assert error <= max(1e-3, TRACK_FRACTION * abs(start - target)), (
+        f"after {TICKS} ticks the gripper is {error * 1e3:.2f} mm from {target * 1e3:.2f} mm (started {start * 1e3:.2f} mm)")
+
+
+def _conveyor_command(part: Any) -> None:
+    start = _scalar(part.read().position)
+    state = part.read()
+    speed = ServoCommand(name=(part.name,), position=np.array([math.nan]), velocity=np.array([CONVEYOR_SPEED_M_S]))
+    for _ in range(TICKS):
+        state = _tick(part, speed)
+    velocity = _scalar(state.velocity)
+    assert abs(velocity - CONVEYOR_SPEED_M_S) <= TRACK_FRACTION * CONVEYOR_SPEED_M_S, f"belt at {velocity} m/s, asked 0.1"
+    assert _scalar(state.position) > start, "the belt did not travel forward"
+    stop = ServoCommand(name=(part.name,), position=np.array([math.nan]), mode=("stop",))
+    for _ in range(TICKS):
+        state = _tick(part, stop)
+    assert abs(_scalar(state.velocity)) <= 0.01, f"a stopped belt still runs at {_scalar(state.velocity)} m/s"
+
+
+_COMMAND_RULES: dict[str, Callable[[Any], None]] = {
+    "servo": _servo_command,
+    "gripper": _gripper_command,
+    "conveyor": _conveyor_command,
+}
+
+
+def check_encoder_zero(case: Case) -> None:
+    if case.contract.part_type != "encoder":
+        raise NotApplicable("only an encoder has a zero offset")
+    with _Opened(case) as part:
+        _simulated(part)
+        offset = part.settings().zero_offset
+        if offset is None:
+            raise NotApplicable("this encoder does not take a zero offset")
+        before = _scalar(part.read().position)
+        part.configure(replace(case.contract.settings_type(), zero_offset=offset + 0.1))
+        after = _scalar(part.read().position)
+        shift = after - before
+        assert abs(shift + 0.1) <= 0.01, f"moving the zero by +0.1 rad moved the reading by {shift:+.4f} rad, not -0.1"
+
+
+# ---------------------------------------------------------------------------------------------------- the suite
+
+
+_ALL: tuple[Check, ...] = tuple(
+    Check(fn.__name__.removeprefix("check_"), (fn.__doc__ or "").strip(), fn)
+    for fn in (
+        check_surface, check_no_threads, check_utilities, check_lifecycle, check_diagnostics, check_read,
+        check_camera_info, check_command, check_settings, check_configure, check_configure_refuses, check_check_comms,
+        check_unknown_utility, check_dry_run, check_reset, check_identify, check_encoder_zero,
+    )
+)
+
+
+def checks(contract: Contract) -> tuple[Check, ...]:
+    """Every check, in the order the matrix shows them. A check that does not apply to `contract` is still listed: it
+    reports ``"n/a"``, so every row of the matrix has the same columns."""
+    del contract  # the same columns for every type
+    return _ALL
+
+
+def run_case(case: Case) -> Iterator[Outcome]:
+    """Each check on `case`, as an Outcome; a check that raises anything but AssertionError / NotApplicable fails too."""
+    for check in checks(case.contract):
+        try:
+            check.fn(case)
+        except NotApplicable as why:
+            yield Outcome(case.name, check.name, "n/a", str(why))
+        except AssertionError as why:
+            yield Outcome(case.name, check.name, "fail", str(why))
+        except Exception as error:  # noqa: BLE001  WHY: an implementation that raises is failing that check
+            yield Outcome(case.name, check.name, "fail", f"{type(error).__name__}: {error}")
+        else:
+            yield Outcome(case.name, check.name, "pass")
+
+
+__all__ = ["Case", "Check", "NotApplicable", "Outcome", "checks", "run_case"]
