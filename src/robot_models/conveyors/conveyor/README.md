@@ -4,7 +4,7 @@
 
 A belt driven through a drum.
 
-**7 rungs** · 11 parameters · 9 aliases · 0 packed names · 2 deployment-only names · folder `conveyors/conveyor/`.
+**7 rungs** · 14 parameters · 11 aliases · 0 packed names · 2 deployment-only names · folder `conveyors/conveyor/`.
 
 In code: `ladders()["conveyor"]` from [`robot_models.ladder`](../../ladder.py). Every type: [docs/TYPES.md](../../../../docs/TYPES.md). Spec: [PEP 0004](../../../../docs/peps/0004-model-ladders-by-type.md).
 Projects the notes below name, and what they are: [sim2real](../../../../docs/TYPES.md#name-sim2real).
@@ -56,7 +56,7 @@ Bottom up. *Needs* is what the rung's model cannot run without, new over its bas
 
 | rung | title | base | needs (adds) | reads when stated (optional) | code | equation | references |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| <a id="rung-m0-ideal"></a>`M0.ideal` | An ideal belt: kinematics and a rigid mass<br>*numbered by the actuator's layers (sim2real's decision); no M1: no Datasheet class yet.* | — | `drum_radius`, `gear_ratio`, `moving_mass` | — | — | `x = θ_motor·drum_radius/gear_ratio; (moving_mass + load)·ẍ = F` | [ZHANG_XIA_2011](#ref-zhang_xia_2011) |
+| <a id="rung-m0-ideal"></a>`M0.ideal` | An ideal belt: kinematics and a rigid mass<br>*numbered by the actuator's layers (sim2real's decision); no M1: no Datasheet class yet.* | — | `drum_radius`, `gear_ratio`, `moving_mass` | `belt_length`, `belt_width`, `max_belt_speed` | — | `x = θ_motor·drum_radius/gear_ratio; (moving_mass + load)·ẍ = F` | [ZHANG_XIA_2011](#ref-zhang_xia_2011) |
 | <a id="rung-m2-coulomb_viscous"></a>`M2.coulomb_viscous` | Coulomb and viscous friction on the belt | [`M0.ideal`](#rung-m0-ideal) | `coulomb_friction`, `viscous_friction` | — | — | `F_f = coulomb_friction·sign(ẋ) + viscous_friction·ẋ` | [ARMSTRONG_1994](#ref-armstrong_1994), [ZHANG_XIA_2011](#ref-zhang_xia_2011) |
 | <a id="rung-m3-stribeck"></a>`M3.stribeck` | Static friction (Stribeck)<br>*the actuator's M3.stribeck as forces on the belt.* | [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous) | `breakaway_force`, `stribeck_velocity` | — | — | `F_f = (coulomb_friction + (breakaway_force − coulomb_friction)·exp(−(\|ẋ\|/stribeck_velocity)²))·sign(ẋ) + viscous_friction·ẋ` | [ARMSTRONG_1994](#ref-armstrong_1994) |
 | <a id="rung-m4-stretch"></a>`M4.stretch` | Belt stretch: drum and load as two masses<br>*M4 splits moving_mass: drum_mass on the drive side of the stretch, the rest moves with the load.* | [`M3.stribeck`](#rung-m3-stribeck) | `stretch_stiffness`, `stretch_damping`, `drum_mass` | — | — | `drum: drum_mass·ẍ_d = gear_ratio·τ/drum_radius − stretch_stiffness·(x_d − x_l) − stretch_damping·(ẋ_d − ẋ_l); load: (moving_mass − drum_mass + load)·ẍ_l = the same stretch force − F_f` | [SPONG_1987](#ref-spong_1987), [HE_2017](#ref-he_2017) |
@@ -81,6 +81,9 @@ Every parameter the ladder holds, by the rung that first reads it. — as a unit
 | --- | --- | --- | --- | --- |
 | <a id="param-drum_radius"></a>`drum_radius` | m | scalar | Radius of the drive drum the belt wraps. | [`M0.ideal`](#rung-m0-ideal) |
 | <a id="param-gear_ratio"></a>`gear_ratio` | — | scalar | Motor turns per drum turn. | [`M0.ideal`](#rung-m0-ideal) |
+| <a id="param-belt_length"></a>`belt_length` | m | scalar | Length of the belt's carrying run, drum centre to drum centre. | [`M0.ideal`](#rung-m0-ideal) (when stated) |
+| <a id="param-belt_width"></a>`belt_width` | m | scalar | Width of the belt. | [`M0.ideal`](#rung-m0-ideal) (when stated) |
+| <a id="param-max_belt_speed"></a>`max_belt_speed` | m/s | scalar | The highest belt speed the conveyor is rated or set to run at. | [`M0.ideal`](#rung-m0-ideal) (when stated) |
 | <a id="param-moving_mass"></a>`moving_mass` | kg | scalar | The moving mass referred to the belt: belt, drum and reflected rotor. | [`M0.ideal`](#rung-m0-ideal) |
 | <a id="param-coulomb_friction"></a>`coulomb_friction` | N | scalar | Coulomb friction force on the belt: the constant force that opposes its motion. | [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous) |
 | <a id="param-viscous_friction"></a>`viscous_friction` | N·s/m | scalar | Viscous friction coefficient on the belt. | [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous) |
@@ -97,6 +100,8 @@ Other names a source uses for one of these parameters. A note says how it differ
 
 | alias | canonical | unit | note |
 | --- | --- | --- | --- |
+| `belt_length_m` | [`belt_length`](#param-belt_length) | m *(canonical)* |   |
+| `belt_width_m` | [`belt_width`](#param-belt_width) | m *(canonical)* |   |
 | `coulomb_growth_n_per_km` | [`friction_growth`](#param-friction_growth) | N/km *(canonical)* |   |
 | `coulomb_n` | [`coulomb_friction`](#param-coulomb_friction) | N *(canonical)* |   |
 | `drum_radius_m` | [`drum_radius`](#param-drum_radius) | m *(canonical)* |   |

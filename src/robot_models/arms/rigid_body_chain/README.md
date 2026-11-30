@@ -4,7 +4,7 @@
 
 A chain of rigid links and joints, open or closed: a whole arm, a sub-assembly, a wrist, a five-bar.
 
-**10 rungs** · 8 parameters · 5 aliases · 0 packed names · 2 deployment-only names · folder `arms/rigid_body_chain/`.
+**10 rungs** · 9 parameters · 5 aliases · 0 packed names · 2 deployment-only names · folder `arms/rigid_body_chain/`.
 
 In code: `ladders()["rigid_body_chain"]` from [`robot_models.ladder`](../../ladder.py). Every type: [docs/TYPES.md](../../../../docs/TYPES.md). Spec: [PEP 0004](../../../../docs/peps/0004-model-ladders-by-type.md).
 Projects the notes below name, and what they are: [sim2real](../../../../docs/TYPES.md#name-sim2real).
@@ -64,7 +64,7 @@ Bottom up. *Needs* is what the rung's model cannot run without, new over its bas
 
 | rung | title | base | needs (adds) | reads when stated (optional) | code | equation | references |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| <a id="rung-m0-nominal"></a>`M0.nominal` | Nominal kinematics | — | `link_geometry` | — | — | `tool = FK(q; link_geometry)` | [SICILIANO_2009](#ref-siciliano_2009), [DH_1955](#ref-dh_1955) |
+| <a id="rung-m0-nominal"></a>`M0.nominal` | Nominal kinematics | — | `link_geometry` | `joint_position_limits` | — | `tool = FK(q; link_geometry)` | [SICILIANO_2009](#ref-siciliano_2009), [DH_1955](#ref-dh_1955) |
 | <a id="rung-m1-zero_offsets"></a>`M1.zero_offsets` | Joint zero offsets | [`M0.nominal`](#rung-m0-nominal) | `joint_zero_offsets` | — | — | `tool = FK(q + joint_zero_offsets; link_geometry)` | [HOLLERBACH_WAMPLER_1996](#ref-hollerbach_wampler_1996) |
 | <a id="rung-m2-geometric"></a>`M2.geometric` | Geometric (DH) errors<br>*sim2real's arm M2: the kinematic branch of an open chain.* | [`M1.zero_offsets`](#rung-m1-zero_offsets) | `dh_errors` | — | — | `tool = FK(q + joint_zero_offsets; link_geometry + dh_errors)` | [HAYATI_1983](#ref-hayati_1983), [OKAMURA_1996](#ref-okamura_1996), [HOLLERBACH_2016](#ref-hollerbach_2016) |
 | <a id="rung-m2-inertial"></a>`M2.inertial` | Link inertials and loop closure<br>*sim2real's arm sub-assembly M2: the dynamic branch, which needs no DH errors.* | [`M1.zero_offsets`](#rung-m1-zero_offsets) | `link_inertials`, `closure_tolerance` | — | — | `tool = FK(q + joint_zero_offsets; link_geometry); dynamics from link_inertials with each joint's own type; a closed loop may stay open by closure_tolerance` | [ATKESON_1986](#ref-atkeson_1986), [GAUTIER_1990](#ref-gautier_1990), [SWEVERS_1997](#ref-swevers_1997) |
@@ -91,6 +91,7 @@ Every parameter the ladder holds, by the rung that first reads it. — as a unit
 | parameter | SI unit | shape | definition | first read on |
 | --- | --- | --- | --- | --- |
 | <a id="param-link_geometry"></a>`link_geometry` | m, rad | per joint | The chain's nominal joint axes and link frames, as a URDF, a DH table or a CAD export states them. | [`M0.nominal`](#rung-m0-nominal) |
+| <a id="param-joint_position_limits"></a>`joint_position_limits` | rad | per joint | Each joint's (lower, upper) position limit: where its hard stops or travel end. | [`M0.nominal`](#rung-m0-nominal) (when stated) |
 | <a id="param-joint_zero_offsets"></a>`joint_zero_offsets` | rad | per joint | Each joint's offset between its encoder zero and its kinematic zero. | [`M1.zero_offsets`](#rung-m1-zero_offsets) |
 | <a id="param-dh_errors"></a>`dh_errors` | m, rad | per joint | Errors of the chain's DH parameters from their nominal values. | [`M2.geometric`](#rung-m2-geometric) |
 | <a id="param-link_inertials"></a>`link_inertials` | kg, m, kg·m² | per link | Each link's mass, centre of mass and inertia tensor. | [`M2.inertial`](#rung-m2-inertial) |

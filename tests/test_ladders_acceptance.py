@@ -683,6 +683,7 @@ TYPES: dict[str, T] = {
         cards=("arm_6dof", "arm_subassembly"), category="arm", datasheet=None,
         rungs=(
             R("M0.nominal", "Nominal kinematics", None, ("link_geometry",),
+              optional=("joint_position_limits",),  # PEP 0006: where each joint may go, read when stated
               equation="tool = FK(q; link_geometry)", refs=("SICILIANO_2009", "DH_1955")),
             R("M1.zero_offsets", "Joint zero offsets", "M0.nominal", ("joint_zero_offsets",),
               equation="tool = FK(q + joint_zero_offsets; link_geometry)", refs=("HOLLERBACH_WAMPLER_1996",)),
@@ -723,6 +724,8 @@ TYPES: dict[str, T] = {
         parameters={
             "link_geometry": ("m, rad", "per joint", ("The chain's nominal joint axes and link frames, as a URDF, a "
                                                       "DH table or a CAD export states them.")),
+            "joint_position_limits": ("rad", "per joint", ("Each joint's (lower, upper) position limit: where its hard "
+                                                           "stops or travel end.")),
             "joint_zero_offsets": ("rad", "per joint", ("Each joint's offset between its encoder zero and its "
                                                         "kinematic zero.")),
             "dh_errors": ("m, rad", "per joint", "Errors of the chain's DH parameters from their nominal values."),
@@ -789,6 +792,7 @@ TYPES: dict[str, T] = {
         rungs=(
             R("M0.ideal", "An ideal belt: kinematics and a rigid mass", None,
               ("drum_radius", "gear_ratio", "moving_mass"),
+              optional=("belt_length", "belt_width", "max_belt_speed"),  # PEP 0006: a generic conveyor's size
               equation="x = θ_motor·drum_radius/gear_ratio; (moving_mass + load)·ẍ = F", refs=("ZHANG_XIA_2011",),
               note="numbered by the actuator's layers (sim2real's decision); no M1: no Datasheet class yet."),
             R("M2.coulomb_viscous", "Coulomb and viscous friction on the belt", "M0.ideal",
@@ -820,6 +824,9 @@ TYPES: dict[str, T] = {
         ),
         parameters={
             "drum_radius": ("m", "scalar", "Radius of the drive drum the belt wraps."),
+            "belt_length": ("m", "scalar", "Length of the belt's carrying run, drum centre to drum centre."),
+            "belt_width": ("m", "scalar", "Width of the belt."),
+            "max_belt_speed": ("m/s", "scalar", "The highest belt speed the conveyor is rated or set to run at."),
             "gear_ratio": ("", "scalar", "Motor turns per drum turn."),
             "moving_mass": ("kg", "scalar", "The moving mass referred to the belt: belt, drum and reflected rotor."),
             "coulomb_friction": ("N", "scalar", ("Coulomb friction force on the belt: the constant force that opposes "
@@ -839,6 +846,8 @@ TYPES: dict[str, T] = {
         },
         aliases={
             "drum_radius_m": a("drum_radius"),
+            "belt_length_m": a("belt_length"),
+            "belt_width_m": a("belt_width"),
             "drum_radius_mm": a("drum_radius", unit="mm"),
             "moving_mass_kg": a("moving_mass"),
             "coulomb_n": a("coulomb_friction"),

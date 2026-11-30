@@ -26,6 +26,19 @@ VOCABULARY = (
         name="gear_ratio", unit="",
         definition="Motor turns per drum turn.",
     ),
+    # M0.ideal, read when stated (PEP 0006): the belt's size and speed, what a generic conveyor is set by
+    Parameter(
+        name="belt_length", unit="m",
+        definition="Length of the belt's carrying run, drum centre to drum centre.",
+    ),
+    Parameter(
+        name="belt_width", unit="m",
+        definition="Width of the belt.",
+    ),
+    Parameter(
+        name="max_belt_speed", unit="m/s",
+        definition="The highest belt speed the conveyor is rated or set to run at.",
+    ),
     Parameter(
         name="moving_mass", unit="kg",
         definition="The moving mass referred to the belt: belt, drum and reflected rotor.",
@@ -83,6 +96,9 @@ RUNGS = (
         title="An ideal belt: kinematics and a rigid mass",
         base=None,
         adds=("drum_radius", "gear_ratio", "moving_mass"),
+        # WHY optional (PEP 0006): no equation of the belt needs its size, but a generic conveyor is set by its length,
+        # width and speed (Zach, 2026-11-30: "the thing you can customize the length etc."), and a cell reads them
+        optional=("belt_length", "belt_width", "max_belt_speed"),
         equation="x = θ_motor·drum_radius/gear_ratio; (moving_mass + load)·ẍ = F",
         references=(references.ZHANG_XIA_2011,),
         # WHY no M1 (PEP 0004 §5.12): rungs are numbered by the actuator's layers, and a datasheet rung needs a
@@ -170,6 +186,8 @@ RUNGS = (
 
 ALIASES = (
     Alias(name="drum_radius_m", canonical="drum_radius"),
+    Alias(name="belt_length_m", canonical="belt_length"),
+    Alias(name="belt_width_m", canonical="belt_width"),
     Alias(name="drum_radius_mm", canonical="drum_radius", unit="mm"),
     Alias(name="moving_mass_kg", canonical="moving_mass"),
     Alias(name="coulomb_n", canonical="coulomb_friction"),

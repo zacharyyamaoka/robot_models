@@ -57,6 +57,33 @@ Each folder holds one `ladder.py`; `ladders()` finds them by walking the package
 eight rung folders (`actuators/rungs/<rung>/`: `model.json`, a README, and Python + JavaScript code where the rung has
 its own) are byte-pinned, so a downstream copy can be checked against them.
 
+## Generic parts
+
+A part of every type with values you set, for asking what-if questions before a real part is chosen
+([PEP 0006](docs/peps/0006-generic-parts.md)):
+
+```python
+from robot_models.generic import fill, generic
+
+servo = generic("integrated_servo", peak_torque=40.0, max_output_speed=3.0)
+print(servo)
+# GenericPart(integrated_servo: 52 values, set by you: peak_torque=40.0, max_output_speed=3.0)
+
+belt = generic("conveyor", belt_length=3.0, belt_width=0.6, max_belt_speed=0.4)
+print(belt.part_id, belt.realness)
+# generic/conveyor generic
+
+filled = fill("integrated_servo", "M2.coulomb_viscous", {"gear_ratio": 6.0, "output_inertia": 0.002}, part="some-part")
+print(filled.generic[:3], filled.reached)
+# ('coulomb_friction', 'viscous_friction', 'peak_torque') M1.datasheet
+```
+
+- Every parameter has a default and, where it makes sense, a range, each with its basis: `physical`, `typical` (cited)
+  or `chosen`. Never a maker's or a measured value. A value outside its range raises `OutsideRange` unless
+  `allow_outside=True`.
+- `fill()` tops a real part up from its type's generic part and names every generic value; `reached` is how far down
+  the rung's fallback chain the real values alone would run.
+
 ## Other modules
 
 - `robot_models.datasheet`: typed part fields, and a part's values resolved from one Python file per raw source

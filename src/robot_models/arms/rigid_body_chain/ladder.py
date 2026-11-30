@@ -31,6 +31,13 @@ VOCABULARY = (
                     "them."),
         shape="per joint",
     ),
+    # M0.nominal, read when stated (PEP 0006): where each joint may go, what a generic arm is set by
+    Parameter(
+        name="joint_position_limits",
+        unit="rad",
+        definition="Each joint's (lower, upper) position limit: where its hard stops or travel end.",
+        shape="per joint",
+    ),
     # M1.zero_offsets
     Parameter(
         name="joint_zero_offsets",
@@ -91,6 +98,9 @@ RUNGS = (
         title="Nominal kinematics",
         base=None,
         adds=("link_geometry",),
+        # WHY optional (PEP 0006): FK needs no limits, but a generic arm is "a UR that you set the limits" (Zach,
+        # 2026-11-30), and a planner reads them
+        optional=("joint_position_limits",),
         equation="tool = FK(q; link_geometry)",
         references=(refs.SICILIANO_2009, refs.DH_1955),
     ),
