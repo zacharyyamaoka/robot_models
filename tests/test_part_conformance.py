@@ -32,7 +32,9 @@ from robot_models.interfaces import (
     SERVO,
     Camera,
     Conveyor,
+    ConveyorSettings,
     Encoder,
+    EncoderSettings,
     Gripper,
     GripperSettings,
     HardwareInterfaceServo,
@@ -91,25 +93,27 @@ class LoopbackConfig:
 CONFIG = RobotConfig.for_hardware("pendulum", JointTable(bus="can", joints={"hinge": Servo(can_id=11)}), {"can": "/dev/null"})
 
 
-def loopback_servo() -> HardwareInterfaceServo:
-    return HardwareInterfaceServo(HardwareInterface.from_robot_description(object(), LoopbackConfig(), config=CONFIG))
+def loopback_servo(**cfg) -> HardwareInterfaceServo:
+    return HardwareInterfaceServo(HardwareInterface.from_robot_description(object(), LoopbackConfig(**cfg), config=CONFIG))
 
 
 # ---------------------------------------------------------------------------------------------------- the cases
 
 CASES = [
     Case("ideal servo", SERVO, lambda: IdealServo("hinge")),
-    Case("HardwareInterface servo (robot_msgs loopback)", SERVO, loopback_servo,
-         refused=ServoSettings(max_effort=9.0)),
+    Case("HardwareInterface servo (robot_msgs loopback)", SERVO, loopback_servo, refused=ServoSettings(max_effort=9.0)),
     Case("ideal rgb camera", CAMERA_RGB, lambda: IdealCamera("front", "rgb")),
     Case("ideal rgbd camera", CAMERA_RGBD, lambda: IdealCamera("wrist", "rgbd")),
     Case("ideal hyperspectral camera", CAMERA_HYPERSPECTRAL, lambda: IdealCamera("line", "hyperspectral")),
-    Case("ideal gripper", GRIPPER, lambda: IdealGripper("claw")),
-    Case("gripper on a servo (loopback)", GRIPPER, lambda: ServoGripper(loopback_servo(), name="claw", jaw_reach_m=0.06)),
-    Case("ideal conveyor", CONVEYOR, lambda: IdealConveyor("belt")),
-    Case("conveyor on a servo (loopback)", CONVEYOR, lambda: ServoConveyor(loopback_servo(), name="belt", drum_radius_m=0.03)),
-    Case("ideal encoder", ENCODER, lambda: IdealEncoder("shaft")),
-    Case("encoder on a servo (loopback)", ENCODER, lambda: ServoEncoder(loopback_servo(), name="shaft")),
+    Case("ideal gripper", GRIPPER, lambda: IdealGripper("claw"), refused=GripperSettings(max_effort=1e6)),
+    Case("gripper on a servo (loopback)", GRIPPER,
+         lambda: ServoGripper(loopback_servo(initial_rad=0.5), name="claw", jaw_reach_m=0.06)),
+    Case("ideal conveyor", CONVEYOR, lambda: IdealConveyor("belt"), refused=ConveyorSettings(max_speed=100.0)),
+    Case("conveyor on a servo (ideal drum)", CONVEYOR, lambda: ServoConveyor(IdealServo("drum"), name="belt", drum_radius_m=0.1),
+         refused=ConveyorSettings(max_speed=100.0)),
+    Case("ideal encoder", ENCODER, lambda: IdealEncoder("shaft"), refused=EncoderSettings(filter_bandwidth=1e6)),
+    Case("encoder on a servo (loopback)", ENCODER, lambda: ServoEncoder(loopback_servo(), name="shaft"),
+         change=EncoderSettings(zero_offset=0.2)),
 ]
 # WHY these and only these are n/a: an encoder has no harmless way to show itself (RobotDx: no identify) and takes no
 # command; a sensor or actuator has no camera_info / zero offset unless it is a camera / an encoder.

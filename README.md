@@ -66,6 +66,10 @@ its own) are byte-pinned, so a downstream copy can be checked against them.
 - `robot_models.homing`: the homing stop core: stops, the backlash ladder, stall evidence, the pure fit, the bench's
   five metrics ([PEP 0001](docs/peps/0001-homing-stop-core.md), [PEP 0002](docs/peps/0002-homing-bench.md)).
   numpy + robot_msgs only; exact mesh contact (`homing.contact`, `homing.cad_bundle`) is the `contact` extra.
+- `robot_models.interfaces`: one outside per part type (servo, camera rgb/rgbd/hyperspectral, gripper, conveyor,
+  encoder): `read()`, `command()` for actuators, `status()` / `diagnostics()`, a typed settings dataclass through
+  `settings()` / `configure()`, and RobotDx's utilities (`check_comms`, `reset`, `identify`), with a conformance suite
+  per type ([PEP 0005](docs/peps/0005-part-outsides.md)). numpy + robot_msgs only, pure and synchronous.
 - The ladder core (`robot_models.ladder`) and the citable works (`robot_models.references`) are stdlib only.
 
 ## Install
@@ -102,6 +106,7 @@ uv run --isolated --no-sources --extra test python -m pytest -q --ignore=tests/t
 - [0003](docs/peps/0003-typed-datasheets-from-sources.md): typed datasheets, resolved from one Python file per source
 - [0004](docs/peps/0004-model-ladders-by-type.md): model ladders by type: one vocabulary per type, rungs as a tree of
   bases
+- [0005](docs/peps/0005-part-outsides.md): one outside per part type: streams, standard channels, settings, utilities
 
 ## License
 
