@@ -129,11 +129,10 @@ def build() -> Path:
     style = HtmlFormatter().get_style_defs(".code")
     shas = evidence.get("stock", {})
     page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="color-scheme" content="light">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Part outsides</title>
 <style>
 :root {{ --bg:#fff; --fg:#1d1d1f; --muted:#666; --line:#e3e3e6; --pass:#1f7a3a; --fail:#b3261e; --code:#f6f6f8; }}
-@media (prefers-color-scheme: dark) {{ :root {{ --bg:#16161a; --fg:#ececf0; --muted:#9a9aa3; --line:#2c2c33; --pass:#5fd38a;
-  --fail:#ff7a70; --code:#1f1f25; }} }}
 body {{ background:var(--bg); color:var(--fg); font:15px/1.55 -apple-system, system-ui, sans-serif; margin:0; }}
 main {{ max-width:1180px; margin:0 auto; padding:24px 16px 64px; }}
 h1 {{ font-size:24px; margin:0 0 6px; }} h2 {{ margin-top:36px; border-bottom:1px solid var(--line); padding-bottom:4px; }}
@@ -149,7 +148,6 @@ td.pass {{ color:var(--pass); }} td.fail {{ color:var(--fail); font-weight:700; 
 td.score {{ font-weight:600; }}
 table.types td {{ vertical-align:top; }}
 {style}
-@media (prefers-color-scheme: dark) {{ .code {{ filter:invert(0.88) hue-rotate(180deg); }} }}
 </style></head><body><main>
 <h1>One outside per part type</h1>
 <p class="muted">robot_models PEP 0005 · Hardware Interface track P4 · 2026-11-29 · Claude Code (claude-opus-5-5)</p>
