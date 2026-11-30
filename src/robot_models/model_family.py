@@ -667,12 +667,22 @@ class Tree:
         rows = "".join(f"<tr><td>{m.key}<td>{n}<td>{p.unit or '1'}<td>{'required' if p.required else 'optional'}"
                        f"<td>{html.escape(p.definition)}" for m in self.family for n, p in m.parameters.items()
                        if n in m.own)
-        path.write_text(f"""<!doctype html><meta charset="utf-8"><title>{name}</title>
-<style>body{{font:14px system-ui;margin:24px}}td{{padding:2px 8px}}tr:nth-child(even){{background:#f2f2f2}}</style>
+        path.write_text(f"""<!doctype html><html lang="en"><meta charset="utf-8"><title>{name}</title>
+<style>
+:root{{color-scheme:light dark;--bg:#fff;--fg:#1a1a1a;--stripe:#f2f2f2}}
+@media (prefers-color-scheme:dark){{:root:not([data-theme="light"]){{--bg:#16171a;--fg:#e6e6e6;--stripe:#24262b}}}}
+:root[data-theme="dark"]{{--bg:#16171a;--fg:#e6e6e6;--stripe:#24262b}}
+:root[data-theme="light"]{{color-scheme:light}}:root[data-theme="dark"]{{color-scheme:dark}}
+body{{font:14px system-ui;margin:24px;background:var(--bg);color:var(--fg)}}td{{padding:2px 8px}}
+tr:nth-child(even){{background:var(--stripe)}}</style>
 <h1>{name} · {len(self.family)} models</h1><pre class="mermaid">{self.mermaid()}</pre>
 <pre>{html.escape(self.text())}</pre><h2>What each model adds</h2><table>{rows}</table>
 <script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.esm.min.mjs";
-m.initialize({{startOnLoad: true}});</script>""", encoding="utf-8")
+// WHY: mermaid bakes colours into the SVG at render time, so pick its theme from the page's scheme
+// (<html data-theme> pins it, else prefers-color-scheme) - the default theme draws dark text a dark page can't show.
+const pin = document.documentElement.dataset.theme;
+const dark = pin ? pin === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+m.initialize({{startOnLoad: true, theme: dark ? "dark" : "default"}});</script>""", encoding="utf-8")
         return path
 
 
