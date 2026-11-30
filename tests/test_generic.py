@@ -31,8 +31,8 @@ from robot_models.generic import (  # noqa: E402
 TYPES = sorted(ladders())
 
 
-def test_all_twelve_types_have_a_generic_part():
-    assert len(TYPES) == 12
+def test_all_thirteen_types_have_a_generic_part():
+    assert len(TYPES) == 13
     for type_name in TYPES:
         assert isinstance(generic(type_name), GenericPart)
 

@@ -370,6 +370,60 @@ MUJOCO_CONTACT = Reference(
     note="soft contact with friction cones, what the twin's grasp runs on",
 )
 
+# --- wires and cables -----------------------------------------------------------------------------------------------
+NBS_HANDBOOK_100 = Reference(
+    "National Bureau of Standards (1966). Copper Wire Tables. NBS Handbook 100.",
+    url="https://nvlpubs.nist.gov/nistpubs/Legacy/hb/nbshandbook100.pdf",
+    kind="standard",
+    note="annealed copper at 20 °C: conductivity 58 m/(Ω·mm²), density 8.89 g/cm³, temperature coefficient "
+         "0.00393 /K; the American Wire Gage's diameters (§2.2)",
+)
+NFPA_70_2023 = Reference(
+    "NFPA 70 (2023). National Electrical Code. National Fire Protection Association.",
+    url="https://www.nfpa.org/codes-and-standards/nfpa-70-standard-development/70",
+    kind="standard",
+    note="Table 310.15(C)(1): ampacity adjustment for more than three current-carrying conductors together",
+)
+IEC_60287_2_1 = Reference(
+    "IEC 60287-2-1 (2015). Electric cables - Calculation of the current rating - Part 2-1: Thermal resistance.",
+    kind="standard",
+    note="Table 1: the thermal resistivity of insulation materials (PVC, PE, XLPE)",
+)
+CHURCHILL_CHU_1975 = _doi(
+    "Churchill, Chu (1975). Correlating equations for laminar and turbulent free convection from a horizontal "
+    "cylinder. International Journal of Heat and Mass Transfer 18(9):1049-1053.",
+    "10.1016/0017-9310(75)90222-7",
+    "the natural-convection Nusselt number of a horizontal cylinder, any Rayleigh number",
+)
+BERGMAN_2011 = Reference(
+    "Bergman, Lavine, Incropera, DeWitt (2011). Fundamentals of Heat and Mass Transfer, 7th ed. Wiley.",
+    kind="book",
+    note="Table A.1 (copper's specific heat), Table A.4 (air at atmospheric pressure), radiation exchange",
+)
+PAUL_2010 = _doi(
+    "Paul (2010). Inductance: Loop and Partial. Wiley-IEEE Press.",
+    "10.1002/9780470561232",
+    "the loop inductance of a two-wire line, internal inductance included",
+    kind="book",
+)
+TI_SLLA270 = Reference(
+    "Texas Instruments (2008). Controller Area Network Physical Layer Requirements. Application report SLLA270.",
+    url="https://www.ti.com/lit/an/slla270/slla270.pdf",
+    kind="doc",
+    note="Table 1: suggested bus length against signalling rate (1 Mbit/s → 40 m ... 50 kbit/s → 1000 m)",
+)
+USB_2_0 = Reference(
+    "USB Implementers Forum (2000). Universal Serial Bus Specification, Revision 2.0.",
+    url="https://www.usb.org/document-library/usb-20-specification",
+    kind="standard",
+    note="the full- and high-speed cable's propagation-delay budget, which limits a cable to 5 m",
+)
+IEEE_802_3 = Reference(
+    "IEEE 802.3 (2022). IEEE Standard for Ethernet.",
+    kind="standard",
+    note="Clause 25 (100BASE-TX) over a 100 m twisted-pair link segment",
+)
+
 ALL = (
     ARMSTRONG_1994,
     OLSSON_1998,
@@ -426,4 +480,13 @@ ALL = (
     MUJOCO_ARMATURE,
     MUJOCO_DCMOTOR,
     MUJOCO_CONTACT,
+    NBS_HANDBOOK_100,
+    NFPA_70_2023,
+    IEC_60287_2_1,
+    CHURCHILL_CHU_1975,
+    BERGMAN_2011,
+    PAUL_2010,
+    TI_SLLA270,
+    USB_2_0,
+    IEEE_802_3,
 )

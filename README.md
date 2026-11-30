@@ -36,7 +36,7 @@ needs(ladders(), "integrated_servo", "M4.drivetrain")  # {type: names}, the comp
   `Packed` array; what a deployment sets (gains, caps) is `DeploymentOnly`, never on a rung.
 - Spec: [PEP 0004](docs/peps/0004-model-ladders-by-type.md).
 
-## The 12 types (84 rungs)
+## The 13 types (88 rungs)
 
 | type | folder (`src/robot_models/…`) | rungs | what it is |
 |---|---|---:|---|
@@ -52,6 +52,7 @@ needs(ladders(), "integrated_servo", "M4.drivetrain")  # {type: names}, the comp
 | `gripper` | `end_effectors/gripper/` | 6 | An end effector that grasps, on a chain's flange |
 | `conveyor` | `conveyors/conveyor/` | 7 | A belt driven through a drum |
 | `aruco_marker` | `markers/aruco_marker/` | 4 | A printed sheet carrying ArUco markers rigidly |
+| `cable` | `electrical/cable/` | 4 | Insulated copper conductors: power, motor phases, CAN FD, USB 2.0, Ethernet; resistance, loop inductance, heating |
 
 Each folder holds one `ladder.py`; `ladders()` finds them by walking the package (no registry). The integrated servo's
 eight rung folders (`actuators/rungs/<rung>/`: `model.json`, a README, and Python + JavaScript code where the rung has
@@ -83,6 +84,24 @@ print(filled.generic[:3], filled.reached)
   `allow_outside=True`.
 - `fill()` tops a real part up from its type's generic part and names every generic value; `reached` is how far down
   the rung's fallback chain the real values alone would run.
+
+## Cables
+
+`Cable` runs the cable ladder's rungs; one constructor per kind (`power_pair`, `motor_phase`, `can_fd_pair`,
+`thermistor_pair`, `usb2`, `ethernet_100base_tx`). Every constant is cited beside it in `electrical/cable/gauge.py`
+and `signal_limits.py`; conductor heating over a current profile is robot_thermal_performance's `wire_thermal`.
+
+```python
+from robot_models.electrical.cable import can_fd_pair, power_pair
+
+feed = power_pair("arm feed", awg=18, length=2.0, insulation_thickness=0.4e-3, insulation_temperature_rating=80.0)
+print(round(feed.voltage_drop(10.0, temperature=60.0), 3), "V")   # 0.97 V round the pair at 10 A
+print(round(feed.loop_inductance() * 1e6, 2), "µH")              # 1.14 µH: 1 A/µs steps spike 1.14 V
+print(feed.ampacity(), "A")                                       # 16.0 A: free air, no bundling derate
+
+bus = can_fd_pair("arm bus", awg=24, length=3.0, insulation_thickness=0.25e-3, insulation_temperature_rating=80.0)
+print(bus.max_length(1e6), "m")                                   # 40.0 m at a 1 Mbit/s arbitration rate
+```
 
 ## Other modules
 

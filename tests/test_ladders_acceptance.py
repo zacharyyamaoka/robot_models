@@ -179,7 +179,7 @@ MOTOR_DATASHEET_ALIASES = {
 }
 MUJOCO_ARRAY = "M5.dcmotor's MuJoCo array (unit mujoco)"
 
-# --- the 12 types -------------------------------------------------------------------------------------------------
+# --- the 13 types -------------------------------------------------------------------------------------------------
 
 TYPES: dict[str, T] = {
     "integrated_servo": T(
@@ -895,6 +895,48 @@ TYPES: dict[str, T] = {
             "flatness_m": a("flatness"),
         },
     ),
+    "cable": T(
+        folder="electrical/cable",
+        title='A cable: one or more insulated conductors carrying power, motor phases or a signal.',
+        cards=(), category="", datasheet=None,
+        rungs=(
+            R('M0.ideal', 'An ideal conductor: no drop, no inductance, no heat', None, (),
+              equation='V_drop = 0; L = 0',
+              refs=('NBS_HANDBOOK_100',)),
+            R('M1.resistance', 'DC resistance that rises with conductor temperature', 'M0.ideal', ('conductor_cross_section', 'conductor_count', 'cable_length', 'conductor_resistivity', 'resistance_temperature_coefficient'),
+              equation='R(T) = conductor_resistivity·cable_length/conductor_cross_section·(1 + resistance_temperature_coefficient·(T − 20 °C)) per conductor; V_drop = I·2·R(T) round a pair',
+              refs=('NBS_HANDBOOK_100',)),
+            R('M2.inductance', "A pair's loop inductance: the supply spike on a long run", 'M1.resistance', ('conductor_spacing',),
+              equation='L = (μ0/π)·cable_length·(1/4 + arccosh(conductor_spacing/(2·r))), r = √(conductor_cross_section/π); V_spike = L·di/dt',
+              refs=('PAUL_2010',)),
+            R('M2.heat', 'Conductor heating against its insulation and the free air', 'M1.resistance', ('insulation_thickness', 'insulation_thermal_resistivity', 'insulation_temperature_rating', 'conductor_volumetric_heat_capacity', 'surface_emissivity'),
+              equation="C'·dT/dt = I²·R'(T) − (T − T_a)/(R'_ins + 1/(π·D·(h_c + h_r))) per metre; C' = conductor_volumetric_heat_capacity·conductor_cross_section, R'_ins = insulation_thermal_resistivity·ln(D/d)/(2π), h_c Churchill–Chu natural convection, h_r = surface_emissivity·σ·(T_s + T_a)(T_s² + T_a²); fails when T reaches insulation_temperature_rating",
+              refs=('CHURCHILL_CHU_1975', 'BERGMAN_2011', 'IEC_60287_2_1', 'NFPA_70_2023')),
+        ),
+        parameters={
+            'conductor_cross_section': ('m²', 'scalar', "Cross-sectional area of one conductor's metal."),
+            'conductor_count': ('', 'integer', 'How many insulated conductors the cable holds: 2 for a pair, 3 for motor phases.'),
+            'cable_length': ('m', 'scalar', "The cable's length end to end; a loop through a pair runs twice it."),
+            'conductor_resistivity': ('Ω·m', 'scalar', "The conductor metal's electrical resistivity at 20 °C."),
+            'resistance_temperature_coefficient': ('1/K', 'scalar', "The fractional rise of the conductor's resistance per kelvin above 20 °C."),
+            'conductor_spacing': ('m', 'scalar', "Centre-to-centre distance between a pair's go and return conductors."),
+            'insulation_thickness': ('m', 'scalar', 'Radial thickness of the insulation around one conductor.'),
+            'insulation_thermal_resistivity': ('K·m/W', 'scalar', "The insulation material's thermal resistivity (one over its thermal conductivity)."),
+            'insulation_temperature_rating': ('°C', 'scalar', 'The highest conductor temperature the insulation is rated for continuously.'),
+            'conductor_volumetric_heat_capacity': ('J/(m³·K)', 'scalar', 'Heat the conductor metal stores per cubic metre per kelvin: its density times its specific heat.'),
+            'surface_emissivity': ('', 'scalar', "The insulation surface's infrared emissivity, for its radiation to the surroundings."),
+        },
+        aliases={
+            'awg': a('conductor_cross_section', 'American Wire Gage number: d = 127 µm·92^((36 − n)/39), area π·d²/4 (NBS Handbook 100 §2.2).', 'AWG'),
+            'length_m': a('cable_length', '', ''),
+            'area_mm2': a('conductor_cross_section', '', 'mm²'),
+        },
+        deployment={
+            'ambient_temperature': ('assembly', "The air around the cable where it is routed: the installation's, never the cable type's."),
+            'current_carrying_conductors': ('assembly', 'How many loaded conductors run bundled together where the cable is routed: it sets the bundling derate (NFPA 70 Table 310.15(C)(1)).'),
+            'signal_bit_rate': ('config', "A bus's configured bit rate (a CAN bus's arbitration rate): it sets the bus's length limit."),
+        },
+    ),
 }
 
 # robotparts' eight actuator rungs, as published (robotparts @ d16f6a8, models/actuator/<word>/). dcmotor has no
@@ -1048,8 +1090,8 @@ def ladder_of(type_name: str) -> Ladder:
 
 def test_the_spec_is_itself_a_valid_ladder():
     built = {name: build(name) for name in TYPES}
-    assert len(built) == 12
-    assert sum(len(ladder.rungs) for ladder in built.values()) == 84  # 83 + bldc_motor's M3.stribeck (amendment 1)
+    assert len(built) == 13  # the 12 of v1 + cable (2026-11-30)
+    assert sum(len(ladder.rungs) for ladder in built.values()) == 88  # 83 + bldc_motor's M3.stribeck (amendment 1) + cable's 4
     for ladder in built.values():
         for rung in ladder.rungs:
             for other, key in rung.composes:

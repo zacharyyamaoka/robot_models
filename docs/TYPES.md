@@ -1,8 +1,8 @@
 > **Generated file.** Written by [`tools/make_type_docs.py`](../tools/make_type_docs.py) from each type folder's `ladder.py`: edit the ladders, not this file, then run `python tools/make_type_docs.py` from the repository root.
 
-# The 12 types
+# The 13 types
 
-Every part type robot_models models, 84 rungs in all. Each type is a ladder of models in a folder of its own under [`src/robot_models/`](../src/robot_models), and each folder's README.md shows its rung tree, its rungs with their equations and references, its vocabulary, aliases and the names that belong to a deployment instead.
+Every part type robot_models models, 88 rungs in all. Each type is a ladder of models in a folder of its own under [`src/robot_models/`](../src/robot_models), and each folder's README.md shows its rung tree, its rungs with their equations and references, its vocabulary, aliases and the names that belong to a deployment instead.
 
 ```text
 robot_msgs ← robot_models ← robot_parts ← robot_descriptions,   with sim2real on top
@@ -16,13 +16,14 @@ robot_msgs ← robot_models ← robot_parts ← robot_descriptions,   with sim2r
 | [`gearbox`](../src/robot_models/actuators/servo/gearbox/README.md) | A gear stage between a motor and its load. | [`actuators/servo/gearbox/`](../src/robot_models/actuators/servo/gearbox) | 8 | [`M4.drivetrain`](../src/robot_models/actuators/servo/gearbox/README.md#rung-m4-drivetrain), [`M4.wear`](../src/robot_models/actuators/servo/gearbox/README.md#rung-m4-wear) | [`M6.residual`](../src/robot_models/actuators/servo/gearbox/README.md#rung-m6-residual), [`M7.learned`](../src/robot_models/actuators/servo/gearbox/README.md#rung-m7-learned) | [`Gearbox`](../src/robot_models/actuators/servo/gearbox/gearbox.py) |
 | [`rigid_body_chain`](../src/robot_models/arms/rigid_body_chain/README.md) | A chain of rigid links and joints, open or closed: a whole arm, a sub-assembly, a wrist, a five-bar. | [`arms/rigid_body_chain/`](../src/robot_models/arms/rigid_body_chain) | 10 | [`M3.compliance`](../src/robot_models/arms/rigid_body_chain/README.md#rung-m3-compliance), [`M3.wear`](../src/robot_models/arms/rigid_body_chain/README.md#rung-m3-wear) | [`M6.residual`](../src/robot_models/arms/rigid_body_chain/README.md#rung-m6-residual), [`M6.inertial_residual`](../src/robot_models/arms/rigid_body_chain/README.md#rung-m6-inertial_residual), [`M7.learned`](../src/robot_models/arms/rigid_body_chain/README.md#rung-m7-learned) | — |
 | [`conveyor`](../src/robot_models/conveyors/conveyor/README.md) | A belt driven through a drum. | [`conveyors/conveyor/`](../src/robot_models/conveyors/conveyor) | 7 | [`M4.stretch`](../src/robot_models/conveyors/conveyor/README.md#rung-m4-stretch), [`M4.wear`](../src/robot_models/conveyors/conveyor/README.md#rung-m4-wear) | [`M6.residual`](../src/robot_models/conveyors/conveyor/README.md#rung-m6-residual), [`M7.learned`](../src/robot_models/conveyors/conveyor/README.md#rung-m7-learned) | — |
+| [`cable`](../src/robot_models/electrical/cable/README.md) | A cable: one or more insulated conductors carrying power, motor phases or a signal. | [`electrical/cable/`](../src/robot_models/electrical/cable) | 4 | [`M2.inductance`](../src/robot_models/electrical/cable/README.md#rung-m2-inductance), [`M2.heat`](../src/robot_models/electrical/cable/README.md#rung-m2-heat) | — | — |
 | [`gripper`](../src/robot_models/end_effectors/gripper/README.md) | An end effector that grasps, on a chain's flange. | [`end_effectors/gripper/`](../src/robot_models/end_effectors/gripper) | 6 | [`M2.contact`](../src/robot_models/end_effectors/gripper/README.md#rung-m2-contact), [`M2.wear`](../src/robot_models/end_effectors/gripper/README.md#rung-m2-wear) | [`M6.residual`](../src/robot_models/end_effectors/gripper/README.md#rung-m6-residual), [`M7.learned`](../src/robot_models/end_effectors/gripper/README.md#rung-m7-learned) | — |
 | [`aruco_marker`](../src/robot_models/markers/aruco_marker/README.md) | A printed sheet carrying one or more ArUco markers rigidly. | [`markers/aruco_marker/`](../src/robot_models/markers/aruco_marker) | 4 | [`M3.curl`](../src/robot_models/markers/aruco_marker/README.md#rung-m3-curl) | — | — |
 | [`camera`](../src/robot_models/sensors/camera/README.md) | A frame camera's colour image: projection, distortion, exposure. | [`sensors/camera/`](../src/robot_models/sensors/camera) | 6 | [`M3.rolling_shutter`](../src/robot_models/sensors/camera/README.md#rung-m3-rolling_shutter), [`M3.wear`](../src/robot_models/sensors/camera/README.md#rung-m3-wear) | [`M6.residual`](../src/robot_models/sensors/camera/README.md#rung-m6-residual) | — |
 | [`encoder`](../src/robot_models/sensors/encoder/README.md) | An angle sensor on a shaft, such as a drive's rotor encoder. | [`sensors/encoder/`](../src/robot_models/sensors/encoder) | 4 | [`M2.eccentricity`](../src/robot_models/sensors/encoder/README.md#rung-m2-eccentricity), [`M2.wear`](../src/robot_models/sensors/encoder/README.md#rung-m2-wear) | — | — |
 | [`hyperspectral_camera`](../src/robot_models/sensors/hyperspectral_camera/README.md) | A line-scan spectral camera over a belt. | [`sensors/hyperspectral_camera/`](../src/robot_models/sensors/hyperspectral_camera) | 5 | [`M3.pushbroom`](../src/robot_models/sensors/hyperspectral_camera/README.md#rung-m3-pushbroom), [`M3.wear`](../src/robot_models/sensors/hyperspectral_camera/README.md#rung-m3-wear) | — | — |
 | [`depth_camera`](../src/robot_models/sensors/rgbd/README.md) | A stereo depth camera: depth on top of a colour stream. | [`sensors/rgbd/`](../src/robot_models/sensors/rgbd) | 5 | [`M2.depth_bias`](../src/robot_models/sensors/rgbd/README.md#rung-m2-depth_bias), [`M2.wear`](../src/robot_models/sensors/rgbd/README.md#rung-m2-wear) | [`M6.residual`](../src/robot_models/sensors/rgbd/README.md#rung-m6-residual) | — |
-| **12 types** |   |   | **84** |   |   |   |
+| **13 types** |   |   | **88** |   |   |   |
 
 ## The folder tree
 
@@ -35,6 +36,8 @@ robot_msgs ← robot_models ← robot_parts ← robot_descriptions,   with sim2r
   - [`rigid_body_chain/`](../src/robot_models/arms/rigid_body_chain/README.md): `rigid_body_chain`
 - `conveyors/`
   - [`conveyor/`](../src/robot_models/conveyors/conveyor/README.md): `conveyor`
+- `electrical/`
+  - [`cable/`](../src/robot_models/electrical/cable/README.md): `cable`
 - `end_effectors/`
   - [`gripper/`](../src/robot_models/end_effectors/gripper/README.md): `gripper`
 - `markers/`
