@@ -34,3 +34,62 @@ symbols = [
   "robot_models.homing.protocols.HomingPlant.reset",
   "robot_models.homing.protocols.HomingPlant.tick",
 ]
+
+# Where this package's black boxes sit in a robot (the Black boxes page on robotsdk.dev). `place` is one of robot_sdk's
+# places (tools/sdk_graph/places.py there); `symbol` is the public module, class or function that is the box.
+# Checked against the code by the same `python -m tools.sdk_graph check`.
+
+[[boxes]]
+place = "sensors"
+name = "Camera (a frame camera's colour image)"
+symbol = "robot_models.sensors.camera"
+
+[[boxes]]
+place = "sensors"
+name = "Depth camera (stereo depth on top of a colour stream)"
+symbol = "robot_models.sensors.rgbd"
+
+[[boxes]]
+place = "sensors"
+name = "Hyperspectral camera (a line-scan spectral camera over a belt)"
+symbol = "robot_models.sensors.hyperspectral_camera"
+
+[[boxes]]
+place = "sensors"
+name = "Encoder (an angle sensor on a shaft)"
+symbol = "robot_models.sensors.encoder"
+
+[[boxes]]
+place = "actuators"
+name = "Integrated servo (motor, drive, reducer and encoder in one housing)"
+symbol = "robot_models.actuators.servo"
+
+[[boxes]]
+place = "actuators"
+name = "Brushless motor"
+symbol = "robot_models.actuators.servo.bldc"
+
+[[boxes]]
+place = "actuators"
+name = "Motor drive board (field-oriented control)"
+symbol = "robot_models.actuators.servo.foc_controller"
+
+[[boxes]]
+place = "actuators"
+name = "Gearbox"
+symbol = "robot_models.actuators.servo.gearbox"
+
+[[boxes]]
+place = "actuators"
+name = "Conveyor (a belt driven through a drum)"
+symbol = "robot_models.conveyors.conveyor"
+
+[[boxes]]
+place = "actuators"
+name = "Gripper"
+symbol = "robot_models.end_effectors.gripper"
+
+[[boxes]]
+place = "actuators"
+name = "Arm (a chain of rigid links and joints, open or closed)"
+symbol = "robot_models.arms.rigid_body_chain"
