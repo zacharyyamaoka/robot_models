@@ -74,6 +74,7 @@ from robot_models.interfaces.adapters import (
     ServoEncoder,
     ServoGripper,
 )
+from robot_models.interfaces.triggered_camera import TaggedFrame, TriggeredCamera
 
 __all__ = [
     "ActuatorBase", "CAMERA_FRAMES", "CAMERA_HYPERSPECTRAL", "CAMERA_RGB", "CAMERA_RGBD", "CONTRACTS", "CONVEYOR", "Camera",
@@ -81,6 +82,6 @@ __all__ = [
     "GripperSettings", "HardwareInterfaceCamera", "HardwareInterfaceServo", "HyperspectralCamera", "IdealCamera",
     "IdealConveyor", "IdealEncoder", "IdealGripper", "IdealServo", "PART_CALLS", "Part", "PartBase", "RgbCamera",
     "RgbdCamera", "RgbdFrame", "SERVO", "SIDE_EFFECTS", "STANDARD_TITLES", "Servo", "ServoConveyor", "ServoEncoder",
-    "ServoGripper", "ServoSettings", "SpectralFrame", "Utility", "UtilityResult", "same_value", "settings_changes",
-    "settings_values",
+    "ServoGripper", "ServoSettings", "SpectralFrame", "TaggedFrame", "TriggeredCamera", "Utility", "UtilityResult",
+    "same_value", "settings_changes", "settings_values",
 ]
