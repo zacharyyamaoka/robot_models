@@ -42,6 +42,7 @@ type = "robot_msgs.control.HardwareInterface"
 symbols = [
   "robot_models.interfaces.adapters.HardwareInterfaceCamera",
   "robot_models.interfaces.adapters.HardwareInterfaceServo",
+  "robot_models.interfaces.backlash_transmission.BacklashTransmission",
 ]
 
 [[consumes]]

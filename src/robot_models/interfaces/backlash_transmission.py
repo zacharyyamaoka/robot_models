@@ -38,11 +38,14 @@ Rules:
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from typing import Any
 
+import numpy as np
 from robot_msgs.control import ServoCommand, ServoState
 
+from robot_models.actuators.servo.gearbox.backlash import compensate_step, estimate_step
 from robot_models.actuators.servo.gearbox.mesh_state import MeshState
 from robot_models.homing.types import BacklashModel
 
@@ -64,23 +67,88 @@ class BacklashTransmission:
         compensate: bool = True,
         torque_from: str = "command_or_measured",
     ) -> None:
-        raise NotImplementedError
+        if torque_from not in TORQUE_SOURCES:
+            raise ValueError(f"torque_from must be one of {TORQUE_SOURCES}, not {torque_from!r}")
+        self._hw = hw
+        self._models = dict(models)
+        self._band_nm = band_nm
+        self._max_twist_speed_rad_s = max_twist_speed_rad_s
+        self._estimate = estimate
+        self._compensate = compensate
+        self._torque_from = torque_from
+        self._mesh: dict[str, MeshState] = {name: MeshState() for name in self._models}
+        self._motor_rad: dict[str, float] = {}
+        self._measured_nm: dict[str, float] = {}
+
+    def __getattr__(self, name: str) -> Any:
+        # WHY guard "_": copy/pickle probe before __init__ ran, and self._hw would recurse.
+        if name.startswith("_"):
+            raise AttributeError(name)
+        return getattr(self._hw, name)
+
+    def _per_joint(self, setting: float | Mapping[str, float], name: str) -> float:
+        return setting[name] if isinstance(setting, Mapping) else setting
+
+    def _torque_nm(self, name: str, command_effort_nm: float | None) -> float:
+        measured_nm = self._measured_nm.get(name, 0.0)
+        has_command = command_effort_nm is not None and math.isfinite(command_effort_nm)
+        if self._torque_from == "command":
+            return command_effort_nm if has_command else 0.0
+        if self._torque_from == "measured":
+            return measured_nm
+        if has_command and abs(command_effort_nm) > self._per_joint(self._band_nm, name):
+            return command_effort_nm
+        return measured_nm
 
     def read(self) -> ServoState:
         """The wrapped interface's state with each modelled joint's position replaced by its link estimate."""
-        raise NotImplementedError
+        state = self._hw.read()
+        positions = np.array(state.position, dtype=float)
+        for column, name in enumerate(state.name):
+            if name not in self._models:
+                continue
+            motor_rad = float(state.position[column])
+            effort_nm = 0.0 if state.effort is None else float(state.effort[column])
+            self._motor_rad[name] = motor_rad
+            self._measured_nm[name] = effort_nm
+            if not self._estimate:
+                continue
+            self._mesh[name], positions[column] = estimate_step(
+                self._models[name],
+                self._mesh[name],
+                motor_rad=motor_rad,
+                torque_nm=effort_nm,
+                band_nm=self._per_joint(self._band_nm, name),
+            )
+        return state.replace(position=positions)
 
     def write(self, command: ServoCommand, defines: Mapping[str, float] | None = None) -> Any:
         """Write ``command`` with each modelled joint's position aimed past the gear gap; returns what the wrapped
         interface's ``write`` returns."""
-        raise NotImplementedError
+        if not self._compensate:
+            return self._hw.write(command, defines)
+        positions = np.array(command.position, dtype=float)
+        for column, name in enumerate(command.name):
+            if name not in self._models or not math.isfinite(positions[column]):
+                continue
+            feedforward = command.feedforward_effort
+            self._mesh[name], positions[column] = compensate_step(
+                self._models[name],
+                self._mesh[name],
+                link_target_rad=float(positions[column]),
+                torque_nm=self._torque_nm(name, None if feedforward is None else float(feedforward[column])),
+                band_nm=self._per_joint(self._band_nm, name),
+                max_twist_speed_rad_s=self._per_joint(self._max_twist_speed_rad_s, name),
+                dt_s=self._hw.period_s,
+            )
+        return self._hw.write(command.replace(position=positions), defines)
 
     @property
     def mesh(self) -> dict[str, MeshState]:
         """Each modelled joint's `MeshState` after the last read or write (a copy)."""
-        raise NotImplementedError
+        return dict(self._mesh)
 
     @property
     def motor_positions(self) -> dict[str, float]:
         """Each modelled joint's raw motor angle from the last read: what the encoder said before the estimate."""
-        raise NotImplementedError
+        return dict(self._motor_rad)

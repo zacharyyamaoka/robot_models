@@ -32,7 +32,11 @@ Plan: Backlash Compensation in the Trajectory Stack, Five Proposals (2026-12-02)
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
+from dataclasses import replace
+
+import numpy as np
 
 from robot_msgs.trajectory import JointTrajectory
 
@@ -49,7 +53,12 @@ def twist_for(model: BacklashModel, torque_nm: float, *, band_nm: float, held_tw
     - Inside the band: hold the face last pressed. Returns ``±gap/2`` with the sign of ``held_twist_rad``, or 0 when
       ``held_twist_rad`` is 0 (no face pressed yet).
     """
-    raise NotImplementedError
+    if model.kind == "B0":
+        return 0.0
+    half_gap_rad = model.gap_rad / 2
+    if abs(torque_nm) > band_nm:
+        return math.copysign(half_gap_rad + model.compliance_rad_per_nm * abs(torque_nm), torque_nm)
+    return math.copysign(half_gap_rad, held_twist_rad) if held_twist_rad != 0.0 else 0.0
 
 
 def link_from_motor(
@@ -67,7 +76,13 @@ def link_from_motor(
     - Inside the band, the play operator: ``clip(previous_link_rad, motor_rad − gap/2, motor_rad + gap/2)``, with
       ``previous_link_rad = motor_rad`` (the gap's centre) when it is None.
     """
-    raise NotImplementedError
+    if model.kind == "B0":
+        return motor_rad
+    if abs(torque_nm) > band_nm:
+        return motor_rad - math.copysign(model.gap_rad / 2 + model.compliance_rad_per_nm * abs(torque_nm), torque_nm)
+    half_gap_rad = model.gap_rad / 2
+    held_rad = motor_rad if previous_link_rad is None else previous_link_rad
+    return min(max(held_rad, motor_rad - half_gap_rad), motor_rad + half_gap_rad)
 
 
 def estimate_step(
@@ -82,7 +97,10 @@ def estimate_step(
 
     Returns the new state (``estimated_link_rad`` updated, ``commanded_twist_rad`` unchanged) and the link estimate.
     """
-    raise NotImplementedError
+    link_rad = link_from_motor(
+        model, motor_rad, torque_nm, band_nm=band_nm, previous_link_rad=state.estimated_link_rad
+    )
+    return replace(state, estimated_link_rad=link_rad), link_rad
 
 
 def compensate_step(
@@ -102,7 +120,12 @@ def compensate_step(
     Returns the new state (``commanded_twist_rad`` updated, ``estimated_link_rad`` unchanged) and the motor command
     ``link_target_rad + commanded_twist_rad``.
     """
-    raise NotImplementedError
+    target_twist_rad = twist_for(model, torque_nm, band_nm=band_nm, held_twist_rad=state.commanded_twist_rad)
+    max_step_rad = max_twist_speed_rad_s * dt_s
+    # WHY a ramp: one tick across the whole gap steps the command (see the module docstring).
+    step_rad = min(max(target_twist_rad - state.commanded_twist_rad, -max_step_rad), max_step_rad)
+    twist_rad = state.commanded_twist_rad + step_rad
+    return replace(state, commanded_twist_rad=twist_rad), link_target_rad + twist_rad
 
 
 def compensate_trajectory(
@@ -125,4 +148,28 @@ def compensate_trajectory(
 
     ``band_nm`` and ``max_twist_speed_rad_s`` are one value for every joint or a value per joint name.
     """
-    raise NotImplementedError
+    if trajectory.effort is None:
+        raise ValueError("compensating a trajectory needs the planned torque: trajectory.effort is None")
+    names = tuple(trajectory.joint_names)
+    positions = np.array(trajectory.positions, dtype=float)
+    end: dict[str, MeshState] = {}
+    for name, model in models.items():
+        if name not in names:
+            continue
+        column = names.index(name)
+        band = band_nm[name] if isinstance(band_nm, Mapping) else band_nm
+        speed = max_twist_speed_rad_s[name] if isinstance(max_twist_speed_rad_s, Mapping) else max_twist_speed_rad_s
+        state = MeshState() if start is None or name not in start else start[name]
+        for sample in range(len(trajectory.t)):
+            dt_s = 0.0 if sample == 0 else float(trajectory.t[sample] - trajectory.t[sample - 1])
+            state, positions[sample, column] = compensate_step(
+                model,
+                state,
+                link_target_rad=float(trajectory.positions[sample, column]),
+                torque_nm=float(trajectory.effort[sample, column]),
+                band_nm=band,
+                max_twist_speed_rad_s=speed,
+                dt_s=dt_s,
+            )
+        end[name] = state
+    return trajectory.replace(positions=positions), end
