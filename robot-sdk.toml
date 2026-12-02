@@ -29,6 +29,18 @@ symbols = [
 ]
 
 [[consumes]]
+type = "robot_msgs.control.ServoCommand"
+symbols = [
+  "robot_models.interfaces.backlash_transmission.BacklashTransmission.write",
+]
+
+[[consumes]]
+type = "robot_msgs.trajectory.JointTrajectory"
+symbols = [
+  "robot_models.actuators.servo.gearbox.backlash.compensate_trajectory",
+]
+
+[[consumes]]
 type = "robot_msgs.sensor.JointState"
 symbols = [
   "robot_models.homing.protocols.HomingPlant.reset",
@@ -42,7 +54,6 @@ type = "robot_msgs.control.HardwareInterface"
 symbols = [
   "robot_models.interfaces.adapters.HardwareInterfaceCamera",
   "robot_models.interfaces.adapters.HardwareInterfaceServo",
-  "robot_models.interfaces.backlash_transmission.BacklashTransmission",
 ]
 
 [[consumes]]
@@ -114,6 +125,18 @@ symbols = [
 type = "robot_msgs.control.GripperCommand"
 symbols = [
   "robot_models.interfaces.gripper.Gripper.command",
+]
+
+[[produces]]
+type = "robot_msgs.control.ServoState"
+symbols = [
+  "robot_models.interfaces.backlash_transmission.BacklashTransmission.read",
+]
+
+[[produces]]
+type = "robot_msgs.trajectory.JointTrajectory"
+symbols = [
+  "robot_models.actuators.servo.gearbox.backlash.compensate_trajectory",
 ]
 
 [[produces]]
