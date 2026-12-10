@@ -107,10 +107,12 @@ print(bus.max_length(1e6), "m")                                   # 40.0 m at a 
 
 - `robot_models.actuators.servo`: the servo type tree (`IntegratedServo`, `BldcMotor`, `Gearbox`), each type's
   parameters in SI, the fields each ladder's M1 states. `<Type>.from_part(datasheet, mapping=None)`
-  (`robot_models.part_parameters`, stdlib only) binds a part's datasheet into them; the datasheet itself, assembled
-  from one Python file per raw source, is robotparts' `robotparts.datasheet` since 2026-12-10 (robotparts PEP 0012;
-  it was `robot_models.datasheet`, [PEP 0003](docs/peps/0003-typed-datasheets-from-sources.md)). robot_models never
-  imports robotparts: `from_part` is duck-typed.
+  (`robot_models.part_parameters`, stdlib only) binds a part's datasheet into them, and is the first place a model
+  type meets a part: it checks each field's unit, kind and sign (`<Type>.missing(datasheet)` lists what a part lacks).
+  The datasheet itself, assembled from one Python file per raw source, is robotparts' free-form
+  `robotparts.datasheet.Datasheet` (`.specs`, {key: Stated}) since 2026-12-10 (robotparts PEP 0012, revised the same
+  day; it was `robot_models.datasheet`, [PEP 0003](docs/peps/0003-typed-datasheets-from-sources.md)). robot_models
+  never imports robotparts: `from_part` is duck-typed.
 - `robot_models.homing`: the homing stop core: stops, the backlash ladder, stall evidence, the pure fit, the bench's
   five metrics ([PEP 0001](docs/peps/0001-homing-stop-core.md), [PEP 0002](docs/peps/0002-homing-bench.md)).
   numpy + robot_msgs only; exact mesh contact (`homing.contact`, `homing.cad_bundle`) is the `contact` extra.
@@ -152,7 +154,8 @@ uv run --isolated --no-sources --extra test python -m pytest -q --ignore=tests/t
 - [0001](docs/peps/0001-homing-stop-core.md): the homing stop core lives in robot_models
 - [0002](docs/peps/0002-homing-bench.md): the homing bench's pure parts: five metrics, two seams
 - [0003](docs/peps/0003-typed-datasheets-from-sources.md): typed datasheets, resolved from one Python file per source
-  (the machinery moved to robotparts on 2026-12-10, its PEP 0012; robot_models keeps `from_part`)
+  (the machinery moved to robotparts on 2026-12-10, its PEP 0012, and became free form there the same day; the typed
+  fields are robot_models' parameter types, bound with `from_part`)
 - [0004](docs/peps/0004-model-ladders-by-type.md): model ladders by type: one vocabulary per type, rungs as a tree of
   bases
 - [0005](docs/peps/0005-part-outsides.md): one outside per part type: streams, standard channels, settings, utilities

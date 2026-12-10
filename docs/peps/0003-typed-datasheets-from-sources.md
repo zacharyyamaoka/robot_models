@@ -17,6 +17,15 @@ tags: [decision]
   `Datasheet` and the typed datasheet classes live in `robotparts.datasheet`; a source file says `datasheet = <Type>(...)`
   (no longer `values =`). robot_models keeps each type's parameters in SI and binds a part with
   `<Type>.from_part(datasheet, mapping=None)` (`robot_models.part_parameters`), never importing robotparts.
+  **Revised 2026-12-10** (robotparts PEP 0012, "Revised 2026-12-10"; Zach: "the datasheet should be type Datasheet. and
+  it just holds free form spec. you shouldn't directly fill in the Bldc motor from here. thats a later step"): there is
+  no typed datasheet any more. A source file says `datasheet = Datasheet(key=Stated(...), ...)`, free form; the part
+  assembles a plain `Datasheet` (`.specs`, {key: Stated}); robotparts defines no model type. The typed fields of this
+  PEP survive as robot_models' parameter types (`BldcMotor`, `Gearbox`, `IntegratedServo`), and `from_part` is the
+  first place a model type meets a part: it reads `.specs` (or a mapping), converts with robot_models' units and
+  refuses a unit, kind or sign the field does not take (`Field(..., positive=True)`); `<Type>.missing(datasheet)` and
+  `.near_misses(datasheet)` replace the typed gaps and the typo refusal. Below, "the type called with keywords" and
+  `extra={...}` are history.
 - **Ask:** Zach, daily note 2026-11-16, "Ok what snext?" → "Do you think I should be taking a different architecture"
   (vault `Sources/Daily Notes/Daily Note - Nov 16 2026.md`). In short: give each RobotPart a type with known typed
   fields plus a dict for custom ones; robot_models holds the types in the same folder tree, each with a ladder of
