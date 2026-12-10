@@ -178,19 +178,57 @@ class Frame:
 
 def rotation_from_rpy(roll: float, pitch: float, yaw: float) -> np.ndarray:
     """R = Rz(yaw)·Ry(pitch)·Rx(roll): the optical frame's axes in the world, as columns."""
-    cr, sr, cp, sp, cy, sy = math.cos(roll), math.sin(roll), math.cos(pitch), math.sin(pitch), math.cos(yaw), \
-        math.sin(yaw)
-    return np.array([[cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr],
-                     [sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr],
-                     [-sp, cp * sr, cp * cr]])
+    # WHY spelled-out names: cx, cy are the principal point in this module, so cy must never mean cos(yaw).
+    cos_roll, sin_roll = math.cos(roll), math.sin(roll)
+    cos_pitch, sin_pitch = math.cos(pitch), math.sin(pitch)
+    cos_yaw, sin_yaw = math.cos(yaw), math.sin(yaw)
+    return np.array([
+        [cos_yaw * cos_pitch,
+         cos_yaw * sin_pitch * sin_roll - sin_yaw * cos_roll,
+         cos_yaw * sin_pitch * cos_roll + sin_yaw * sin_roll],
+        [sin_yaw * cos_pitch,
+         sin_yaw * sin_pitch * sin_roll + cos_yaw * cos_roll,
+         sin_yaw * sin_pitch * cos_roll - cos_yaw * sin_roll],
+        [-sin_pitch, cos_pitch * sin_roll, cos_pitch * cos_roll],
+    ])
+
+
+_GIMBAL_LOCK_TOLERANCE = 1e-9
+"""|R[2, 0]| above 1 − this is gimbal lock: |pitch| within ~0.0026 deg of 90 deg, where roll and yaw merge."""
 
 
 def rpy_from_rotation(rotation: np.ndarray) -> tuple[float, float, float]:
-    """The inverse of ``rotation_from_rpy`` for |pitch| < 90 deg."""
-    pitch = -math.asin(max(-1.0, min(1.0, float(rotation[2, 0]))))
+    """The inverse of ``rotation_from_rpy`` for |pitch| < 90 deg; raises ValueError at gimbal lock.
+
+    WHY raise rather than pick a split: at |pitch| = 90 deg, R depends only on roll − yaw (or roll + yaw), so any
+    returned (roll, yaw) would be one arbitrary member of a family; a caller fitting extrinsics must know that."""
+    sin_pitch = -float(rotation[2, 0])
+    if abs(sin_pitch) > 1.0 - _GIMBAL_LOCK_TOLERANCE:
+        raise ValueError(f"gimbal lock: R[2, 0] = {float(rotation[2, 0])!r} (|pitch| = 90 deg), roll and yaw are "
+                         "not separable")
+    pitch = math.asin(sin_pitch)
     roll = math.atan2(float(rotation[2, 1]), float(rotation[2, 2]))
     yaw = math.atan2(float(rotation[1, 0]), float(rotation[0, 0]))
     return roll, pitch, yaw
+
+
+def _rpy_seed(rotation: np.ndarray) -> tuple[float, float, float]:
+    """``rpy_from_rotation``, but at gimbal lock it picks yaw = 0 instead of raising (the fit's LM start).
+
+    WHY a private lock-tolerant split: any (roll, yaw) pair that reproduces R is an equally valid starting point for
+    Levenberg-Marquardt, and the residual is smooth through pitch = 90 deg; only the public inverse must refuse."""
+    sin_pitch = -float(rotation[2, 0])
+    if abs(sin_pitch) <= 1.0 - _GIMBAL_LOCK_TOLERANCE:
+        return rpy_from_rotation(rotation)
+    # Candidate 1, the ordinary split, pitch by atan2 (asin loses ~1e-8 rad here): accurate inside the tolerance band.
+    cos_pitch = math.hypot(float(rotation[2, 1]), float(rotation[2, 2]))
+    near_lock = (math.atan2(float(rotation[2, 1]), float(rotation[2, 2])), math.atan2(sin_pitch, cos_pitch),
+                 math.atan2(float(rotation[1, 0]), float(rotation[0, 0])))
+    # Candidate 2, exactly at lock with yaw = 0 and pitch = ±90 deg: R[0, 1] = ±sin(roll), R[1, 1] = cos(roll).
+    lock_sign = math.copysign(1.0, sin_pitch)
+    at_lock = (math.atan2(lock_sign * float(rotation[0, 1]), float(rotation[1, 1])), math.asin(lock_sign), 0.0)
+    # WHY keep whichever rebuilds R better: candidate 1 degrades as cos(pitch) -> 0, candidate 2 as it leaves 0.
+    return min((near_lock, at_lock), key=lambda angles: float(np.abs(rotation_from_rpy(*angles) - rotation).max()))
 
 
 def points_in_camera(extrinsics: Pose, points_world: np.ndarray) -> np.ndarray:
@@ -279,7 +317,7 @@ def _direct_linear_transform(points_world: np.ndarray, pixels: np.ndarray) -> tu
         calibration, camera_from_world = _rq(projection[:, :3])
     translation = -np.linalg.solve(projection[:, :3], projection[:, 3])
     calibration = calibration / calibration[2, 2]
-    roll, pitch, yaw = rpy_from_rotation(camera_from_world.T)
+    roll, pitch, yaw = _rpy_seed(camera_from_world.T)
     return ((float(calibration[0, 0]), float(calibration[1, 1])), (float(calibration[0, 2]), float(calibration[1, 2])),
             (tuple(float(v) for v in translation), (roll, pitch, yaw)))  # type: ignore[return-value]
 
@@ -291,19 +329,19 @@ def _unpack(vector: np.ndarray) -> tuple[Pair, Pair, Pose, Distortion]:
             distortion)  # type: ignore[return-value]
 
 
-def _residual(vector: np.ndarray, points_camera_free: np.ndarray, pixels: np.ndarray) -> np.ndarray:
-    """Reprojection error (2N,) of the parameter vector [fx, fy, cx, cy, t(3), rpy(3), (k1, k2, p1, p2, k3)]."""
-    fx, fy, cx, cy = vector[:4]
-    translation, (roll, pitch, yaw) = vector[4:7], vector[7:10]
-    camera = (points_camera_free - translation) @ rotation_from_rpy(roll, pitch, yaw)
-    x, y = camera[:, 0] / camera[:, 2], camera[:, 1] / camera[:, 2]
-    if len(vector) > 10:
-        k1, k2, p1, p2, k3 = vector[10:15]
-        r2 = x * x + y * y
-        radial = 1.0 + k1 * r2 + k2 * r2 * r2 + k3 * r2 * r2 * r2
-        x, y = (x * radial + 2 * p1 * x * y + p2 * (r2 + 2 * x * x),
-                y * radial + p1 * (r2 + 2 * y * y) + 2 * p2 * x * y)
-    return np.concatenate([fx * x + cx - pixels[:, 0], fy * y + cy - pixels[:, 1]])
+def _residual(vector: np.ndarray, points_world: np.ndarray, pixels: np.ndarray) -> np.ndarray:
+    """Reprojection error (2N,) of the parameter vector [fx, fy, cx, cy, t(3), rpy(3), (k1, k2, p1, p2, k3)],
+    laid out [u errors..., v errors...].
+
+    WHY through ``_project``: the fit and the renderer share one projection (PinholeCameraModel.project), so a fitted
+    camera reproduces exactly what the renderer draws; a private Brown-Conrady copy could drift from it."""
+    fx_fy, cx_cy, extrinsics, distortion = _unpack(vector)
+    if not (fx_fy[0] > 0.0 and fx_fy[1] > 0.0):
+        # WHY infinite, not an exception: an LM trial step past fx = 0 is simply a worse candidate; the fit rejects a
+        # non-finite cost and raises its damping (PinholeCameraModel refuses a non-positive focal length).
+        return np.full(2 * len(pixels), math.inf)
+    predicted = _project(fx_fy, cx_cy, extrinsics, distortion, points_world)
+    return np.concatenate([predicted[:, 0] - pixels[:, 0], predicted[:, 1] - pixels[:, 1]])
 
 
 def _levenberg_marquardt(vector: np.ndarray, points_world: np.ndarray, pixels: np.ndarray,
