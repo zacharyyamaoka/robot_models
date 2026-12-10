@@ -755,7 +755,8 @@ CONTRACT_OF = {
 _RUNG_KEY = re.compile(r"\bM\d+\.[a-z_]+")
 
 
-def _models_module_rungs(item: Found) -> dict[str, tuple[str, str]]:
+def _models_module_rungs(item: Found, module: str = "models.py",
+                         note: str = "the forward model and its fit") -> dict[str, tuple[str, str]]:
     """{rung key: (where, note)} read from `<type folder>/models.py`: the rungs it runs, and the public names that run
     them.
 
@@ -764,7 +765,7 @@ def _models_module_rungs(item: Found) -> dict[str, tuple[str, str]]:
     ("M2.wear is not here", "the drive term M4.stretch writes"), not a claim that the rung runs. Read with `ast`, so the
     docs build imports nothing it documents.
     """
-    path = PACKAGE_OUT / item.folder / "models.py"
+    path = PACKAGE_OUT / item.folder / module
     if not (ROOT / path).is_file():
         return {}
     keys = {rung.key for rung in item.ladder.rungs}
@@ -776,8 +777,8 @@ def _models_module_rungs(item: Found) -> dict[str, tuple[str, str]]:
         for key in dict.fromkeys(_RUNG_KEY.findall(first_line)):
             if key in keys:
                 names_of.setdefault(key, []).append(node.name)
-    where = f"{item.folder}/models.py"
-    return {key: (where, "the forward model and its fit: " + ", ".join(f"`{name}`" for name in names_of[key]))
+    where = f"{item.folder}/{module}"
+    return {key: (where, f"{note}: " + ", ".join(f"`{name}`" for name in names_of[key]))
             for key in (rung.key for rung in item.ladder.rungs) if key in names_of}
 
 
@@ -794,6 +795,12 @@ def _runnable(found: dict[str, Found]) -> dict[str, dict[str, tuple[str, str]]]:
     from robot_models.actuators.servo.joint_models import STEPPABLE  # noqa: PLC0415  WHY: only the site needs it
 
     servo = {key: ("actuators/servo/joint_models.py", "a steppable joint (`model.joint_model()`)") for key in STEPPABLE}
+    # WHY the servo's fits ride on its joint_models entry: the servo steps in joint_models.py and fits in fit.py (no
+    # models.py), and a rung row has one code link, so the fit is named in the note beside the steppable joint.
+    if "integrated_servo" in found:
+        for key, (where, fit_note) in _models_module_rungs(found["integrated_servo"], "fit.py", "its fit").items():
+            if key in servo:
+                servo[key] = (servo[key][0], f"{servo[key][1]}; {fit_note} in `{where}`")
     servo["M5.dcmotor"] = ("mujoco_world.py", "MuJoCo's own DC motor, as a joint of a `MujocoWorld` (the mujoco extra)")
     explicit = {
         "integrated_servo": servo,
