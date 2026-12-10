@@ -2,6 +2,7 @@
 
     python tools/make_type_docs.py            # write every generated file whose text changed
     python tools/make_type_docs.py --check    # name each stale or missing file and exit 1; writes nothing
+    python tools/make_type_docs.py --site     # the docs site's pages (docs/index.md, overview.md, types/*.md)
 
 Each type folder's README.md is generated from that folder's `ladder.py` (its `LADDER`) and the works in
 `robot_models.references`: the rung tree as a mermaid flowchart, the rungs (base, needed and optional names, code
@@ -374,7 +375,7 @@ def datasheet_optional(ladder: Ladder, rung: Rung) -> bool:
 
 
 def rung_rows(ladder: Ladder, found: dict[str, Found], out: PurePosixPath, readme_of: dict[str, PurePosixPath],
-              cited: dict[Reference, Cited]) -> list[tuple[str, ...]]:
+              cited: dict[Reference, Cited], runs: dict[str, str] | None = None) -> list[tuple[str, ...]]:
     rows = []
     for rung in bottom_up(ladder):
         title = prose(rung.title)
@@ -406,8 +407,11 @@ def rung_rows(ladder: Ladder, found: dict[str, Found], out: PurePosixPath, readm
             else:
                 code_cell = code(rung.code)
         works = ", ".join(link(cited[work].label, f"#{cited[work].html_id}") for work in rung.references) or NONE
-        rows.append((anchor(rung_anchor(rung)) + code(rung.key), title, base, names(rung.adds), optional, code_cell,
-                     code(rung.equation) if rung.equation.strip() else NONE, works))
+        row = (anchor(rung_anchor(rung)) + code(rung.key), title, base, names(rung.adds), optional, code_cell,
+               code(rung.equation) if rung.equation.strip() else NONE, works)
+        if runs is not None:
+            row += (runs.get(rung.key, "no"),)
+        rows.append(row)
     return rows
 
 
@@ -467,7 +471,10 @@ def by_name(items, key=lambda item: item.name):
     return sorted(items, key=lambda item: (key(item).casefold(), key(item)))
 
 
-def readme(item: Found, found: dict[str, Found], readme_of: dict[str, PurePosixPath]) -> str:
+def readme(item: Found, found: dict[str, Found], readme_of: dict[str, PurePosixPath],
+           runs: dict[str, str] | None = None) -> str:
+    """A type folder's README.md; with `runs` ({rung key: cell}), the docs site's copy, whose rung table gains a
+    "runs code" column (the folder README never carries it, so it stays byte-identical)."""
     ladder = item.ladder
     out = readme_of[ladder.type]
     module = importlib.import_module(item.module)
@@ -519,8 +526,13 @@ def readme(item: Found, found: dict[str, Found], readme_of: dict[str, PurePosixP
     lines += ["## Rungs", "",
               ("Bottom up. *Needs* is what the rung's model cannot run without, new over its base; *reads when "
                "stated* is what it uses when a source states it. A rung needs everything its base needs."), ""]
-    lines += table(("rung", "title", "base", "needs (adds)", "reads when stated (optional)", "code", "equation",
-                    "references"), rung_rows(ladder, found, out, readme_of, cited))
+    header = ("rung", "title", "base", "needs (adds)", "reads when stated (optional)", "code", "equation", "references")
+    if runs is not None:
+        lines += [("*Runs code*: whether robot_models has code that runs this rung's equation today, and where. "
+                   "\"no\" means the rung is a model as data (its names, equation and references) that a twin or a "
+                   "fit implements elsewhere."), ""]
+        header += ("runs code",)
+    lines += table(header, rung_rows(ladder, found, out, readme_of, cited, runs))
     lines.append("")
     wear_rows = []
     for rung in bottom_up(ladder):
@@ -708,6 +720,423 @@ def index(found: dict[str, Found], readme_of: dict[str, PurePosixPath]) -> str:
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
+# --- the docs site ---------------------------------------------------------------------------------------------------
+#
+# WHY a second set of files, written only with --site (2026-12-10, the docs site): the site's pages live under docs/
+# (MkDocs reads only that folder), so every link the README text carries is rewritten for where the page is served,
+# and a type's page adds what a folder README does not (the outside, the generic part, the runs-code column). The
+# folder READMEs and docs/TYPES.md stay byte-identical, and tests/test_type_docs.py keeps judging exactly those.
+
+SITE_INDEX = PurePosixPath("docs/index.md")
+SITE_OVERVIEW = PurePosixPath("docs/overview.md")
+SITE_TYPES = PurePosixPath("docs/types")
+README = PurePosixPath("README.md")
+MKDOCS = PurePosixPath("mkdocs.yml")
+REGENERATE_SITE = "python tools/make_type_docs.py --site"
+GITHUB = "https://github.com/zacharyyamaoka/robot_models"
+SITE_URL = "https://zacharyyamaoka.github.io/robot_models/"
+
+# WHY by hand, type -> contract key: a contract is keyed by what a driver sees ("servo", "camera/rgbd"), a ladder by
+# the part type ("integrated_servo", "depth_camera"); nothing in the code joins the two names yet. A type missing here
+# has no outside: it is a passive part (a marker, a cable, an arm's links) or one inside another (a servo's motor,
+# drive board and gearbox), described by its inside and its generic part only.
+CONTRACT_OF = {
+    "integrated_servo": "servo",
+    "camera": "camera/rgb",
+    "depth_camera": "camera/rgbd",
+    "hyperspectral_camera": "camera/hyperspectral",
+    "gripper": "gripper",
+    "conveyor": "conveyor",
+    "encoder": "encoder",
+}
+
+
+def _runnable() -> dict[str, dict[str, tuple[str, str]]]:
+    """{type: {rung key: (where, note)}}: the rungs robot_models has code that runs, the code's file, and a note.
+
+    WHY a small explicit map and not detection: a rung's `code` field names a folder of robotparts' rung definitions,
+    which hold the equation but are run by joint_models.py for the servo only; the gearbox, camera and cable run their
+    rungs in plain modules that no ladder names. The servo's list is read from the code (joint_models.STEPPABLE);
+    the rest is written here, and `site_files` fails if a key or a file named here stops existing.
+    """
+    from robot_models.actuators.servo.joint_models import STEPPABLE  # noqa: PLC0415  WHY: only the site needs it
+
+    servo = {key: ("actuators/servo/joint_models.py", "a steppable joint (`model.joint_model()`)") for key in STEPPABLE}
+    servo["M5.dcmotor"] = ("mujoco_world.py", "MuJoCo's own DC motor, as a joint of a `MujocoWorld` (the mujoco extra)")
+    return {
+        "integrated_servo": servo,
+        "gearbox": {"M4.drivetrain": ("actuators/servo/gearbox/backlash.py",
+                                      "the backlash and compliance model, forward and inverse")},
+        "camera": {
+            "M0.pinhole": ("sensors/camera_model.py", "`PinholeCameraModel.render`"),
+            "M1.distortion": ("sensors/camera_model.py", "Brown-Conrady distortion in `render`"),
+            "M2.exposure_latency": ("sensors/camera_model.py",
+                                    "partly: the exposure and gain response; latency is the twin's"),
+        },
+        "cable": {
+            "M1.resistance": ("electrical/cable/cable.py", "`Cable.voltage_drop`, `Cable.ampacity`"),
+            "M2.inductance": ("electrical/cable/cable.py", "`Cable.loop_inductance`"),
+            "M2.heat": ("electrical/cable/cable.py",
+                        "partly: the inputs; the heating runs in robot_thermal_performance.wire_thermal"),
+        },
+    }
+
+
+def github(path: PurePosixPath, fragment: str = "") -> str:
+    kind = "blob" if (ROOT / path).is_file() else "tree"
+    return f"{GITHUB}/{kind}/main/{path.as_posix()}{fragment}"
+
+
+_LINK = re.compile(r"\]\(([^)\s]+)\)")
+
+
+def site_links(text: str, source: PurePosixPath, out: PurePosixPath, page_of: dict[PurePosixPath, PurePosixPath]) -> str:
+    """`text`, written for `source`, with every relative link pointed where it lands on the site from `out`: a page the
+    site serves (a type README -> its type page), else the file on GitHub. Web and in-page links are kept."""
+
+    def move(match: re.Match) -> str:
+        target = match.group(1)
+        if target.startswith(("#", "http://", "https://", "mailto:")):
+            return match.group(0)
+        path, hashmark, fragment = target.partition("#")
+        fragment = hashmark + fragment
+        resolved = PurePosixPath(posixpath.normpath(posixpath.join(source.parent.as_posix(), path)))
+        if resolved in page_of:
+            return f"]({relative(out, page_of[resolved])}{fragment})"
+        if resolved.parts[:2] == ("docs", "peps") and resolved.suffix == ".md":
+            return f"]({relative(out, resolved)}{fragment})"
+        return f"]({github(resolved, fragment)})"
+
+    return _LINK.sub(move, text)
+
+
+_CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
+
+
+def site_tables(text: str) -> str:
+    """Table rows with a code span holding an escaped pipe, the span written as HTML.
+
+    WHY: GitHub reads `a \\| b` in a table cell as the code `a | b`, but Python-Markdown (MkDocs) keeps the backslash
+    inside the code, so `Array | None` would show as `Array \\| None`. As <code> with &#124; it shows as stored on both.
+    """
+    import html  # noqa: PLC0415
+
+    def span(match: re.Match) -> str:
+        content = match.group(2)
+        if "\\|" not in content:
+            return match.group(0)
+        content = content.replace("\\|", "|")
+        if len(content) > 2 and content.startswith(" ") and content.endswith(" "):
+            content = content[1:-1]
+        return "<code>" + html.escape(content, quote=False).replace("|", "&#124;") + "</code>"
+
+    return "\n".join(_CODE_SPAN.sub(span, line) if line.lstrip().startswith("|") else line
+                     for line in text.split("\n"))
+
+
+def site_banner(out: PurePosixPath, source: str) -> str:
+    return (f"> **Generated page.** Written by {link(code(GENERATOR.as_posix(), False), github(GENERATOR))} from "
+            f"{source}: edit that, not this page, then run {code(REGENERATE_SITE, False)} from the repository root.")
+
+
+def indented(lines: list[str]) -> list[str]:
+    return [("    " + line) if line.strip() else "" for line in lines]
+
+
+def type_name(annotation: object) -> str:
+    if isinstance(annotation, str):
+        return annotation
+    if isinstance(annotation, type):
+        return annotation.__name__
+    return str(annotation).replace("typing.", "")
+
+
+def nested_dataclasses(annotation: object) -> list[type]:
+    import dataclasses  # noqa: PLC0415
+    import typing  # noqa: PLC0415
+
+    if isinstance(annotation, type) and dataclasses.is_dataclass(annotation):
+        return [annotation]
+    found = []
+    for argument in typing.get_args(annotation):
+        found += nested_dataclasses(argument)
+    return found
+
+
+def message_tables(root: type, heading: str, seen: set[type]) -> list[str]:
+    """`root`'s fields as a table, then every dataclass a field holds that `seen` has not shown yet (it is updated)."""
+    import dataclasses  # noqa: PLC0415
+    import typing  # noqa: PLC0415
+
+    lines: list[str] = []
+    queue = [root]
+    while queue:
+        cls = queue.pop(0)
+        if cls in seen and cls is not root:
+            continue
+        seen.add(cls)
+        try:
+            hints = typing.get_type_hints(cls)
+        except Exception:  # noqa: BLE001  WHY: an unresolvable hint still shows as written; only nesting is lost
+            hints = {}
+        rows = []
+        for item in dataclasses.fields(cls):
+            if item.default is not dataclasses.MISSING:
+                default = code(repr(item.default))
+            elif item.default_factory is not dataclasses.MISSING:
+                default = code(f"{getattr(item.default_factory, '__name__', 'factory')}()")
+            else:
+                default = "required"
+            rows.append((code(item.name), code(type_name(item.type)), default))
+            queue += [nested for nested in nested_dataclasses(hints.get(item.name)) if nested not in seen]
+        qualified = f"{cls.__module__}.{cls.__qualname__}"
+        title = f"{heading} {code(qualified, False)}" if cls is root else f"{code(cls.__qualname__, False)}, inside it"
+        doc = inspect.getdoc(cls) or ""
+        # WHY one_line and not prose: a message docstring is written in markdown (`name[i]`), so it renders as written
+        summary = one_line(doc.split("\n\n")[0]).replace("<", "&lt;") if doc and not doc.startswith(cls.__name__ + "(") else ""
+        lines += [f"#### {title}", ""]
+        if summary:
+            lines += [summary, ""]
+        lines += table(("field", "type", "default"), rows) if rows else ["No fields."]
+        lines.append("")
+    return lines
+
+
+def panel_detail(panel: object) -> str:
+    import dataclasses  # noqa: PLC0415
+
+    parts = []
+    for item in dataclasses.fields(panel):
+        if item.name in ("title", "source", "side_effect"):
+            continue
+        value = getattr(panel, item.name)
+        if isinstance(value, tuple) and all(hasattr(field_, "path") for field_ in value):
+            if value:
+                listed = ", ".join(code(field_.path) + (f" ({prose(field_.unit)})" if field_.unit else "")
+                                   for field_ in value)
+                parts.append(f"{item.name}: {listed}")
+            else:
+                parts.append(f"{item.name}: every field of the {prose(panel.source)} type")
+        elif hasattr(value, "sections"):
+            sections = ", ".join(prose(section.title) for section in value.sections)
+            parts.append(f"{item.name}: a sub-page {prose(repr(value.title))} ({sections})")
+        else:
+            parts.append(f"{item.name}: {code(repr(value))}")
+    return "; ".join(parts) or NONE
+
+
+def outside_tab(type_: str) -> list[str]:
+    from robot_models.interfaces import CONTRACTS  # noqa: PLC0415
+
+    key = CONTRACT_OF.get(type_)
+    if key is None:
+        return ["**No outside**: a passive or internal part, so it has an inside and a generic part only. The part "
+                "types with an outside (a contract a driver implements, `robot_models.interfaces`): "
+                + ", ".join(link(code(other, False), f"{other}.md") for other in sorted(CONTRACT_OF)) + ".", ""]
+    contract = CONTRACTS[key]
+    module = importlib.import_module(contract.protocol.__module__)
+    source = PurePosixPath("src") / (module.__name__.replace(".", "/") + ".py")
+    lines = [
+        (f"The contract every {code(type_, False)} driver implements: {code(contract.key, False)}, "
+         f"{code('robot_models.interfaces.' + contract.protocol.__name__, False)} (defined in "
+         f"{link(code(source.as_posix(), False), github(source))}). Read from the code's {code('Contract', False)} "
+         f"record. Spec: {link('PEP 0005', relative(SITE_TYPES / 'x.md', PurePosixPath('docs/peps/0005-part-outsides.md')))}."),
+        "",
+        "### Calls",
+        "",
+        ", ".join(code(call, False) for call in contract.calls) + ".",
+        "",
+        "### Messages",
+        "",
+        ("`read()` returns the **state**, `command()` takes the **command**, `settings()` / `configure()` the "
+         "**settings**. A settings field of None means \"not supported here\" when read, \"leave as is\" when applied."),
+        "",
+    ]
+    seen: set[type] = set()
+    lines += message_tables(contract.read_type, "State, `read()` returns", seen)
+    if contract.command_type is not None:
+        lines += message_tables(contract.command_type, "Command, `command()` takes", seen)
+    else:
+        lines += ["#### Command", "", "None: a sensor takes settings, never a command.", ""]
+    lines += message_tables(contract.settings_type, "Settings", seen)
+    utilities = {utility.name: utility for utility in getattr(module, "UTILITIES", ())}
+    missing = [name for name in contract.utilities if name not in utilities]
+    if missing:
+        raise ValueError(f"{contract.key}: utilities {missing} have no Utility in {module.__name__}.UTILITIES")
+    lines += ["### Utilities", "", "One-shot operations the part's own driver performs, by `run(name)`.", ""]
+    lines += table(("name", "title", "what it does", "side effect"),
+                   [(code(name), prose(utilities[name].title), prose(utilities[name].summary),
+                     code(utilities[name].side_effect)) for name in contract.utilities])
+    lines += ["", "### Page", ""]
+    if contract.page is None:
+        lines += ["This contract describes no page yet.", ""]
+        return lines
+    lines += [(f"What a viewer shows for every part of this type, as data ({code('Contract.page', False)}, "
+               f"{link('PEP 0007', relative(SITE_TYPES / 'x.md', PurePosixPath('docs/peps/0007-page-described-as-data.md')))}"
+               f"). Page {prose(repr(contract.page.title))}, {len(contract.page.sections)} sections."), ""]
+    for section in contract.page.sections:
+        lines += [f"#### {prose(section.title)}", ""]
+        lines += table(("panel", "title", "reads", "side effect", "shows"),
+                       [(code(type(panel).__name__), prose(panel.title), prose(panel.source), code(panel.side_effect),
+                         panel_detail(panel)) for panel in section.panels])
+        lines.append("")
+    return lines
+
+
+def _example_value(default) -> object | None:
+    value = default.value
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not default.has_range:
+        return None
+    for candidate in (value * 2, value / 2):
+        candidate = float(f"{candidate:.3g}")
+        if candidate != value and default.contains(candidate):
+            return int(candidate) if isinstance(value, int) and candidate == int(candidate) else candidate
+    if default.low is not None and default.high is not None:
+        candidate = float(f"{(default.low + default.high) / 2:.3g}")
+        return candidate if candidate != value else None
+    return None
+
+
+def generic_example(type_: str) -> tuple[str, str]:
+    """A runnable `generic("<type>", ...)` example and what it prints, by running it in a fresh interpreter."""
+    import subprocess  # noqa: PLC0415
+
+    from robot_models.generic import defaults  # noqa: PLC0415
+
+    table_ = defaults(type_)
+    chosen = next(((name, _example_value(default)) for name, default in table_.items()
+                   if _example_value(default) is not None), None)
+    other = next(name for name in table_ if chosen is None or name != chosen[0])
+    setting = f", {chosen[0]}={chosen[1]!r}" if chosen else ""
+    lines = [
+        "from robot_models.generic import generic",
+        "",
+        f'part = generic("{type_}"{setting})',
+        "print(part)",
+    ]
+    if chosen:
+        lines += ["", f"print(part.{chosen[0]})", f'print(part.source("{chosen[0]}"))']
+    lines += ["", f'print(part.source("{other}"))']
+    snippet = "\n".join(lines) + "\n"
+    # WHY a fresh interpreter (the readable-Python rule: shown code runs exactly as shown): nothing pre-imported, and
+    # this checkout's src on the path, as the generator itself imports it.
+    environment = {"PATH": "/usr/bin:/bin", "PYTHONPATH": str(ROOT / "src"), "PYTHONDONTWRITEBYTECODE": "1"}
+    result = subprocess.run([sys.executable, "-c", snippet], capture_output=True, text=True, check=False,
+                            cwd=ROOT, env=environment)
+    if result.returncode != 0:
+        raise RuntimeError(f"the generic example for {type_} failed:\n{snippet}\n{result.stderr}")
+    return snippet, result.stdout
+
+
+def generic_tab(type_: str, ladder: Ladder) -> list[str]:
+    from robot_models.generic import BASES, defaults  # noqa: PLC0415
+
+    units = {parameter.name: parameter.unit for parameter in ladder.vocabulary}
+    labels = MODULE_LABELS
+    rows = []
+    for name, default in defaults(type_).items():
+        if default.has_range:
+            low = NONE if default.low is None else repr(default.low)
+            high = NONE if default.high is None else repr(default.high)
+            span = f"[{low}, {high}]"
+            range_basis = f"{prose(default.range_basis)}: {prose(default.range_why or default.why)}"
+        else:
+            span, range_basis = NONE, NONE
+        work = default.reference
+        cite = NONE if work is None else prose(labels.get(work, _fallback_label(work)))
+        rows.append((link(code(name), f"#{parameter_anchor(name)}"),
+                     prose(units.get(name, "")) if units.get(name) else NONE, code(repr(default.value)),
+                     f"{prose(default.basis)}: {prose(default.why)}", code(span) if span != NONE else NONE,
+                     range_basis, cite))
+    snippet, output = generic_example(type_)
+    lines = [
+        (f"The generic part: a {code(type_, False)} with a default for every parameter, and a reasonable range for "
+         f"most, each with its basis. Read from {code('robot_models.generic.defaults(' + repr(type_) + ')', False)} "
+         f"(source: {link(code(f'generic/by_type/{type_}.py', False), github(PACKAGE_OUT / 'generic' / 'by_type' / f'{type_}.py'))}). "
+         f"Spec: {link('PEP 0006', relative(SITE_TYPES / 'x.md', PurePosixPath('docs/peps/0006-generic-parts.md')))}."),
+        "",
+        "Bases:",
+        "",
+    ]
+    lines += [f"- **{name}**: {prose(meaning)}" for name, meaning in BASES.items()]
+    lines += ["", "### Example", "", "```python", *snippet.rstrip("\n").splitlines(), "```", "", "Prints:", "",
+              "```text", *output.rstrip("\n").splitlines(), "```", "", "### Defaults and ranges", "",
+              "Values in the parameter's SI unit. A value outside its range raises `OutsideRange` unless "
+              "`allow_outside=True`.", ""]
+    lines += table(("parameter", "SI unit", "default", "basis: why", "range", "range basis: why", "reference"), rows)
+    lines.append("")
+    return lines
+
+
+def type_page(item: Found, found: dict[str, Found], readme_of: dict[str, PurePosixPath],
+              page_of: dict[PurePosixPath, PurePosixPath], runnable: dict[str, dict[str, tuple[str, str]]]) -> str:
+    ladder = item.ladder
+    out = SITE_TYPES / f"{ladder.type}.md"
+    runs = {}
+    for key, (where, note) in runnable.get(ladder.type, {}).items():
+        ladder.rung(key)  # raises on a key the ladder no longer has
+        path = PACKAGE_OUT / where
+        if not (ROOT / path).is_file():
+            raise FileNotFoundError(f"{ladder.type} {key}: runnable code {path} does not exist")
+        status, _, rest = note.partition(": ") if note.startswith("partly: ") else ("yes", "", note)
+        runs[key] = f"**{status}**: {link(code(where), github(path))}, {rest}"
+    text = site_links(readme(item, found, readme_of, runs), readme_of[ladder.type], out, page_of)
+    text = text.replace(f"[docs/TYPES.md]({relative(out, SITE_INDEX)})", f"[all types]({relative(out, SITE_INDEX)})")
+    lines = text.rstrip("\n").split("\n")
+    start = next(index for index, line in enumerate(lines) if line.startswith("# "))
+    body_at = next(index for index, line in enumerate(lines) if line.startswith("## "))
+    head = lines[start:body_at]
+    body = [("#" + line) if line.startswith("## ") else line for line in lines[body_at:]]
+    folder = PACKAGE_OUT / item.folder
+    page = [site_banner(out, f"this type's {link(code('ladder.py', False), github(folder / 'ladder.py'))}, its "
+                             f"contract and its generic defaults"), "", *head]
+    while page and not page[-1].strip():
+        page.pop()
+    page += ["", ("Three views of one type. **Outside**: the contract a driver of it implements. **Inside**: its "
+                  "model ladder, from the ideal model up. **Generic**: a parametric part with a default and a range "
+                  "for every parameter."), ""]
+    for title, tab in (("Outside", outside_tab(ladder.type)), ("Inside", body),
+                       ("Generic", generic_tab(ladder.type, ladder))):
+        page += [f'=== "{title}"', "", *indented(tab), ""]
+    return "\n".join(page).rstrip("\n") + "\n"
+
+
+def site_files(found: dict[str, Found], readme_of: dict[str, PurePosixPath]) -> dict[PurePosixPath, str]:
+    """{path: text} for the docs site: the home page (the types), the overview (the README) and a page per type."""
+    page_of = {readme_of[name]: SITE_TYPES / f"{name}.md" for name in found}
+    page_of[INDEX] = SITE_INDEX
+    page_of[README] = SITE_OVERVIEW
+    runnable = _runnable()
+    unknown = sorted(set(runnable) - set(found))
+    if unknown:
+        raise KeyError(f"runnable code named for types that do not exist: {unknown}")
+    files: dict[PurePosixPath, str] = {}
+    home = site_links(index(found, readme_of), INDEX, SITE_INDEX, page_of).split("\n")
+    title_at = next(index_ for index_, line in enumerate(home) if line.startswith("# "))
+    home = [site_banner(SITE_INDEX, "each type folder's `ladder.py`"), "", home[title_at], "",
+            (f"robot_models is a Python package of generic physical models of robot part *types* (no maker, no SKU). "
+             f"New here? Start with the {link('Overview', 'overview.md')}. Each type below has a page with three "
+             "tabs: its outside (the contract a driver implements), its inside (the model ladder) and its generic "
+             "part."), *home[title_at + 1:]]
+    files[SITE_INDEX] = "\n".join(home).rstrip("\n") + "\n"
+    readme_text = (ROOT / README).read_text(encoding="utf-8")
+    files[SITE_OVERVIEW] = (site_banner(SITE_OVERVIEW, f"the repository's {link('README.md', github(README))}") + "\n\n"
+                            + site_links(readme_text, README, SITE_OVERVIEW, page_of).rstrip("\n") + "\n")
+    for name, item in sorted(found.items()):
+        files[SITE_TYPES / f"{name}.md"] = type_page(item, found, readme_of, page_of, runnable)
+    return {path: site_tables(text) for path, text in files.items()}
+
+
+def nav_problems(files: dict[PurePosixPath, str], root: Path) -> list[str]:
+    """The site pages mkdocs.yml's nav does not list (each must be reachable from the sidebar)."""
+    config = root / MKDOCS
+    if not config.is_file():
+        return [f"missing: {MKDOCS}"]
+    text = config.read_text(encoding="utf-8")
+    return [f"not in {MKDOCS} nav: {path.relative_to('docs').as_posix()}" for path in files
+            if path.relative_to("docs").as_posix() not in text]
+
+
 # --- the files -------------------------------------------------------------------------------------------------------
 
 def generated() -> dict[PurePosixPath, str]:
@@ -725,9 +1154,18 @@ def main(argv: list[str] | None = None) -> int:
                         help="name each stale or missing generated file and exit 1; write nothing")
     parser.add_argument("--out", type=Path, default=ROOT,
                         help="the tree the generated files live in (default: this repository)")
+    parser.add_argument("--site", action="store_true",
+                        help="the docs site's pages instead (docs/index.md, docs/overview.md, docs/types/*.md)")
     args = parser.parse_args(argv)
     stale = []
-    for path, text in generated().items():
+    if args.site:
+        found = discover()
+        readme_of = {name: PACKAGE_OUT / item.folder / "README.md" for name, item in found.items()}
+        files = site_files(found, readme_of)
+        stale += nav_problems(files, ROOT)
+    else:
+        files = generated()
+    for path, text in files.items():
         target = args.out / path
         current = target.read_text(encoding="utf-8") if target.is_file() else None
         if current == text:
@@ -740,7 +1178,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"wrote {path.as_posix()}")
     if stale:
         print("\n".join(stale))
-        print(f"regenerate: {REGENERATE}")
+        print(f"regenerate: {REGENERATE_SITE if args.site else REGENERATE}")
         return 1
     return 0
 

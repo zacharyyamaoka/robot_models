@@ -3,6 +3,8 @@
 Generic physical models of robot part **types** (no maker, no SKU): each type is a ladder of models from ideal to
 learned, and every rung states its parameters, its equation and its references.
 
+**Docs:** https://zacharyyamaoka.github.io/robot_models/ (every type's outside, inside and generic part).
+
 ```
 robot_msgs ← robot_models ← robot_parts ← robot_descriptions,   with sim2real on top
 ```

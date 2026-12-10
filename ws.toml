@@ -7,3 +7,6 @@
 # WHY here and not in a central list: each package describes itself; the workspace only
 # aggregates (Zach, 2026-11-24 and 2026-11-29).
 category = "core"
+
+[links]
+docs = "https://zacharyyamaoka.github.io/robot_models/"

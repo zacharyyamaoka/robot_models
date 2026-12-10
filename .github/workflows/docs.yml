@@ -1,0 +1,52 @@
+# The docs site to GitHub Pages: https://zacharyyamaoka.github.io/robot_models/
+# Shape from package_template's docs.yml (official configure-pages / upload-pages-artifact / deploy-pages flow).
+# A broken docs build (--strict: dead links, a page missing from the nav) does not deploy.
+name: docs
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      # WHY no bytecode: it keeps __pycache__/ out of the rung folders robotparts vendors byte for byte (PEP 0004 §8.1).
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      # WHY robot-msgs from git and not `uv run`: pyproject's [tool.uv.sources] names a local robot_msgs checkout, and
+      # the robot-msgs this package needs (>=0.29) is on GitHub before PyPI. The generator imports robot_models from
+      # src/ itself, so only its two runtime deps and the docs group are installed; the package is never built.
+      - name: Install
+        run: |
+          uv venv --python 3.13
+          uv pip install --group docs "robot-msgs @ git+https://github.com/zacharyyamaoka/robot_msgs" "numpy>=1.26"
+      # WHY regenerate here: the pages are read from the code (contracts, ladders, generic defaults, a run example),
+      # so the site always shows the code on main, even when a commit forgot `make_type_docs.py --site`.
+      - name: Generate the type pages
+        run: .venv/bin/python tools/make_type_docs.py --site
+      - name: Build
+        run: .venv/bin/mkdocs build --strict
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

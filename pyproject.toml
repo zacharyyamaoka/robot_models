@@ -56,6 +56,16 @@ contact = ["coal>=3.0.2,<3.1", "trimesh>=4.0"]
 mujoco = ["mujoco>=3.11"]
 test = ["pytest>=8", "coal==3.0.2", "trimesh>=4.0", "mujoco==3.11.0"]
 
+[dependency-groups]
+# WHY a group and not an extra: the docs site's build tools, never installed with the package (its runtime deps stay
+# numpy + robot_msgs). Pins as package_template's docs group (mkdocs 1.x: 2.0 drops plugins). The site's pages are
+# written by `python tools/make_type_docs.py --site`, which needs only the package's own deps.
+docs = [
+    "mkdocs>=1.6,<2",
+    "mkdocs-material>=9.7,<10",
+    "mkdocs-panzoom-plugin>=0.5",
+]
+
 [project.urls]
 Homepage = "https://github.com/zacharyyamaoka/robot_models"
 Repository = "https://github.com/zacharyyamaoka/robot_models"

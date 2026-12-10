@@ -1,0 +1,76 @@
+# WHY MkDocs Material (package_template, Zach 2026-12-10): the generic look every package shares; theme, extensions and
+# stylesheet mirror package_template/template/mkdocs.yml.jinja. Diátaxis: Overview = getting started (the README),
+# Types = reference (generated: python tools/make_type_docs.py --site), Decisions = explanation (docs/peps).
+# No mkdocstrings or gallery yet: the type pages are the reference, read from the code by the generator.
+site_name: robot_models
+site_description: Generic physical models of robot part types, each a ladder of models from ideal to learned.
+site_url: https://zacharyyamaoka.github.io/robot_models/
+repo_url: https://github.com/zacharyyamaoka/robot_models
+edit_uri: edit/main/docs/
+theme:
+  name: material
+  features: [navigation.tabs, navigation.sections, navigation.top, navigation.indexes, content.code.copy, content.tabs.link, search.suggest]
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle: {icon: material/brightness-7, name: Dark mode}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle: {icon: material/brightness-4, name: Light mode}
+# WHY excluded: TYPES.md is the GitHub-browsing index (its links point into src/, which the site does not serve; the
+# site's copy is index.md); proposals/ and report/ are dated working material, not documentation.
+exclude_docs: |
+  TYPES.md
+  proposals/
+  report/
+nav:
+  - Home: index.md
+  - Overview: overview.md
+  - Types:
+      - Integrated servo: types/integrated_servo.md
+      - BLDC motor: types/bldc_motor.md
+      - FOC controller: types/foc_controller.md
+      - Gearbox: types/gearbox.md
+      - Conveyor: types/conveyor.md
+      - Gripper: types/gripper.md
+      - Rigid body chain (arm): types/rigid_body_chain.md
+      - Camera: types/camera.md
+      - Depth camera: types/depth_camera.md
+      - Hyperspectral camera: types/hyperspectral_camera.md
+      - Encoder: types/encoder.md
+      - Cable: types/cable.md
+      - ArUco marker: types/aruco_marker.md
+  - Decisions:
+      - "0001 Homing stop core": peps/0001-homing-stop-core.md
+      - "0002 Homing bench": peps/0002-homing-bench.md
+      - "0003 Typed datasheets from sources": peps/0003-typed-datasheets-from-sources.md
+      - "0004 Model ladders by type": peps/0004-model-ladders-by-type.md
+      - "0005 Part outsides": peps/0005-part-outsides.md
+      - "0006 Generic parts": peps/0006-generic-parts.md
+      - "0007 Page described as data": peps/0007-page-described-as-data.md
+      - "0008 A twin copies software, a model approximates physics": peps/0008-a-twin-copies-software-a-model-approximates-physics.md
+extra_css:
+  - stylesheets/extra.css
+markdown_extensions:
+  - admonition
+  - tables
+  - pymdownx.highlight
+  - attr_list
+  - md_in_html
+  - pymdownx.superfences:
+      custom_fences:          # ```mermaid blocks render as diagrams (Material draws them, light and dark)
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:          # a type page's Outside / Inside / Generic tabs
+      alternate_style: true
+  - pymdownx.tilde
+plugins:
+  - search
+  # WHY (package_template, Zach 2026-12-10: "its to small for me to see"): every diagram gets a full-screen button, and
+  # Alt + scroll / drag zooms and pans. Stock plugin, mkdocs-panzoom-plugin.
+  - panzoom:
+      mermaid: true
+      images: true
+      full_screen: true
+      always_show_hint: true

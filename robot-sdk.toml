@@ -12,7 +12,7 @@ use_when = "What parameters a model of an actuator or arm needs, which friction 
 [links]
 github = "https://github.com/zacharyyamaoka/robot_models"
 pypi = "https://pypi.org/project/robot-models-lib/"
-docs = "https://github.com/zacharyyamaoka/robot_models/tree/main/docs/peps"
+docs = "https://zacharyyamaoka.github.io/robot_models/"
 issues = "https://github.com/zacharyyamaoka/robot_models/issues"
 
 [[consumes]]
