@@ -117,9 +117,14 @@ print(bus.max_length(1e6), "m")                                   # 40.0 m at a 
   five metrics ([PEP 0001](docs/peps/0001-homing-stop-core.md), [PEP 0002](docs/peps/0002-homing-bench.md)).
   numpy + robot_msgs only; exact mesh contact (`homing.contact`, `homing.cad_bundle`) is the `contact` extra.
 - `robot_models.interfaces`: one outside per part type (servo, camera rgb/rgbd/hyperspectral, gripper, conveyor,
-  encoder): `read()`, `command()` for actuators, `status()` / `diagnostics()`, a typed settings dataclass through
+  encoder, compute — the host computer, read only, its state a tree of CPU, memory, GPUs, fans, disks, network, clock
+  and USB buses): `read()`, `command()` for actuators, `status()` / `diagnostics()`, a typed settings dataclass through
   `settings()` / `configure()`, and RobotDx's utilities (`check_comms`, `reset`, `identify`), with a conformance suite
   per type ([PEP 0005](docs/peps/0005-part-outsides.md)). numpy + robot_msgs only, pure and synchronous.
+  Each contract also carries its page as data (`SERVO.page`; vocabulary in `interfaces.page`, the pages in
+  `interfaces.pages`): sections of panels (values, plots, image streams, sub-devices, a link to the joint, settings and
+  command forms) naming the contract's message fields, which `page_problems(contract)` checks exist. Viewers (RobotDx,
+  a Rerun blueprint, Foxglove) each render that one description ([PEP 0007](docs/peps/0007-page-described-as-data.md)).
 - The ladder core (`robot_models.ladder`) and the citable works (`robot_models.references`) are stdlib only.
 
 ## Install
@@ -159,6 +164,8 @@ uv run --isolated --no-sources --extra test python -m pytest -q --ignore=tests/t
 - [0004](docs/peps/0004-model-ladders-by-type.md): model ladders by type: one vocabulary per type, rungs as a tree of
   bases
 - [0005](docs/peps/0005-part-outsides.md): one outside per part type: streams, standard channels, settings, utilities
+- [0007](docs/peps/0007-page-described-as-data.md): each contract describes its page as data; viewers draw it; the
+  host computer gets a read-only COMPUTE contract
 
 ## License
 
