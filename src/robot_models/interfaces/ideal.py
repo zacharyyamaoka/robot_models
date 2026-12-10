@@ -28,13 +28,19 @@ from robot_models.interfaces import gripper as _gripper
 from robot_models.interfaces import servo as _servo
 from robot_models.interfaces.base import ActuatorBase, PartBase, wiggle
 from robot_models.interfaces.camera import CAMERA_FRAMES, RgbdFrame, SpectralFrame
-from robot_models.interfaces.compute import ClockState, ComputerState, ReaderSettings
+from robot_models.interfaces.compute import ClockState, ComputerSettings, ComputerState, ReaderSettings
 from robot_models.interfaces.computer_parts import (
+    CpuSettings,
     CpuState,
+    DiskSettings,
     DiskState,
+    FanSettings,
     FanState,
+    GpuSettings,
     GpuState,
+    MemorySettings,
     MemoryState,
+    NetworkInterfaceSettings,
     NetworkInterfaceState,
 )
 from robot_models.interfaces.conveyor import ConveyorSettings
@@ -323,7 +329,7 @@ class _IdealReader(PartBase):
     """What every ideal computer part shares: the reader's `sample_period` (up to `max_sample_period`, s), a read count and
     a clock that advances one period per `read()`. No psutil, no sysfs."""
 
-    settings_type = ReaderSettings
+    settings_type: type[ReaderSettings] = ReaderSettings  # each ideal part sets its contract's subclass
     UTILITIES = _compute.UTILITIES
 
     def __init__(self, name: str, *, sample_period: float = 1.0, max_sample_period: float = 10.0) -> None:
@@ -341,7 +347,7 @@ class _IdealReader(PartBase):
         return first, self._reads * period, Header(stamp=self._reads * period)
 
     def _settings(self) -> ReaderSettings:
-        return ReaderSettings(**self._live)
+        return self.settings_type(**self._live)
 
     def _apply(self, changes: dict[str, Any]) -> None:
         if "sample_period" in changes:
@@ -357,6 +363,8 @@ class IdealComputer(_IdealReader):
     filesystem. The reference the COMPUTE conformance rows are read against and a stand-in for viewer and recorder tests;
     its parts are `IdealCpu`, `IdealMemory`, `IdealGpu`, `IdealFan`, `IdealDisk`, `IdealNetworkInterface`."""
 
+    settings_type = ComputerSettings
+
     def _read(self) -> ComputerState:
         _first, elapsed, header = self._tick()
         return ComputerState(name=self.name, board="Ideal Board", uptime=3600.0 + elapsed, load_average=np.array([1.0, 0.8, 0.6]),
@@ -367,6 +375,8 @@ class IdealComputer(_IdealReader):
 
 class IdealCpu(_IdealReader):
     """A made-up processor with `cores` logical cores, each loaded by a slow wave (one step per `read()`)."""
+
+    settings_type = CpuSettings
 
     def __init__(self, name: str = "Ideal CPU", *, cores: int = 4, **reader: Any) -> None:
         super().__init__(name, **reader)
@@ -382,6 +392,8 @@ class IdealCpu(_IdealReader):
 class IdealMemory(_IdealReader):
     """A made-up 64 GiB of RAM, 24 GiB of it used, and 8 GiB of swap."""
 
+    settings_type = MemorySettings
+
     def __init__(self, name: str = "memory", **reader: Any) -> None:
         super().__init__(name, **reader)
 
@@ -392,6 +404,8 @@ class IdealMemory(_IdealReader):
 
 class IdealGpu(_IdealReader):
     """A made-up 16 GiB graphics card at 10 % load."""
+
+    settings_type = GpuSettings
 
     def __init__(self, name: str = "Ideal GPU", **reader: Any) -> None:
         super().__init__(name, **reader)
@@ -406,6 +420,8 @@ class IdealGpu(_IdealReader):
 class IdealFan(_IdealReader):
     """A made-up fan at `rpm` and 40 % drive, its alarm clear."""
 
+    settings_type = FanSettings
+
     def __init__(self, name: str = "CPU fan", *, rpm: float = 1200.0, **reader: Any) -> None:
         super().__init__(name, **reader)
         self.rpm = float(rpm)
@@ -418,6 +434,8 @@ class IdealFan(_IdealReader):
 class IdealDisk(_IdealReader):
     """A made-up 1 TB drive holding "/". WHY None rates on the first read: a rate needs two samples (the contract's rule)."""
 
+    settings_type = DiskSettings
+
     def __init__(self, name: str = "ideal0", **reader: Any) -> None:
         super().__init__(name, **reader)
 
@@ -429,6 +447,8 @@ class IdealDisk(_IdealReader):
 
 class IdealNetworkInterface(_IdealReader):
     """A made-up 1 Gbit/s interface, up."""
+
+    settings_type = NetworkInterfaceSettings
 
     def __init__(self, name: str = "eth0", **reader: Any) -> None:
         super().__init__(name, **reader)

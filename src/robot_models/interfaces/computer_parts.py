@@ -1,6 +1,6 @@
 """A computer's own parts, each a part type of its own: CPU, MEMORY, GPU, FAN, DISK, NETWORK_INTERFACE, read-only.
 
-    from robot_models.interfaces.computer_parts import GPU, ReaderSettings
+    from robot_models.interfaces.computer_parts import GPU
     from robot_models.interfaces.ideal import IdealGpu
     gpu = IdealGpu("NVIDIA GeForce RTX 4080 SUPER")
     state = gpu.read()                          # GpuState: load, memory, temperature, power, fans, clocks
@@ -18,7 +18,7 @@ sits in, is RobotDx's connection tree, discovered; a contract or a page never en
 name, board, uptime, load average, clock, filesystems) are COMPUTE's (`interfaces.compute`).
 
 Each part is read-only: no `command()`, no `identify`; utilities check_comms and reset (the reader, never the hardware);
-settings are the reader's own (`ReaderSettings`, shared with COMPUTE). Units as `interfaces.compute`: B, B/s, bit/s, Hz,
+settings are the reader's own (`ReaderSettings`' one field, `sample_period`; a subclass per contract: `CpuSettings`, ...). Units as `interfaces.compute`: B, B/s, bit/s, Hz,
 W, s, degC, %, rpm; a field a reader cannot read on this host is None, never a made-up 0.
 """
 
@@ -206,6 +206,40 @@ class NetworkInterfaceState(Msg):
         _header(self)
 
 
+# ---------------------------------------------------------------------------------------------------- the settings
+# Each the reader's own (`ReaderSettings`: sample_period), one class per contract so a part's contract is told from its type.
+
+
+@dataclass(frozen=True, eq=False, repr=False, kw_only=True)
+class CpuSettings(ReaderSettings):
+    """CPU's settings: the reader's."""
+
+
+@dataclass(frozen=True, eq=False, repr=False, kw_only=True)
+class MemorySettings(ReaderSettings):
+    """MEMORY's settings: the reader's."""
+
+
+@dataclass(frozen=True, eq=False, repr=False, kw_only=True)
+class GpuSettings(ReaderSettings):
+    """GPU's settings: the reader's."""
+
+
+@dataclass(frozen=True, eq=False, repr=False, kw_only=True)
+class FanSettings(ReaderSettings):
+    """FAN's settings: the reader's."""
+
+
+@dataclass(frozen=True, eq=False, repr=False, kw_only=True)
+class DiskSettings(ReaderSettings):
+    """DISK's settings: the reader's."""
+
+
+@dataclass(frozen=True, eq=False, repr=False, kw_only=True)
+class NetworkInterfaceSettings(ReaderSettings):
+    """NETWORK_INTERFACE's settings: the reader's."""
+
+
 # ---------------------------------------------------------------------------------------------------- the protocols
 
 
@@ -241,19 +275,20 @@ class NetworkInterfacePart(Part, Protocol):
 
 # ---------------------------------------------------------------------------------------------------- the contracts
 
-CPU = Contract("cpu", CpuPart, ReaderSettings, CpuState, None, _UTILITY_NAMES, page=CPU_PAGE)
-MEMORY = Contract("memory", MemoryPart, ReaderSettings, MemoryState, None, _UTILITY_NAMES, page=MEMORY_PAGE)
-GPU = Contract("gpu", GpuPart, ReaderSettings, GpuState, None, _UTILITY_NAMES, page=GPU_PAGE)
-FAN = Contract("fan", FanPart, ReaderSettings, FanState, None, _UTILITY_NAMES, page=FAN_PAGE)
-DISK = Contract("disk", DiskPart, ReaderSettings, DiskState, None, _UTILITY_NAMES, page=DISK_PAGE)
-NETWORK_INTERFACE = Contract("network_interface", NetworkInterfacePart, ReaderSettings, NetworkInterfaceState, None,
+CPU = Contract("cpu", CpuPart, CpuSettings, CpuState, None, _UTILITY_NAMES, page=CPU_PAGE)
+MEMORY = Contract("memory", MemoryPart, MemorySettings, MemoryState, None, _UTILITY_NAMES, page=MEMORY_PAGE)
+GPU = Contract("gpu", GpuPart, GpuSettings, GpuState, None, _UTILITY_NAMES, page=GPU_PAGE)
+FAN = Contract("fan", FanPart, FanSettings, FanState, None, _UTILITY_NAMES, page=FAN_PAGE)
+DISK = Contract("disk", DiskPart, DiskSettings, DiskState, None, _UTILITY_NAMES, page=DISK_PAGE)
+NETWORK_INTERFACE = Contract("network_interface", NetworkInterfacePart, NetworkInterfaceSettings, NetworkInterfaceState, None,
                              _UTILITY_NAMES, page=NETWORK_INTERFACE_PAGE)
 
 COMPUTER_PARTS: dict[str, Contract] = {c.key: c for c in (CPU, MEMORY, GPU, FAN, DISK, NETWORK_INTERFACE)}
 """Every computer-part contract by key: ``cpu``, ``memory``, ``gpu``, ``fan``, ``disk``, ``network_interface``."""
 
 __all__ = [
-    "COMPUTER_PARTS", "CPU", "CpuPart", "CpuState", "DISK", "DiskPart", "DiskState", "FAN", "FanPart", "FanState", "GPU",
-    "GpuPart", "GpuState", "MEMORY", "MemoryPart", "MemoryState", "NETWORK_INTERFACE", "NetworkInterfacePart",
-    "NetworkInterfaceState", "ReaderSettings", "UTILITIES",
+    "COMPUTER_PARTS", "CPU", "CpuPart", "CpuSettings", "CpuState", "DISK", "DiskPart", "DiskSettings", "DiskState", "FAN",
+    "FanPart", "FanSettings", "FanState", "GPU", "GpuPart", "GpuSettings", "GpuState", "MEMORY", "MemoryPart", "MemorySettings",
+    "MemoryState", "NETWORK_INTERFACE", "NetworkInterfacePart", "NetworkInterfaceSettings", "NetworkInterfaceState",
+    "ReaderSettings", "UTILITIES",
 ]

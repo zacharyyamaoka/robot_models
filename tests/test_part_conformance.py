@@ -32,6 +32,7 @@ from robot_models.interfaces import (
     GRIPPER,
     SERVO,
     Camera,
+    ComputerSettings,
     Conveyor,
     ConveyorSettings,
     Encoder,
@@ -51,7 +52,6 @@ from robot_models.interfaces import (
     ServoSettings,
     Utility,
 )
-from robot_models.interfaces.compute import ReaderSettings
 from robot_models.interfaces.computer_parts import CPU, COMPUTER_PARTS, DISK, FAN, GPU, MEMORY, NETWORK_INTERFACE
 from robot_models.interfaces.ideal import IdealCpu, IdealDisk, IdealFan, IdealGpu, IdealMemory, IdealNetworkInterface
 from robot_models.interfaces.conformance import Case, checks, run_case
@@ -119,14 +119,14 @@ CASES = [
     Case("ideal encoder", ENCODER, lambda: IdealEncoder("shaft"), refused=EncoderSettings(filter_bandwidth=1e6)),
     Case("encoder on a servo (loopback)", ENCODER, lambda: ServoEncoder(loopback_servo(), name="shaft"),
          change=EncoderSettings(zero_offset=0.2)),
-    Case("ideal computer", COMPUTE, lambda: IdealComputer("host"), refused=ReaderSettings(sample_period=1e6)),
+    Case("ideal computer", COMPUTE, lambda: IdealComputer("host"), refused=ComputerSettings(sample_period=1e6)),
     # a computer's own parts, each its own part type (Zach, 2026-12-10; docs/peps/0010)
-    Case("ideal cpu", CPU, lambda: IdealCpu(), refused=ReaderSettings(sample_period=1e6)),
-    Case("ideal memory", MEMORY, lambda: IdealMemory(), refused=ReaderSettings(sample_period=1e6)),
-    Case("ideal gpu", GPU, lambda: IdealGpu(), refused=ReaderSettings(sample_period=1e6)),
-    Case("ideal fan", FAN, lambda: IdealFan(), refused=ReaderSettings(sample_period=1e6)),
-    Case("ideal disk", DISK, lambda: IdealDisk(), refused=ReaderSettings(sample_period=1e6)),
-    Case("ideal network interface", NETWORK_INTERFACE, lambda: IdealNetworkInterface(), refused=ReaderSettings(sample_period=1e6)),
+    Case("ideal cpu", CPU, lambda: IdealCpu(), refused=CPU.settings_type(sample_period=1e6)),
+    Case("ideal memory", MEMORY, lambda: IdealMemory(), refused=MEMORY.settings_type(sample_period=1e6)),
+    Case("ideal gpu", GPU, lambda: IdealGpu(), refused=GPU.settings_type(sample_period=1e6)),
+    Case("ideal fan", FAN, lambda: IdealFan(), refused=FAN.settings_type(sample_period=1e6)),
+    Case("ideal disk", DISK, lambda: IdealDisk(), refused=DISK.settings_type(sample_period=1e6)),
+    Case("ideal network interface", NETWORK_INTERFACE, lambda: IdealNetworkInterface(), refused=NETWORK_INTERFACE.settings_type(sample_period=1e6)),
 ]
 _READ_ONLY = {"compute", *COMPUTER_PARTS}
 # WHY these and only these are n/a: an encoder has no harmless way to show itself (RobotDx: no identify) and takes no
@@ -236,9 +236,9 @@ MUTANTS = [
     (Case("dry run that moves", SERVO, lambda: _DryRunMoves("hinge")), "dry_run"),
     (Case("encoder with a command", ENCODER, lambda: _CommandOnSensor("shaft")), "surface"),
     (Case("zero offset with the wrong sign", ENCODER, lambda: _ZeroWrongSign("shaft")), "encoder_zero"),
-    (Case("cpu with loads above 100 %", CPU, lambda: _OverloadedCpu(), refused=ReaderSettings(sample_period=1e6)), "read"),
+    (Case("cpu with loads above 100 %", CPU, lambda: _OverloadedCpu(), refused=CPU.settings_type(sample_period=1e6)), "read"),
     (Case("computer with a filesystem fuller than full", COMPUTE, lambda: _OverfullComputer("host"),
-          refused=ReaderSettings(sample_period=1e6)), "read"),
+          refused=ComputerSettings(sample_period=1e6)), "read"),
 ]
 
 

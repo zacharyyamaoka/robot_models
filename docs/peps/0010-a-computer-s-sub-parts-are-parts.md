@@ -44,8 +44,10 @@ fans, disks, network interfaces and USB buses, drawn as `Children` sub-pages; th
   filesystem_total, filesystem_used, filesystem_free, header)`. The load average is the kernel's, over every processor; a
   filesystem is the operating system's and may span drives (the ZFS pool on /archive), so its usage is the computer's and
   a drive lists only the mount points on its partitions.
-- One settings type for the computer and its parts: `ReaderSettings(sample_period)`, the reader's own (`ComputerSettings`
-  stays as an alias while `interfaces.__init__` imports that name).
+- The settings are the reader's own, the same one field everywhere (`ReaderSettings(sample_period)`), with a subclass per
+  contract (`ComputerSettings`, `CpuSettings`, `MemorySettings`, `GpuSettings`, `FanSettings`, `DiskSettings`,
+  `NetworkInterfaceSettings`). WHY not one shared type: a part's contract is told from its settings type (like_keras
+  `contract_of`); seven contracts on one type would make that ambiguous.
 - **No USB bus part.** A USB bus is not inside the computer the way a GPU is; it is the root of RobotDx's connection tree
   (`host/usb1`), which RobotDx already discovers. Its bandwidth is a status on that existing node (driver_computer), so
   there is one `usb1`, not two.

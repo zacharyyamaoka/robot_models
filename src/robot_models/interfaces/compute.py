@@ -2,12 +2,12 @@
 read-only. Its processor, memory, GPUs, fans, drives and network interfaces are parts of their own, each with its own
 contract and page (`interfaces.computer_parts`).
 
-    from robot_models.interfaces.compute import COMPUTE, ReaderSettings
+    from robot_models.interfaces.compute import COMPUTE, ComputerSettings
     from robot_models.interfaces.ideal import IdealComputer
     computer = IdealComputer("bam-desktop")
     state = computer.read()                     # ComputerState: name, board, uptime, load_average, clock, filesystems
     state.load_average                          # the 1, 5 and 15 min averages
-    computer.configure(ReaderSettings(sample_period=0.5))
+    computer.configure(ComputerSettings(sample_period=0.5))
 
 WHY a contract for the computer (robotparts PEP 0010 §5: "compute | none yet | as adapter (a load/temperature telemetry
 contract)"): a robot's computer is one of its parts, its heat and load matter to a run, and RobotDx already reads it.
@@ -156,8 +156,12 @@ class ComputerState(Msg):
 
 @dataclass(frozen=True, eq=False, repr=False, kw_only=True)
 class ReaderSettings(Msg):
-    """The reader's settings, the same for the computer and each of its parts; nothing here changes the hardware. `None` is
-    "not supported" (a read) or "leave as is" (a configure).
+    """The reader's settings, the same fields for the computer and each of its parts (each contract has its own subclass:
+    `ComputerSettings`, `GpuSettings`, ...); nothing here changes the hardware. `None` is "not supported" (a read) or "leave
+    as is" (a configure).
+
+    WHY a subclass per contract and not this one type for all seven: a part's contract is told from its settings type
+    (like_keras `contract_of`, `PartBase.configure`'s type check), as for every other part type.
 
     - `sample_period`: s, the window loads and rates are averaged over (psutil's interval), and the oldest a shared sample
       may be when this part reads it.
@@ -170,18 +174,18 @@ class ReaderSettings(Msg):
         _set(self, "sample_period", finite_or_none("ReaderSettings", "sample_period", self.sample_period, positive=True))
 
 
-ComputerSettings = ReaderSettings
-"""The old name of `ReaderSettings` (robot_models.interfaces' `__init__` still imports it): drop once it imports
-`ReaderSettings`."""
+@dataclass(frozen=True, eq=False, repr=False, kw_only=True)
+class ComputerSettings(ReaderSettings):
+    """COMPUTE's settings: the reader's (`ReaderSettings`)."""
 
 
 @runtime_checkable
 class Computer(Part, Protocol):
     def read(self) -> ComputerState: ...
 
-    def settings(self) -> ReaderSettings: ...
+    def settings(self) -> ComputerSettings: ...
 
-    def configure(self, changes: ReaderSettings) -> ReaderSettings: ...
+    def configure(self, changes: ComputerSettings) -> ComputerSettings: ...
 
 
 CHECK_COMMS = Utility("check_comms", "Check communication", "read the part once and report how fast it answered", "query")
@@ -189,6 +193,6 @@ RESET = Utility("reset", "Reset…", "restart the reader: its settings return to
                 "restarted)", "interrupts")
 UTILITIES = (CHECK_COMMS, RESET)
 
-COMPUTE = Contract("compute", Computer, ReaderSettings, ComputerState, None, ("check_comms", "reset"), page=COMPUTE_PAGE)
+COMPUTE = Contract("compute", Computer, ComputerSettings, ComputerState, None, ("check_comms", "reset"), page=COMPUTE_PAGE)
 
 __all__ = ["COMPUTE", "ClockState", "Computer", "ComputerSettings", "ComputerState", "ReaderSettings", "UTILITIES"]
