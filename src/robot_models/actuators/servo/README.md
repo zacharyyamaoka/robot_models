@@ -29,6 +29,13 @@ kv and rotor_inertia stay on the rotor. Every name below is a canonical one: sim
 keys and the exporter's fields are aliases (a unit never appears in a canonical name), and MuJoCo's arrays are packed
 names. What a deployment sets (gains, current limit) is `deployment`, never a rung's parameter.
 
+Stepping (PEP 0008): a firmware twin pushes on a joint, torque in and motion out. `model.joint_model()` puts a rung's
+resisting torque on its own inertia (`robot_models.actuators.servo.joint_models`); M0.ideal, M1.datasheet,
+M2.coulomb_viscous, M3.stribeck, M3.load, M3.lugre and M4.ripple step. M5.dcmotor cannot step here: it is MuJoCo's own
+electrics with no reference physics, so it runs as a joint of a `robot_models.mujoco_world.MujocoWorld`.
+M3.weakening_capture, M4.drivetrain, M5.envelope, M5.wear, M6 and M7 declare their equations but carry no reference
+physics in this package, so they raise `NotSteppable` rather than fake a step.
+
 ## The ladder
 
 ```mermaid

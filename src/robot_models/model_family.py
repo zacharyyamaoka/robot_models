@@ -46,7 +46,7 @@ Log = Mapping[str, np.ndarray]  # a rig log: v [rad/s], tau [N·m], plateau (an 
 API_NAMES = frozenset({"key", "level", "word", "kind", "title", "equation", "references", "note", "wears", "composes",
                        "code", "family", "parameters", "own", "param_count", "fitted_count", "fallback", "needs",
                        "describe", "rung", "runnable", "inputs", "from_part", "fit", "predict", "score",
-                       "values", "params", "mujoco", "weights", "degree"})
+                       "values", "params", "mujoco", "weights", "degree", "joint_model"})
 LEVEL = re.compile(r"[mM](\d+)")
 
 
@@ -267,11 +267,24 @@ class Model(metaclass=_ModelType):
 
     @classmethod
     def _torque(cls, values: Mapping[str, Any], inputs: Mapping[str, Any]) -> Any:
+        return _run(cls.code, cls._reference_terms(values), inputs)
+
+    @classmethod
+    def _reference_terms(cls, values: Mapping[str, Any]) -> dict[str, Any]:
+        """The values under the names the rung's model.py reads: the reference's own symbols (LuGre's sigma2) filled
+        from their canonical names through the family's aliases."""
         terms = values if isinstance(values, _Reading) else dict(values)
-        for term in _reference(cls.code)[2]["terms"]:  # the reference's own symbols (LuGre's sigma2) via aliases
+        for term in _reference(cls.code)[2]["terms"]:
             if term not in terms and _canonical(cls.family, term) in terms:
                 terms[term] = terms[_canonical(cls.family, term)]
-        return _run(cls.code, terms, inputs)
+        return terms
+
+    def joint_model(self, **world: float) -> Any:
+        """This rung as a steppable joint (torque in, motion out): a ``ServoJointModel`` (docs/peps/0008).
+        ``world`` takes ``gravity_nm``, ``gravity_bottom_rad``, ``position_rad``, ``velocity_rad_s``."""
+        from robot_models.actuators.servo.joint_models import joint_model_of  # WHY lazy: that module imports this one
+
+        return joint_model_of(self, **world)
 
     def score(self, log: Log) -> float:
         """rms error on `log` [N·m]."""
