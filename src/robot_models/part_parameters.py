@@ -17,7 +17,7 @@ step, and the first and only place a model type meets a part: each field's unit,
 against the type's own declaration, never in robotparts.
 
 Duck-typed: the datasheet is anything with `.specs` (a robotparts `Datasheet`) or a plain mapping, {part key: value};
-a value with `.value` and `.unit` (a robotparts `Stated`) is converted with this package's own units, a plain number
+a value with `.value` and `.unit` (a robotparts `Spec`) is converted with this package's own units, a plain number
 is taken as SI already. robot_models never imports robotparts (tests/test_no_robotparts_import.py). Stdlib only.
 """
 

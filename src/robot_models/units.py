@@ -1,7 +1,7 @@
 """The unit families of a part type's parameters, each spelling with its factor to SI, as robotparts' registry spells
 them. The ladders read the SI spelling of each (`ladder.si_unit`); `to_si` converts a number stated in one.
 
-WHY robot_models keeps its own copy (PEP 0012 in robotparts, 2026-12-10): the datasheet machinery (Source, Stated,
+WHY robot_models keeps its own copy (PEP 0012 in robotparts, 2026-12-10): the datasheet machinery (Source,
 Datasheet, the source files' units check) moved to robotparts, which robot_models never imports; a model's parameters
 still say which unit family they are in, so the ladder can name each one's SI unit. Stdlib only.
 

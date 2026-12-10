@@ -47,7 +47,7 @@ class IntegratedServo(ModelFamily, id="integrated_servo"):
         equation = "tau_r = 0; armature = output_inertia"
         references = (refs.SICILIANO_2009, refs.MUJOCO_ARMATURE)
 
-    # WHY "DatasheetModel": the datasheet (the Stated values and their sources) is robotparts' free-form `Datasheet`
+    # WHY "DatasheetModel": the datasheet (the Spec values and their sources) is robotparts' free-form `Datasheet`
     # (PEP 0012, revised 2026-12-10); the M1 rung holds the SI numbers it runs on. Its key stays M1.datasheet.
     class DatasheetModel(Ideal, level=1, name="datasheet", datasheet=IntegratedServoParameters):
         """The datasheet: the stated values, nothing fitted"""

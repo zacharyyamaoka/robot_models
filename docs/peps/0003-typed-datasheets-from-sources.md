@@ -20,7 +20,10 @@ tags: [decision]
   **Revised 2026-12-10** (robotparts PEP 0012, "Revised 2026-12-10"; Zach: "the datasheet should be type Datasheet. and
   it just holds free form spec. you shouldn't directly fill in the Bldc motor from here. thats a later step"): there is
   no typed datasheet any more. A source file says `datasheet = Datasheet(key=Stated(...), ...)`, free form; the part
-  assembles a plain `Datasheet` (`.specs`, {key: Stated}); robotparts defines no model type. The typed fields of this
+  assembles a plain `Datasheet` (`.specs`, {key: Stated}); robotparts defines no model type. **Revised again
+  2026-12-10** (robotparts PEP 0012): `Stated` is gone; every value is robotparts' `Spec`, carrying its `source` and a
+  typed source_capture location (`Datasheet(source, key=Spec(..., raw=..., at=PageBox(...)))`); `from_part` still
+  reads `.value` and `.unit` only. The typed fields of this
   PEP survive as robot_models' parameter types (`BldcMotor`, `Gearbox`, `IntegratedServo`), and `from_part` is the
   first place a model type meets a part: it reads `.specs` (or a mapping), converts with robot_models' units and
   refuses a unit, kind or sign the field does not take (`Field(..., positive=True)`); `<Type>.missing(datasheet)` and

@@ -202,8 +202,8 @@ print(round(fitted.noise_sigma, 4), round(fitted.latency * 1e3, 2), "ms")   # 0.
   (`robot_models.part_parameters`, stdlib only) binds a part's datasheet into them, and is the first place a model
   type meets a part: it checks each field's unit, kind and sign (`<Type>.missing(datasheet)` lists what a part lacks).
   The datasheet itself, assembled from one Python file per raw source, is robotparts' free-form
-  `robotparts.datasheet.Datasheet` (`.specs`, {key: Stated}) since 2026-12-10 (robotparts PEP 0012, revised the same
-  day; it was `robot_models.datasheet`, [PEP 0003](peps/0003-typed-datasheets-from-sources.md)). robot_models
+  `robotparts.datasheet.Datasheet` (`.specs`, {key: Spec}, each Spec carrying its source) since 2026-12-10 (robotparts PEP 0012, revised the
+  same day; it was `robot_models.datasheet`, [PEP 0003](peps/0003-typed-datasheets-from-sources.md)). robot_models
   never imports robotparts: `from_part` is duck-typed.
 - `robot_models.homing`: the homing stop core: stops, the backlash ladder, stall evidence, the pure fit, the bench's
   five metrics ([PEP 0001](peps/0001-homing-stop-core.md), [PEP 0002](peps/0002-homing-bench.md)).
