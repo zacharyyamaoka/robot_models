@@ -42,6 +42,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from robot_models import references as references_module
+from robot_models.interfaces.by_type import CONTRACT_BY_TYPE
 from robot_models.ladder import (
     DEPLOYMENT_ROLES,
     LEARNED_LEVEL,
@@ -737,19 +738,10 @@ REGENERATE_SITE = "python tools/make_type_docs.py --site"
 GITHUB = "https://github.com/zacharyyamaoka/robot_models"
 SITE_URL = "https://zacharyyamaoka.github.io/robot_models/"
 
-# WHY by hand, type -> contract key: a contract is keyed by what a driver sees ("servo", "camera/rgbd"), a ladder by
-# the part type ("integrated_servo", "depth_camera"); nothing in the code joins the two names yet. A type missing here
-# has no outside: it is a passive part (a marker, a cable, an arm's links) or one inside another (a servo's motor,
-# drive board and gearbox), described by its inside and its generic part only.
-CONTRACT_OF = {
-    "integrated_servo": "servo",
-    "camera": "camera/rgb",
-    "depth_camera": "camera/rgbd",
-    "hyperspectral_camera": "camera/hyperspectral",
-    "gripper": "gripper",
-    "conveyor": "conveyor",
-    "encoder": "encoder",
-}
+# WHY imported, not kept here (docs/peps/0009-which-types-have-an-outside.md, decision 5): the type -> contract map
+# lives once in robot_models.interfaces.by_type, held to PEP 0009's table by tests/test_contract_by_type.py. A type
+# missing from it has no outside: a passive part or one inside another, described by its inside and generic part only.
+CONTRACT_OF = {part_type: contract.key for part_type, contract in CONTRACT_BY_TYPE.items()}
 
 
 _RUNG_KEY = re.compile(r"\bM\d+\.[a-z_]+")
