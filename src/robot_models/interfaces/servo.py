@@ -13,30 +13,14 @@ nothing sent). A simulated servo advances one `period_s` per `command()`, never 
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
-from robot_msgs.control import ServoCommand, ServoState
+# WHY ServoSettings is robot_msgs' message, re-exported here (2026-12-09, robotparts PEP 0010 §6 `component.wire`): a
+# plain robot_models dataclass has no wire layout, so like_keras' DataRecorder skipped every servo's `settings` /
+# `configure`. Same fields, units and checks as the dataclass that lived here; CameraSettings already works this way.
+from robot_msgs.control import ServoCommand, ServoSettings, ServoState
 
-from robot_models.interfaces.core import Contract, Part, Utility, finite_or_none
-
-
-@dataclass(frozen=True, kw_only=True)
-class ServoSettings:
-    """The knobs every servo board has, SI. None = not supported (read) / leave as is (configure).
-
-    - `max_effort`: N.m, the cap on the board's output when a command names none (moteus `servo.max_current_A` x Kt).
-    - `max_velocity`: rad/s, the board's velocity limit.
-    - `watchdog_timeout`: s, how long the board holds a command before it stops on its own.
-    """
-
-    max_effort: float | None = None
-    max_velocity: float | None = None
-    watchdog_timeout: float | None = None
-
-    def __post_init__(self) -> None:
-        for name in ("max_effort", "max_velocity", "watchdog_timeout"):
-            object.__setattr__(self, name, finite_or_none("ServoSettings", name, getattr(self, name), positive=True))
+from robot_models.interfaces.core import Contract, Part, Utility
 
 
 @runtime_checkable

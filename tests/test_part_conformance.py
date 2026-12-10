@@ -232,3 +232,18 @@ def test_the_suite_never_acts_on_a_real_part() -> None:
     outcomes = _outcomes(Case("a real servo", SERVO, lambda: Real("hinge")))
     for name in ("command", "configure", "configure_refuses", "reset", "identify"):
         assert outcomes[name] == "n/a", (name, outcomes[name])
+
+
+def test_servo_settings_are_robot_msgs_message_so_they_have_a_wire_layout() -> None:
+    # WHY (robotparts PEP 0010 §6 `component.wire`): a servo's settings/configure ports carry the contract's settings type,
+    # and only a robot_msgs message has a wire layout the like_keras DataRecorder can record.
+    from robot_msgs import Msg
+    from robot_msgs.control import ServoSettings as MsgServoSettings
+
+    assert ServoSettings is MsgServoSettings and SERVO.settings_type is MsgServoSettings and issubclass(ServoSettings, Msg)
+    servo = IdealServo("hinge")
+    read_back = servo.configure(ServoSettings(max_effort=2.0))
+    assert isinstance(read_back, MsgServoSettings) and read_back.max_effort == 2.0
+    assert type(read_back).from_dict(read_back.to_dict()) == read_back
+    with pytest.raises(ValueError, match="must be finite and > 0"):
+        ServoSettings(max_velocity=0.0)

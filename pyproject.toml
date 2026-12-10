@@ -40,7 +40,8 @@ requires-python = ">=3.11"
 # WHY robot_msgs + numpy only (Robot Models Layering decision, 2026-11-12; "dependency-free runtime
 # cores"): the models and the pure fits must import with nothing heavier. Mesh contact is an extra.
 # WHY >=0.3.0: robot_models.homing.protocols imports robot_msgs.control, first released in 0.3.0 (2026-11-17).
-dependencies = ["robot-msgs>=0.3.0", "numpy>=1.26"]
+# WHY >=0.27.0: interfaces.servo re-exports robot_msgs.control.ServoSettings, first released in 0.27.0 (2026-12-09).
+dependencies = ["robot-msgs>=0.27.0", "numpy>=1.26"]
 
 [project.optional-dependencies]
 # WHY coal (the hpp-fcl successor) and trimesh: the exact-mesh first contact of the kinematic homing
