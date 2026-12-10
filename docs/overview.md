@@ -202,8 +202,8 @@ print(round(fitted.noise_sigma, 4), round(fitted.latency * 1e3, 2), "ms")   # 0.
   (`robot_models.part_parameters`, stdlib only) binds a part's datasheet into them, and is the first place a model
   type meets a part: it checks each field's unit, kind and sign (`<Type>.missing(datasheet)` lists what a part lacks).
   The datasheet itself, assembled from one Python file per raw source, is robotparts' free-form
-  `robotparts.datasheet.Datasheet` (`.specs`, {key: Spec}, each Spec carrying its source) since 2026-12-10 (robotparts PEP 0012, revised the
-  same day; it was `robot_models.datasheet`, [PEP 0003](peps/0003-typed-datasheets-from-sources.md)). robot_models
+  `robotparts.datasheet.Datasheet` (`.specs`, {key: Spec}, each Spec carrying its source) since 2026-12-10
+  (robotparts PEP 0012, revised the same day; it was `robot_models.datasheet`, [PEP 0003](peps/0003-typed-datasheets-from-sources.md)). robot_models
   never imports robotparts: `from_part` is duck-typed.
 - `robot_models.homing`: the homing stop core: stops, the backlash ladder, stall evidence, the pure fit, the bench's
   five metrics ([PEP 0001](peps/0001-homing-stop-core.md), [PEP 0002](peps/0002-homing-bench.md)).
@@ -246,7 +246,8 @@ uv run --isolated --no-sources --extra test python -m pytest -q --ignore=tests/t
 - `PYTHONDONTWRITEBYTECODE=1` keeps `__pycache__/` out of the rung folders, which robotparts vendors byte for byte.
 - The test extra takes the newest mujoco (the lock holds 4.1.0), so an API change upstream shows up here first; the
   floor is checked with `--with mujoco==3.11.0`. The OpenGL tests skip without a GL context; `MUJOCO_GL=egl` runs them
-  (on Mesa's software EGL where there is no GPU). Frame times: `uv run --extra test python tools/bench_mujoco_scene.py`.
+  (on Mesa's software EGL where there is no GPU). Frame times: `uv run --extra test python tools/bench_mujoco_scene.py`;
+  the test card (`IdealScene`, home vs turned, CPU and wall ms): `uv run --extra test python tools/bench_ideal_scene.py`.
 
 ## Design records
 
