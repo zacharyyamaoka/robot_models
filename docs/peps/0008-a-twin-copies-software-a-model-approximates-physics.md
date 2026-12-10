@@ -90,3 +90,48 @@ of a recorded real session, a doctored recording held red.
   that answers differently from its recording, a mutation that breaks nothing, a doctored replay that passes).
 
 **Undo:** revert this record's commits; `robot_models.joint_plant` keeps the old names working throughout.
+
+## Amendment, 2026-12-10 (0.7.0): what the three drivers' migration surfaced
+
+driver_moteus, driver_realsense and driver_obsbot moved onto 0.6.0 the same day and hit six robot_models defects. The
+decision above stands; these settle how its pieces behave.
+
+1. **Reset without copying: `snapshot()` / `restore(snapshot)`.** A part used to reset by deep-copying its model at
+   build (driver_moteus' `MoteusServoPart`); a joint of a shared `MujocoWorld` deep-copies the whole world, a second
+   arm whose tick waits for joints nobody steps. Options: (a) keep copying and make the world copyable per joint, lost:
+   one arm would become N worlds, the thing decision 3 rejected; (b) a `reset()` back to construction, lost: a part
+   may start elsewhere than construction; (c) **chosen:** `robot_models.joint_model.JointSnapshot` (position,
+   velocity, `internal` state such as LuGre's bristle) and the protocol `ResettableJointModel(JointModel)`:
+   `snapshot()` and `restore(snapshot)` in place. `RigidJointModel`, `ServoJointModel` and `MujocoJointModel` all
+   satisfy it; `snapshot_joint(model)` / `restore_joint(model, snapshot)` also take a bare `JointModel` (position and
+   velocity). A `MujocoJointModel` is **shared by reference**: `restore` moves only its own dof (qpos, qvel, then
+   `mj_forward`), and `copy.deepcopy` returns the same handle. `JointModel` itself is unchanged, so every existing
+   model still satisfies it. A part keeps `start = snapshot_joint(model)` at build and calls
+   `restore_joint(model, start)` on reset (tests/test_joint_snapshot.py).
+2. **A look is current.** `mj_step` computes positions before it integrates, so right after a step `xpos` / `cam_xpos`
+   were one step behind `qpos`. `MujocoWorld.place()` (`mj_kinematics` + `mj_camlight`) now ends every
+   `MujocoWorld.step` and starts every `MujocoScene.look` and `camera_pose()`.
+3. **`MujocoScene` has two backends, one contract.** The "not here" above (an OpenGL backend) is now here, for speed,
+   not shading: the CPU ray cast cost ~55-66 ms a 640 x 480 frame and halved the RealSense twin's frame rate.
+   `backend="auto"` (default) draws with OpenGL when a context can be made (MuJoCo's own offscreen renderer, one pass:
+   segmentation ids + depth buffer, no multisampling) and falls back to the ray cast for good when it cannot;
+   `"opengl"` / `"raycast"` force one. Both return the same thing: each geom's unlit albedo and z-depth, so the ray
+   cast (exact) is the oracle the OpenGL view is held to (tests/test_mujoco_scene_backends.py: same geom at >99% of
+   pixels, median depth error < 2e-5 m). OpenGL draws square pixels, so a lens whose fx, fy differ by more than
+   0.25 px at the frame edge is ray cast. The ray cast itself is now threaded (one `MjData` per worker: `mj_multiRay`
+   borrows its data's stack) over cached ray directions. Still not here: shading, lighting, textures.
+4. **`IdealScene` is fixed in the world.** It was fixed to the lens, so a panning gimbal's picture never changed. Its
+   card is now the plane z = `depth_m` of its home frame (`IdealScene.camera_pose()`, the identity), the ramp
+   continuing and repeating (`mod 1`) across it. At the home pose the frame is byte-identical to 0.6.0's (the old
+   formula runs), so recorded replays do not move.
+5. **`PinholeCameraModel.scaled_to(width, height)`**: the same lens at another readout size; focal lengths scale,
+   the principal point scales about the outer pixel edges (`(c + 0.5) s - 0.5`), distortion and response are kept.
+6. **mujoco versions.** `MujocoWorld.joint` compared `numpy.int32` joint types with `in` on `mjtJoint` members, which
+   is False on mujoco >= 3.17 (every hinge refused; the drivers pinned 3.11.0). It compares ints now. The test extra
+   takes the newest mujoco (lock: 4.1.0) instead of pinning 3.11.0, which hid the bug; the 3.11 floor is run with
+   `--with mujoco==3.11.0`.
+
+Evidence: tests/test_mujoco_world.py, tests/test_camera_model.py, tests/test_mujoco_scene_backends.py,
+tests/test_joint_snapshot.py; `tools/bench_mujoco_scene.py` for frame times. Undo: revert the 0.7.0 commit; nothing
+was removed, so a driver on 0.6.0 names keeps working (a driver test asserting a lens-fixed card at a panned pose
+must change: that was the defect).

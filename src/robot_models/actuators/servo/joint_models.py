@@ -36,7 +36,7 @@ from functools import cache
 from types import ModuleType
 from typing import Any
 
-from robot_models.joint_model import JointMotion
+from robot_models.joint_model import JointMotion, JointSnapshot
 from robot_models.model_family import PACKAGE, Model, _load
 
 STEPPABLE = ("M0.ideal", "M1.datasheet", "M2.coulomb_viscous", "M3.stribeck", "M3.load", "M3.lugre", "M4.ripple")
@@ -159,6 +159,15 @@ class ServoJointModel:
     def step(self, torque_nm: float, dt_s: float) -> None:
         self.motion, self.friction_state = step_servo_joint(self.joint, self.motion, torque_nm, dt_s,
                                                             self.friction_state)
+
+    def snapshot(self) -> JointSnapshot:
+        """The motion and the rung's friction state (LuGre's bristle deflection): ``restore`` brings both back."""
+        return JointSnapshot(self.motion.position_rad, self.motion.velocity_rad_s,
+                             tuple(sorted(self.friction_state.items())))
+
+    def restore(self, snapshot: JointSnapshot) -> None:
+        self.motion = snapshot.motion
+        self.friction_state = dict(snapshot.internal)
 
     def __repr__(self) -> str:
         return f"ServoJointModel({self.joint.rung}, {self.motion!r})"

@@ -120,3 +120,25 @@ def test_an_unknown_or_multi_dof_joint_is_refused_and_one_name_is_one_model():
         world.joint("wrist")
     assert world.joint("shoulder") is world.joint("shoulder")
     assert isinstance(world.joint("shoulder"), MujocoJointModel)
+
+
+def test_hinge_and_slide_are_accepted_and_ball_and_free_refused_on_every_mujoco():
+    # WHY: jnt_type is numpy.int32; ``in`` on a tuple of mjtJoint members was False on mujoco >= 3.17 for a hinge
+    # (drivers pinned mujoco==3.11.0 to dodge it). The test extra now takes the newest mujoco; this checks both ways.
+    world = MujocoWorld.from_xml("""
+<mujoco>
+  <worldbody>
+    <body name="a"><joint name="turn" type="hinge"/><geom type="sphere" size="0.01"/>
+      <body name="b"><joint name="push" type="slide"/><geom type="sphere" size="0.01"/>
+        <body name="c"><joint name="ball" type="ball"/><geom type="sphere" size="0.01"/></body>
+      </body>
+    </body>
+    <body name="d"><freejoint name="loose"/><geom type="sphere" size="0.01"/></body>
+  </worldbody>
+</mujoco>
+""")
+    assert isinstance(world.joint("turn"), MujocoJointModel)
+    assert isinstance(world.joint("push"), MujocoJointModel)
+    for name in ("ball", "loose"):
+        with pytest.raises(KeyError, match="one dof"):
+            world.joint(name)

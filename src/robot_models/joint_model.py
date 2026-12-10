@@ -49,6 +49,48 @@ class JointModel(Protocol):
     def step(self, torque_nm: float, dt_s: float) -> None: ...
 
 
+@dataclass(frozen=True)
+class JointSnapshot:
+    """Everything a joint model needs to come back to one instant: its motion and any internal state (a LuGre
+    bristle deflection), as ``(name, value)`` pairs. A value: taking one never copies the model."""
+
+    position_rad: float
+    velocity_rad_s: float
+    internal: tuple[tuple[str, float], ...] = ()
+
+    @property
+    def motion(self) -> JointMotion:
+        return JointMotion(self.position_rad, self.velocity_rad_s)
+
+
+@runtime_checkable
+class ResettableJointModel(JointModel, Protocol):
+    """A ``JointModel`` that can come back to an earlier instant in place: ``restore(snapshot())``.
+
+    WHY in place and not a copy (2026-12-10, the driver migration): a part reset its joint by deep-copying the model
+    at build; a joint of a shared ``MujocoWorld`` cannot be copied without copying the whole arm. Every model here
+    snapshots its own state; a MuJoCo joint restores only its own dof in the shared world (docs/peps/0008)."""
+
+    def snapshot(self) -> JointSnapshot: ...
+
+    def restore(self, snapshot: JointSnapshot) -> None: ...
+
+
+def snapshot_joint(model: JointModel) -> JointSnapshot:
+    """``model.snapshot()``, or, for a model without one, its position and velocity (all a bare ``JointModel`` has)."""
+    if isinstance(model, ResettableJointModel):
+        return model.snapshot()
+    return JointSnapshot(float(model.position_rad), float(model.velocity_rad_s))
+
+
+def restore_joint(model: JointModel, snapshot: JointSnapshot) -> None:
+    """``model.restore(snapshot)``, or, for a model without one, set its position and velocity."""
+    if isinstance(model, ResettableJointModel):
+        model.restore(snapshot)
+        return
+    model.position_rad, model.velocity_rad_s = snapshot.position_rad, snapshot.velocity_rad_s
+
+
 def _check(name: str, value: float, *, positive: bool = False) -> None:
     if not math.isfinite(value) or (value <= 0.0 if positive else value < 0.0):
         raise ValueError(f"{name} must be finite and {'> 0' if positive else '>= 0'}, got {value}")
@@ -135,8 +177,15 @@ class RigidJointModel:
     def step(self, torque_nm: float, dt_s: float) -> None:
         self.motion = step_rigid_joint(self.joint, self.motion, torque_nm, dt_s)
 
+    def snapshot(self) -> JointSnapshot:
+        return JointSnapshot(self.motion.position_rad, self.motion.velocity_rad_s)
+
+    def restore(self, snapshot: JointSnapshot) -> None:
+        self.motion = snapshot.motion
+
     def __repr__(self) -> str:
         return f"RigidJointModel({self.joint!r}, {self.motion!r})"
 
 
-__all__ = ["JointModel", "JointMotion", "RigidJoint", "RigidJointModel", "step_rigid_joint"]
+__all__ = ["JointModel", "JointMotion", "JointSnapshot", "ResettableJointModel", "RigidJoint", "RigidJointModel",
+           "restore_joint", "snapshot_joint", "step_rigid_joint"]

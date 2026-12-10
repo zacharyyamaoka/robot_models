@@ -30,7 +30,7 @@ code, and belongs to the driver.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
@@ -102,6 +102,19 @@ class PinholeCameraModel:
         return cls(width=int(info.width), height=int(info.height), fx=float(k[0, 0]), fy=float(k[1, 1]),
                    cx=float(k[0, 2]), cy=float(k[1, 2]), distortion=distortion, **others)
 
+    def scaled_to(self, width: int, height: int) -> PinholeCameraModel:
+        """The same lens read out at ``width`` x ``height`` (a binned or resized stream): focal lengths scale with the
+        frame, the principal point scales about the frame's outer pixel EDGES, distortion and response are kept.
+
+        WHY about the edges: pixel centres sit on integers here (OpenCV's convention, see ``rays``), so the frame
+        spans [-0.5, width - 0.5]; a resize maps u to (u + 0.5) * s - 0.5, and cx with it. Scaling cx by s alone would
+        shift every ray by (s - 1) / 2 px."""
+        if int(width) <= 0 or int(height) <= 0:
+            raise ValueError(f"a readout needs a positive size, got {width} x {height}")
+        scale_x, scale_y = int(width) / self.width, int(height) / self.height
+        return replace(self, width=int(width), height=int(height), fx=self.fx * scale_x, fy=self.fy * scale_y,
+                       cx=(self.cx + 0.5) * scale_x - 0.5, cy=(self.cy + 0.5) * scale_y - 0.5)
+
     def camera_info(self, frame_id: str = "") -> CameraInfo:
         k = [[self.fx, 0.0, self.cx], [0.0, self.fy, self.cy], [0.0, 0.0, 1.0]]
         extra = {"d": list(self.distortion)} if any(self.distortion) else {}
@@ -171,11 +184,44 @@ class PinholeCameraModel:
 
 @dataclass(frozen=True)
 class IdealScene:
-    """IdealCamera's test card, fixed to the lens: a 0..1 grey diagonal ramp, a flat plane ``depth_m`` away."""
+    """IdealCamera's test card: a 0..1 grey diagonal ramp on a flat plane ``depth_m`` in front of the home pose.
+
+    The card is fixed in the world, not to the lens: its home optical frame (``camera_pose()``, the identity) is the
+    world, and the card is the plane z = ``depth_m`` in it. From home a camera sees exactly the ramp it always has,
+    ``(row + col) / (height + width)`` (byte for byte: tests/test_camera_model.py); a camera turned or moved away
+    sees the same plane from there, the ramp continuing past the home frame and repeating every ``height + width``
+    pixels (``ramp mod 1``: diagonal tiles), so a gimbal that pans or tilts moves the picture. A ray that never meets
+    the plane (looking 90 deg or more away from it) has no return: depth 0, radiance 0.
+
+    WHY world-fixed (2026-12-10, the OBSBOT twin): a card fixed to the lens did not change when the gimbal panned,
+    which the twin's old TiledScene showed. WHY the home path is the old formula: frames at the default pose (every
+    IdealCamera and every twin that never turns) stay byte-identical, so no recorded replay moves."""
 
     depth_m: float = 0.5
 
+    def camera_pose(self) -> Pose:
+        """The home optical frame in the card's world: the identity (the card is ``depth_m`` straight ahead)."""
+        return Pose.from_matrix(np.eye(4))
+
     def look(self, camera: PinholeCameraModel, camera_pose: Pose | None = None) -> SceneView:
+        pose = None if camera_pose is None else camera_pose.to_matrix()
+        if pose is None or np.allclose(pose, np.eye(4), rtol=0.0, atol=1e-12):
+            return self._home_view(camera)
+        directions = camera.rays() @ pose[:3, :3].T          # optical rays (z = 1) in the world
+        origin = pose[:3, 3]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            along = (self.depth_m - origin[2]) / directions[..., 2]   # = z-depth along the turned axis (ray z = 1)
+        hit = (directions[..., 2] > 0.0) & np.isfinite(along) & (along > 0.0)
+        along = np.where(hit, along, 0.0)
+        points = origin + along[..., None] * directions
+        # where the home view of this lens draws that point of the plane, in (fractional) pixels
+        home_cols = camera.fx * points[..., 0] / self.depth_m + camera.cx
+        home_rows = camera.fy * points[..., 1] / self.depth_m + camera.cy
+        ramp = np.mod((home_rows + home_cols) / float(camera.height + camera.width), 1.0)
+        radiance = np.repeat(np.where(hit, ramp, 0.0)[..., None], 3, axis=-1)
+        return SceneView(radiance=radiance, depth_m=along)
+
+    def _home_view(self, camera: PinholeCameraModel) -> SceneView:
         rows, cols = np.mgrid[0:camera.height, 0:camera.width]
         ramp = (rows + cols) / float(camera.height + camera.width)  # 0..1 diagonal ramp
         # WHY radiance = the ramp: 4 ms x IDEAL_EXPOSURE_RESPONSE (250) = 1, so the card reads exactly the ramp at
