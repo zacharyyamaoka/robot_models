@@ -25,12 +25,14 @@ from robot_models.interfaces import (
     CAMERA_HYPERSPECTRAL,
     CAMERA_RGB,
     CAMERA_RGBD,
+    COMPUTE,
     CONTRACTS,
     CONVEYOR,
     ENCODER,
     GRIPPER,
     SERVO,
     Camera,
+    ComputerSettings,
     Conveyor,
     ConveyorSettings,
     Encoder,
@@ -39,6 +41,7 @@ from robot_models.interfaces import (
     GripperSettings,
     HardwareInterfaceServo,
     IdealCamera,
+    IdealComputer,
     IdealConveyor,
     IdealEncoder,
     IdealGripper,
@@ -114,14 +117,16 @@ CASES = [
     Case("ideal encoder", ENCODER, lambda: IdealEncoder("shaft"), refused=EncoderSettings(filter_bandwidth=1e6)),
     Case("encoder on a servo (loopback)", ENCODER, lambda: ServoEncoder(loopback_servo(), name="shaft"),
          change=EncoderSettings(zero_offset=0.2)),
+    Case("ideal computer", COMPUTE, lambda: IdealComputer("host"), refused=ComputerSettings(sample_period=1e6)),
 ]
 # WHY these and only these are n/a: an encoder has no harmless way to show itself (RobotDx: no identify) and takes no
-# command; a sensor or actuator has no camera_info / zero offset unless it is a camera / an encoder.
+# command; a sensor or actuator has no camera_info / zero offset unless it is a camera / an encoder. A computer is read
+# only, as an encoder: no command, no identify.
 NOT_APPLICABLE = {
-    "camera_info": {"servo", "gripper", "conveyor", "encoder"},
-    "command": {"camera", "encoder"},
-    "identify": {"encoder"},
-    "encoder_zero": {"servo", "camera", "gripper", "conveyor"},
+    "camera_info": {"servo", "gripper", "conveyor", "encoder", "compute"},
+    "command": {"camera", "encoder", "compute"},
+    "identify": {"encoder", "compute"},
+    "encoder_zero": {"servo", "camera", "gripper", "conveyor", "compute"},
 }
 
 
@@ -198,6 +203,12 @@ class _ZeroWrongSign(IdealEncoder):
         return state.replace(position=np.asarray(state.position) + 2 * self._zero_offset)
 
 
+class _OverloadedComputer(IdealComputer):
+    def _read(self):
+        state = super()._read()
+        return state.replace(cpu=state.cpu.replace(load=state.cpu.load * 10.0))  # loads above 100 %
+
+
 MUTANTS = [
     (Case("reset keeps settings", SERVO, lambda: _NoReset("hinge")), "reset"),
     (Case("servo that never moves", SERVO, lambda: _Laggy("hinge")), "command"),
@@ -209,6 +220,8 @@ MUTANTS = [
     (Case("dry run that moves", SERVO, lambda: _DryRunMoves("hinge")), "dry_run"),
     (Case("encoder with a command", ENCODER, lambda: _CommandOnSensor("shaft")), "surface"),
     (Case("zero offset with the wrong sign", ENCODER, lambda: _ZeroWrongSign("shaft")), "encoder_zero"),
+    (Case("computer with loads above 100 %", COMPUTE, lambda: _OverloadedComputer("host"),
+          refused=ComputerSettings(sample_period=1e6)), "read"),
 ]
 
 

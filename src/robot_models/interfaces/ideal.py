@@ -21,12 +21,25 @@ from robot_msgs.sensor import CameraInfo, CameraSettings, Image, JointState
 from robot_msgs.std import Header
 
 from robot_models.interfaces import camera as _camera
+from robot_models.interfaces import compute as _compute
 from robot_models.interfaces import conveyor as _conveyor
 from robot_models.interfaces import encoder as _encoder
 from robot_models.interfaces import gripper as _gripper
 from robot_models.interfaces import servo as _servo
 from robot_models.interfaces.base import ActuatorBase, PartBase, wiggle
 from robot_models.interfaces.camera import CAMERA_FRAMES, RgbdFrame, SpectralFrame
+from robot_models.interfaces.compute import (
+    ClockState,
+    ComputerSettings,
+    ComputerState,
+    CpuState,
+    DiskState,
+    FanState,
+    GpuState,
+    MemoryState,
+    NetworkState,
+    UsbBusState,
+)
 from robot_models.interfaces.conveyor import ConveyorSettings
 from robot_models.interfaces.encoder import EncoderSettings
 from robot_models.interfaces.gripper import GripperSettings
@@ -308,4 +321,60 @@ class IdealEncoder(PartBase):
         self._apply_stored()
 
 
-__all__ = ["IdealCamera", "IdealConveyor", "IdealEncoder", "IdealGripper", "IdealServo"]
+GIB = 2**30
+
+
+class IdealComputer(PartBase):
+    """A made-up computer with `cores` logical cores, one GPU, two fans, one disk, one network interface and two USB
+    buses, all fixed but the CPU load, which runs a slow wave per core (one step per `read()`, each `sample_period` s
+    apart). No psutil, no sysfs: the reference the COMPUTE conformance rows are read against and a stand-in for viewer
+    and recorder tests. Settings: `sample_period` up to `max_sample_period` (s)."""
+
+    settings_type = ComputerSettings
+    UTILITIES = _compute.UTILITIES
+
+    def __init__(self, name: str, *, cores: int = 4, sample_period: float = 1.0, max_sample_period: float = 10.0) -> None:
+        super().__init__(name)
+        self.cores, self.max_sample_period = int(cores), float(max_sample_period)
+        self._stored = {"sample_period": float(sample_period)}
+        self._live = dict(self._stored)
+        self._reads, self._uptime = 0, 3600.0
+
+    def _read(self) -> ComputerState:
+        period = self._live["sample_period"]
+        first = self._reads == 0
+        self._reads += 1
+        self._uptime += period
+        phase = self._reads * period
+        load = 30.0 + 20.0 * np.sin(phase / 10.0 + np.arange(self.cores))
+        cpu = CpuState(model="Ideal CPU", load=load, frequency=np.full(self.cores, 4.7e9),
+                       temperature=45.0 + 0.2 * float(load.mean()),
+                       load_average=np.array([1.0, 0.8, 0.6]), logical_cores=self.cores, physical_cores=max(1, self.cores // 2))
+        memory = MemoryState(total=64 * GIB, available=40 * GIB, used=24 * GIB, swap_total=8 * GIB, swap_used=0)
+        gpu = GpuState(name="Ideal GPU", index=0, uuid="GPU-00000000", bus_id="00000000:01:00.0", load=10.0,
+                       memory_used=2 * GIB, memory_total=16 * GIB, temperature=40.0, power=30.0, power_limit=320.0,
+                       fan_duty=np.array([30.0, 30.0]), clock=2.6e9, memory_clock=11.2e9)
+        fans = (FanState(name="CPU fan", rpm=1200.0, duty=40.0, alarm=False), FanState(name="case fan", rpm=800.0, duty=None))
+        # WHY None on the first read: a rate needs two samples (the contract's rule for disks and networks)
+        disk = DiskState(name="/dev/ideal0", mountpoint="/", filesystem="ext4", total=1000 * GIB, used=400 * GIB,
+                         free=600 * GIB, read_rate=None if first else 1e6, write_rate=None if first else 2e6, temperature=38.0)
+        network = NetworkState(name="eth0", up=True, link_speed=1e9, receive_rate=None if first else 1e5,
+                               send_rate=None if first else 5e4)
+        clock = ClockState(source="chrony", synced=True, offset=2e-6, server="ideal.pool")
+        usb = (UsbBusState(name="usb1", speed=480e6, claimed=12e6, endpoints=3), UsbBusState(name="usb2", speed=10e9))
+        return ComputerState(name=self.name, uptime=self._uptime, cpu=cpu, memory=memory, gpus=(gpu,), fans=fans, disks=(disk,),
+                             networks=(network,), clock=clock, usb_buses=usb, header=Header(stamp=self._reads * period))
+
+    def _settings(self) -> ComputerSettings:
+        return ComputerSettings(**self._live)
+
+    def _apply(self, changes: dict[str, Any]) -> None:
+        if "sample_period" in changes:
+            _within(self.name, "sample_period", changes["sample_period"], self.max_sample_period)
+        self._live.update(changes)
+
+    def _reset(self) -> None:
+        self._live = dict(self._stored)
+
+
+__all__ = ["IdealCamera", "IdealComputer", "IdealConveyor", "IdealEncoder", "IdealGripper", "IdealServo"]

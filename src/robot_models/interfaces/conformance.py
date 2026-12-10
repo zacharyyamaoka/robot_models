@@ -393,6 +393,20 @@ def _spectral_read(part: Any, frame: SpectralFrame) -> None:
         f"cube {frame.data.shape} with {len(frame.wavelengths)} wavelengths")
 
 
+def _compute_read(part: Any, state: Any) -> None:
+    from robot_models.interfaces.compute import ComputerState  # noqa: PLC0415
+
+    assert isinstance(state, ComputerState), f"read() returned {type(state).__name__}"
+    load = np.asarray(state.cpu.load, dtype=float)
+    assert len(load) == state.cpu.logical_cores >= 1, f"{len(load)} core loads for {state.cpu.logical_cores} logical cores"
+    assert np.all((load >= 0.0) & (load <= 100.0)), f"core loads {load} must be 0..100 %"
+    memory = state.memory
+    assert 0 <= memory.used <= memory.total and 0 <= memory.available <= memory.total, f"memory {memory}"
+    for disk in state.disks:
+        assert disk.used + disk.free <= disk.total, f"disk {disk.name}: used + free > total"
+    assert state.uptime >= 0.0, f"uptime {state.uptime} s"
+
+
 _READ_RULES: dict[str, Callable[[Any, Any], None]] = {
     "servo": _servo_read,
     "camera/rgb": _rgb_read,
@@ -401,6 +415,7 @@ _READ_RULES: dict[str, Callable[[Any, Any], None]] = {
     "gripper": _gripper_read,
     "conveyor": _conveyor_read,
     "encoder": _joint_read,
+    "compute": _compute_read,
 }
 
 

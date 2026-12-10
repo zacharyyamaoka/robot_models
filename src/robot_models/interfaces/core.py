@@ -103,7 +103,8 @@ PART_CALLS = ("read", "status", "diagnostics", "settings", "configure", "utiliti
 class Contract:
     """One part type's outside as data, for the conformance suite and a wrapper (a like_keras component) to read:
     its protocol, settings dataclass, `read()` message type, `command()` message type (None for a sensor), the calls
-    it answers and the standard utilities it must offer."""
+    it answers, the standard utilities it must offer, and its `page` (an `interfaces.page.Page`: what a viewer shows for
+    every part of this type, described as data; docs/peps/0007-page-described-as-data.md)."""
 
     part_type: str
     protocol: type
@@ -112,6 +113,7 @@ class Contract:
     command_type: type | None
     utilities: tuple[str, ...]
     kind: str = ""
+    page: Any = None
 
     @property
     def key(self) -> str:

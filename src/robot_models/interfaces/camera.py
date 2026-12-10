@@ -28,6 +28,7 @@ from robot_msgs.sensor import CameraInfo, CameraSettings, Image
 from robot_msgs.std import Header
 
 from robot_models.interfaces.core import Contract, Part, Utility
+from robot_models.interfaces.pages import CAMERA_HYPERSPECTRAL_PAGE, CAMERA_RGB_PAGE, CAMERA_RGBD_PAGE
 
 
 @dataclass(frozen=True, eq=False, kw_only=True)
@@ -99,9 +100,10 @@ IDENTIFY = Utility("identify", "Identify (snapshot)", "take one frame and report
 UTILITIES = (CHECK_COMMS, RESET, IDENTIFY)
 
 _STANDARD = ("check_comms", "reset", "identify")
-CAMERA_RGB = Contract("camera", Camera, CameraSettings, Image, None, _STANDARD, kind="rgb")
-CAMERA_RGBD = Contract("camera", Camera, CameraSettings, RgbdFrame, None, _STANDARD, kind="rgbd")
-CAMERA_HYPERSPECTRAL = Contract("camera", Camera, CameraSettings, SpectralFrame, None, _STANDARD, kind="hyperspectral")
+CAMERA_RGB = Contract("camera", Camera, CameraSettings, Image, None, _STANDARD, kind="rgb", page=CAMERA_RGB_PAGE)
+CAMERA_RGBD = Contract("camera", Camera, CameraSettings, RgbdFrame, None, _STANDARD, kind="rgbd", page=CAMERA_RGBD_PAGE)
+CAMERA_HYPERSPECTRAL = Contract("camera", Camera, CameraSettings, SpectralFrame, None, _STANDARD, kind="hyperspectral",
+                                page=CAMERA_HYPERSPECTRAL_PAGE)
 
 RgbCamera = Camera[Image]
 RgbdCamera = Camera[RgbdFrame]

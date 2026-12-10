@@ -19,6 +19,9 @@
 | gripper | JointState (width m, force N) | GripperCommand | GripperSettings | check_comms, reset, identify (twitch) |
 | conveyor | JointState (travel m, speed m/s) | ServoCommand (velocity m/s) | ConveyorSettings | check_comms, reset, identify (jog) |
 | encoder | JointState (angle rad) | none | EncoderSettings | check_comms, reset |
+| compute | ComputerState (cpu, memory, gpus, fans, disks, networks, clock, usb_buses) | none | ComputerSettings | check_comms, reset |
+
+Every contract also carries its `page`, the page a viewer shows for that type, as data (`interfaces.page`).
 
 Every part also answers `status()`, `diagnostics()`, `utilities()`, `run(name, dry_run=False)` and `close()`.
 
@@ -54,19 +57,20 @@ from robot_models.interfaces.camera import (
     RgbdFrame,
     SpectralFrame,
 )
+from robot_models.interfaces.compute import COMPUTE, Computer, ComputerSettings, ComputerState
 from robot_models.interfaces.conveyor import CONVEYOR, Conveyor, ConveyorSettings
 from robot_models.interfaces.encoder import ENCODER, Encoder, EncoderSettings
 from robot_models.interfaces.gripper import GRIPPER, Gripper, GripperSettings
 from robot_models.interfaces.servo import SERVO, Servo, ServoSettings
 
-CONTRACTS: dict[str, Contract] = {c.key: c for c in (SERVO, CAMERA_RGB, CAMERA_RGBD, CAMERA_HYPERSPECTRAL, GRIPPER, CONVEYOR, ENCODER)}
+CONTRACTS: dict[str, Contract] = {c.key: c for c in (SERVO, CAMERA_RGB, CAMERA_RGBD, CAMERA_HYPERSPECTRAL, GRIPPER, CONVEYOR, ENCODER, COMPUTE)}
 """Every part outside by key: ``servo``, ``camera/rgb``, ``camera/rgbd``, ``camera/hyperspectral``, ``gripper``,
-``conveyor``, ``encoder``."""
+``conveyor``, ``encoder``, ``compute``."""
 
 # isort: split
 # WHY after the contracts: the base, the ideal parts and the adapters implement them.
 from robot_models.interfaces.base import ActuatorBase, PartBase
-from robot_models.interfaces.ideal import IdealCamera, IdealConveyor, IdealEncoder, IdealGripper, IdealServo
+from robot_models.interfaces.ideal import IdealCamera, IdealComputer, IdealConveyor, IdealEncoder, IdealGripper, IdealServo
 from robot_models.interfaces.adapters import (
     HardwareInterfaceCamera,
     HardwareInterfaceServo,
@@ -85,4 +89,5 @@ __all__ = [
     "RgbdCamera", "RgbdFrame", "SERVO", "SIDE_EFFECTS", "STANDARD_TITLES", "Servo", "ServoConveyor", "ServoEncoder",
     "ServoGripper", "ServoSettings", "SpectralFrame", "TaggedFrame", "TriggeredCamera", "Utility", "UtilityResult",
     "same_value", "settings_changes", "settings_values",
+    "COMPUTE", "Computer", "ComputerSettings", "ComputerState", "IdealComputer",
 ]

@@ -21,6 +21,7 @@ from typing import Protocol, runtime_checkable
 from robot_msgs.control import ServoCommand, ServoSettings, ServoState
 
 from robot_models.interfaces.core import Contract, Part, Utility
+from robot_models.interfaces.pages import SERVO_PAGE
 
 
 @runtime_checkable
@@ -41,6 +42,7 @@ IDENTIFY = Utility("identify", "Identify (wiggle)", "a slow +-5 deg wiggle about
                    "hold where it started", "moves")
 UTILITIES = (CHECK_COMMS, RESET, IDENTIFY)
 
-SERVO = Contract("servo", Servo, ServoSettings, ServoState, ServoCommand, ("check_comms", "reset", "identify"))
+SERVO = Contract("servo", Servo, ServoSettings, ServoState, ServoCommand, ("check_comms", "reset", "identify"),
+                 page=SERVO_PAGE)
 
 __all__ = ["SERVO", "Servo", "ServoSettings", "UTILITIES"]
