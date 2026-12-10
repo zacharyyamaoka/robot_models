@@ -11,6 +11,7 @@ observations.
     M2.depth_bias       z_true = z + b(u, v, z), b = c0 + c1·z + c2·z² + (c3·u + c4·v)·z, then M1's noise on z
 
     from robot_models.sensors.rgbd.models import DisparityNoise, noisy_depth
+    import numpy as np
     camera = DisparityNoise(stereo_focal_length=640.0, baseline=0.05, depth_scale=1e-3, subpixel_sigma=0.1,
                             depth_to_color=((0.0, 0.0, 0.0), (0.0, 0.0, 0.0)))
     units = noisy_depth(camera, np.array([0.5, 1.0, 2.0]), np.random.default_rng(0))
@@ -32,6 +33,15 @@ IDENTITY_POSE: Pose = ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
 
 BIAS_TERMS = 5
 """``depth_bias_coeffs`` = (c0, c1, c2, c3, c4); a shorter tuple means the missing trailing coefficients are zero."""
+
+STEP_ABS_TOL_PX = 1e-9
+"""Gauss-Newton stops once no coefficient's step moves the predicted disparity by more than this (px, rms over the
+points) — the absolute half of the stopping rule. WHY in pixels: the five coefficients carry different units (m, 1, 1/m,
+1/px, 1/px), so one absolute tolerance in coefficient units would be meaningless; a disparity effect is comparable
+across all five and sits far below any real matcher's noise (~0.05 px) while staying well above float round-off."""
+
+STEP_REL_TOL = 1e-10
+"""The relative half of the stopping rule: a step below this fraction of the coefficient's own size also counts."""
 
 
 # --- parameters, one frozen dataclass per rung ------------------------------------------------------------------------
@@ -69,6 +79,15 @@ class DepthBias:
     depth_to_color: Pose
 
 
+@dataclass(frozen=True)
+class DepthBiasFit:
+    """What ``fit_depth_bias_report`` returns: the fitted M2.depth_bias and how the Gauss-Newton solve ended."""
+
+    params: DepthBias
+    iterations: int  # Gauss-Newton steps taken, >= 1
+    converged: bool  # True when the step fell under the tolerance, False when the iteration cap stopped it
+
+
 # --- M0.stereo --------------------------------------------------------------------------------------------------------
 
 def _focal_baseline(params: StereoDepth | DisparityNoise | DepthBias) -> float:
@@ -85,8 +104,8 @@ def depth_from_disparity(params: StereoDepth | DisparityNoise | DepthBias, dispa
     return _focal_baseline(params) / np.asarray(disparity_px, dtype=float)
 
 
-def _report_through_disparity(params, camera_depth_m: np.ndarray, subpixel_sigma: float,
-                              rng: np.random.Generator | None) -> np.ndarray:
+def _report_through_disparity(params: StereoDepth | DisparityNoise | DepthBias, camera_depth_m: np.ndarray,
+                              subpixel_sigma: float, rng: np.random.Generator | None) -> np.ndarray:
     """The shared matcher: camera depth -> disparity (+ noise) -> triangulated depth -> whole depth units.
 
     WHY one path for every rung: M0, M1 at sigma 0 and M2 at zero bias must agree bit for bit, and must consume the
@@ -199,8 +218,8 @@ def biased_depth(params: DepthBias, true_depth_m, u_px, v_px, rng: np.random.Gen
     return _report_through_disparity(params, camera_depth_m, float(params.subpixel_sigma), rng)
 
 
-def fit_depth_bias(noise: DisparityNoise, true_depth_m, u_px, v_px, depth_units, *,
-                   iterations: int = 50) -> DepthBias:
+def fit_depth_bias_report(noise: DisparityNoise, true_depth_m, u_px, v_px, depth_units, *,
+                          iterations: int = 50) -> DepthBiasFit:
     """Fit M2.depth_bias's five coefficients on top of a fitted M1.disparity_noise (everything else passed through).
 
     Gauss-Newton on the disparity residual d_reported - f·b/z(c), z(c) the camera depth that solves the ladder
@@ -208,7 +227,12 @@ def fit_depth_bias(noise: DisparityNoise, true_depth_m, u_px, v_px, depth_units,
     so all the noise sits in the residual (regressing z_true - z_reported on z_reported puts the same noise on both
     sides and biases every slope toward zero), and in disparity that noise is gaussian with one sigma everywhere, where
     in depth it grows with z² and its mean drifts with (σ/d)².
+
+    Stops when every coefficient's step is within ``STEP_ABS_TOL_PX`` (as a disparity effect) + ``STEP_REL_TOL``·|c|,
+    or after ``iterations`` steps; the report says which.
     """
+    if iterations < 1:
+        raise ValueError(f"iterations must be >= 1, got {iterations}")
     depth_true = np.asarray(true_depth_m, dtype=float).ravel()
     u = np.asarray(u_px, dtype=float).ravel()
     v = np.asarray(v_px, dtype=float).ravel()
@@ -217,7 +241,9 @@ def fit_depth_bias(noise: DisparityNoise, true_depth_m, u_px, v_px, depth_units,
     focal_baseline = _focal_baseline(noise)
 
     coeffs = np.zeros(BIAS_TERMS)
-    for _ in range(iterations):
+    converged = False
+    steps_taken = 0
+    for steps_taken in range(1, iterations + 1):
         camera_depth = _camera_depth(coeffs, depth_true, u, v)
         residual = reported_disparity - focal_baseline / camera_depth
         # dz/dc_k = -(∂b/∂c_k)/(1 + ∂b/∂z) by the implicit function theorem on z + b(c, z) - z_true = 0.
@@ -228,9 +254,21 @@ def fit_depth_bias(noise: DisparityNoise, true_depth_m, u_px, v_px, depth_units,
         jacobian = (-focal_baseline / camera_depth**2)[:, None] * dz_dc  # ∂(f·b/z)/∂c
         step, *_ = np.linalg.lstsq(jacobian, residual, rcond=None)
         coeffs = coeffs + step
-        if np.max(np.abs(step) / (np.abs(coeffs) + 1e-12)) < 1e-10:
+        # WHY absolute + relative: a relative-only test divides by |c|, which never passes when a true coefficient is
+        # ~0. The absolute part is per coefficient: the step that moves the disparity by STEP_ABS_TOL_PX (rms).
+        disparity_per_unit_coeff = np.sqrt(np.mean(jacobian**2, axis=0))
+        absolute_tolerance = STEP_ABS_TOL_PX / np.maximum(disparity_per_unit_coeff, np.finfo(float).tiny)
+        if np.all(np.abs(step) <= absolute_tolerance + STEP_REL_TOL * np.abs(coeffs)):
+            converged = True
             break
-    return DepthBias(stereo_focal_length=noise.stereo_focal_length, baseline=noise.baseline,
-                     depth_scale=noise.depth_scale, subpixel_sigma=noise.subpixel_sigma,
-                     depth_bias_coeffs=tuple(float(value) for value in coeffs),
-                     depth_to_color=noise.depth_to_color)
+    params = DepthBias(stereo_focal_length=noise.stereo_focal_length, baseline=noise.baseline,
+                       depth_scale=noise.depth_scale, subpixel_sigma=noise.subpixel_sigma,
+                       depth_bias_coeffs=tuple(float(value) for value in coeffs),
+                       depth_to_color=noise.depth_to_color)
+    return DepthBiasFit(params=params, iterations=steps_taken, converged=converged)
+
+
+def fit_depth_bias(noise: DisparityNoise, true_depth_m, u_px, v_px, depth_units, *,
+                   iterations: int = 50) -> DepthBias:
+    """Fit M2.depth_bias's five coefficients; ``fit_depth_bias_report(...).params`` without the convergence report."""
+    return fit_depth_bias_report(noise, true_depth_m, u_px, v_px, depth_units, iterations=iterations).params
