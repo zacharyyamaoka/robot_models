@@ -68,6 +68,9 @@ docs = [
     "mkdocs>=1.6,<2",
     "mkdocs-material>=9.7,<10",
     "mkdocs-panzoom-plugin>=0.5",
+    # WHY: old URLs (types/<type>/, overview/) redirect to reference/ after the Diátaxis move (mkdocs.yml). WHY <1.2.3:
+    # 1.2.3 pulls in the ProperDocs fork and prints its "switch to ProperDocs" banner on every build.
+    "mkdocs-redirects>=1.2,<1.2.3",
 ]
 
 [project.urls]

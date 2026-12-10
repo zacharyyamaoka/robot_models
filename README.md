@@ -1,17 +1,85 @@
 # robot_models
 
-Generic physical models of robot part **types** (no maker, no SKU): each type is a ladder of models from ideal to
-learned, and every rung states its parameters, its equation and its references.
+robot_models standardises each type of robot part: what it looks like from the outside (its contract) and how it
+behaves physically (its models), so any driver — the stock generic one, a vendor's, real or simulated — plugs in
+between, and every part of a type looks the same.
 
-**Docs:** https://zacharyyamaoka.github.io/robot_models/ (every type's outside, inside and generic part).
+**Docs:** https://zacharyyamaoka.github.io/robot_models/ — [Tutorial](https://zacharyyamaoka.github.io/robot_models/tutorial/) · [How-to](https://zacharyyamaoka.github.io/robot_models/how-to/) · [Reference](https://zacharyyamaoka.github.io/robot_models/reference/) (every type's parameters, models and outside) · [Explanation](https://zacharyyamaoka.github.io/robot_models/explanation/).
+
+## Where it sits: the burger
+
+robot_models makes the buns (the outside contract on top, the inner contract and the models underneath) and ships one
+filling, the generic driver. Your code only ever sees the top contract and a model only ever sees the bottom one, so any
+driver plugs in between ([system](docs/explanation/system.md)):
+
+```mermaid
+flowchart TB
+  code["1 · your code<br/>like_keras · RobotDx"]
+  outside["2 · OUTSIDE contract, one per type (robot_models, PEP 0005)<br/>SERVO: ServoCommand in, ServoState out<br/>CAMERA_RGBD: CameraSettings in, RgbdFrame out"]
+  generic["3 · the stock GENERIC driver (robot_models, PEP 0012)<br/>GenericServo · GenericCamera<br/>a textbook firmware, no vendor"]
+  vendor["3 · a vendor driver<br/>driver_moteus · driver_realsense · driver_obsbot<br/>the generic driver with the vendor's firmware copied in"]
+  real["4 · the real device<br/>its physics is the actual world"]
+  twin["4 · its firmware twin<br/>a copy of the device's software"]
+  inner["5 · INNER contract (robot_models, PEP 0011)<br/>JOINT_MODEL: JointCommand (effort) in, JointState out<br/>CAMERA_MODEL: CameraCommand in, RgbdFrame out"]
+  model["6 · a robot_models model<br/>RigidJointModel · servo models · a MuJoCo world<br/>PinholeCameraModel + IdealScene or MujocoScene"]
+  code --> outside
+  outside --> generic
+  outside --> vendor
+  vendor -->|"real"| real
+  vendor -->|"simulated"| twin
+  generic --> inner
+  twin --> inner
+  inner --> model
+  classDef here fill:#e8f1fb,stroke:#2f6aa3,color:#10243a,stroke-width:2px
+  classDef driver fill:#fff4e0,stroke:#b7791f,color:#3a2a10
+  classDef world fill:#f2f2f2,stroke:#8a8a8a,color:#222222
+  class outside,inner,model,generic here
+  class vendor,twin driver
+  class code,real world
+```
+
+- **The outside contract** (PEP 0005): per part type, the message a caller reads, the command it sends, its settings,
+  status, diagnostics and utilities. Every servo looks like `SERVO`, whoever made it.
+- **A driver** answers that contract. The **generic driver** (`robot_models.interfaces.generic`: `GenericServo`,
+  `GenericCamera`) ships here: a textbook firmware (a PD loop, a settings table, a watchdog; an exposure table and a
+  developer for cameras), so a part runs without any manufacturer's driver. A **vendor driver** (driver_moteus,
+  driver_realsense, driver_obsbot) is that same driver with the vendor's firmware copied in, talking to the real device
+  or to its **firmware twin**.
+- **The inner contract** (PEP 0011): what a firmware pushes on. A joint takes effort and returns its state; a camera
+  takes an exposure and a pose and returns a frame. Swapping the physics under a driver is one argument.
+- **A model** approximates the physics; a twin copies software. "A twin copies software, a model approximates physics"
+  ([PEP 0008](docs/peps/0008-a-twin-copies-software-a-model-approximates-physics.md)).
+
+The generic driver over a model, with no vendor anywhere:
+
+```python
+import numpy as np
+from robot_msgs.control import ServoCommand
+
+from robot_models.interfaces.generic import GenericServo
+from robot_models.interfaces.joint_model import joint_model_part
+from robot_models.joint_model import RigidJointModel
+
+physics = RigidJointModel(inertia_kg_m2=0.01)
+model = joint_model_part(physics, name="hinge", period_s=0.001)   # the inner contract, JOINT_MODEL
+servo = GenericServo("hinge", model=model)                          # the outside contract, SERVO
+
+go_to = ServoCommand(name=("hinge",), position=np.array([0.5]))
+for _ in range(1000):                                               # one command per 1 ms board period
+    servo.command(go_to)
+
+print(round(float(servo.read().position[0]), 3))                    # 0.5
+```
+
+## Where it sits among the packages
 
 ```
 robot_msgs ← robot_models ← robot_parts ← robot_descriptions,   with sim2real on top
 ```
 
-- [robot_msgs](https://github.com/zacharyyamaoka/robot_msgs): the message types this package builds on.
+- [robot_msgs](https://github.com/zacharyyamaoka/robot_msgs): the message types both contracts are made of.
 - [sim2real](https://github.com/zacharyyamaoka/sim2real): the outer API (twins, calibration) over the stack.
-- robot_parts (robotparts, private): the part catalogue, whose parts point at these types and rungs.
+- robot_parts (robotparts, private): the part catalogue, whose parts point at these types and models.
 - Type data only: parameter names, SI units, definitions, equations. Never a value measured on one unit.
 
 ## Usage
@@ -20,7 +88,7 @@ robot_msgs ← robot_models ← robot_parts ← robot_descriptions,   with sim2r
 from robot_models.ladder import ladders, needs
 
 servo = ladders()["integrated_servo"]
-servo.parameters("M3.stribeck")     # what the rung needs, inherited names included:
+servo.parameters("M3.stribeck")     # what the model needs, inherited names included:
 # ('output_inertia', 'gear_ratio', 'coulomb_friction', 'viscous_friction', 'breakaway_torque', 'stribeck_velocity')
 servo.holds("M3.stribeck")          # ... plus what it reads when a source states it
 servo.fallback("M3.lugre")          # the chain it falls back down:
@@ -31,16 +99,19 @@ servo.rung("M3.stribeck").equation  # 'tau_r = (coulomb_friction + (breakaway_to
 needs(ladders(), "integrated_servo", "M4.drivetrain")  # {type: names}, the composed driver's included
 ```
 
-- A rung key is `M{level}.{name}`: M0 ideal, M1 datasheet, M2 Coulomb + viscous, M3 state-dependent friction,
-  M4 drivetrain, M5 electrics and heat, M6 grey-box residual, M7 learned net; `.wear` variants grow a parameter with use.
-- Each ladder is a tree of explicit bases; a rung needs everything its base needs.
+- A model key is `M{rung}.{name}`. The rung (level) says how much physics it carries: M0 ideal, M1 datasheet,
+  M2 Coulomb + viscous, M3 state-dependent friction, M4 drivetrain, M5 electrics and heat, M6 grey-box residual,
+  M7 learned net. Several models can share a rung: they are variants (e.g. `M2.ceiling_heat` and `M2.wear`;
+  `M5.dcmotor`, `M5.envelope`, `M5.wear`); a variant named `wear` grows a parameter with use.
+- Each ladder is a tree of explicit bases; a model needs everything its base needs. (In code a model is a `Rung`:
+  `servo.rung("M3.stribeck")`.)
 - Every other name for a quantity is an `Alias` (with a note when it is not the same quantity one for one) or a
-  `Packed` array; what a deployment sets (gains, caps) is `DeploymentOnly`, never on a rung.
+  `Packed` array; what a deployment sets (gains, caps) is `DeploymentOnly`, never on a model.
 - Spec: [PEP 0004](docs/peps/0004-model-ladders-by-type.md).
 
-## The 13 types (88 rungs)
+## The 13 types (88 models)
 
-| type | folder (`src/robot_models/…`) | rungs | what it is |
+| type | folder (`src/robot_models/…`) | models | what it is |
 |---|---|---:|---|
 | `integrated_servo` | `actuators/servo/` | 14 | A joint in one housing: motor, drive, reducer or none, encoder |
 | `bldc_motor` | `actuators/servo/bldc/` | 9 | A brushless motor alone, at its shaft |
@@ -57,8 +128,8 @@ needs(ladders(), "integrated_servo", "M4.drivetrain")  # {type: names}, the comp
 | `cable` | `electrical/cable/` | 4 | Insulated copper conductors: power, motor phases, CAN FD, USB 2.0, Ethernet; resistance, loop inductance, heating |
 
 Each folder holds one `ladder.py`; `ladders()` finds them by walking the package (no registry). The integrated servo's
-eight rung folders (`actuators/rungs/<rung>/`: `model.json`, a README, and Python + JavaScript code where the rung has
-its own) are byte-pinned, so a downstream copy can be checked against them.
+eight model folders (`actuators/rungs/<model>/`: `model.json`, a README, and Python + JavaScript code where the model
+has its own) are byte-pinned, so a downstream copy can be checked against them.
 
 ## Generic parts
 
@@ -85,11 +156,11 @@ print(filled.generic[:3], filled.reached)
   or `chosen`. Never a maker's or a measured value. A value outside its range raises `OutsideRange` unless
   `allow_outside=True`.
 - `fill()` tops a real part up from its type's generic part and names every generic value; `reached` is how far down
-  the rung's fallback chain the real values alone would run.
+  the model's fallback chain the real values alone would run.
 
 ## Cables
 
-`Cable` runs the cable ladder's rungs; one constructor per kind (`power_pair`, `motor_phase`, `can_fd_pair`,
+`Cable` runs the cable ladder's models; one constructor per kind (`power_pair`, `motor_phase`, `can_fd_pair`,
 `thermistor_pair`, `usb2`, `ethernet_100base_tx`). Every constant is cited beside it in `electrical/cable/gauge.py`
 and `signal_limits.py`; conductor heating over a current profile is robot_thermal_performance's `wire_thermal`.
 
@@ -105,11 +176,11 @@ bus = can_fd_pair("arm bus", awg=24, length=3.0, insulation_thickness=0.25e-3, i
 print(bus.max_length(1e6), "m")                                   # 40.0 m at a 1 Mbit/s arbitration rate
 ```
 
-## Twins and models: the physics under a driver
+## Models: the physics under a driver
 
-A driver's **firmware twin** (a copy of the code that runs on the device) pushes on a **model** (an approximation of
-the physics): "a twin copies software, a model approximates physics" ([PEP 0008](docs/peps/0008-a-twin-copies-software-a-model-approximates-physics.md)).
-Twins live in driver packages; the models live here. A joint is torque in, motion out:
+The bottom of the burger. A driver's firmware (the generic driver's, or a vendor's firmware twin) pushes on a
+**model**, an approximation of the physics. Vendor twins live in their driver packages; the generic driver and the
+models live here. A joint is torque in, motion out:
 
 ```python
 from robot_models import IntegratedServo
@@ -144,7 +215,7 @@ print(joint.position_rad)                      # 0.3
   and `RigidJointModel` (`robot_models.joint_plant.RigidJointPlant` is its deprecated old name). Every model here is
   a `ResettableJointModel` (`snapshot()`, `restore(snapshot)`); `snapshot_joint(model)` / `restore_joint(model, s)`
   also take a bare `JointModel` (position and velocity only).
-- `robot_models.actuators.servo.joint_models`: every servo rung with reference physics steps (M0 to M4.ripple).
+- `robot_models.actuators.servo.joint_models`: every servo model with reference physics steps (M0 to M4.ripple).
 - `robot_models.mujoco_world` (the `mujoco` extra, mujoco 3.11 or later): one arm is one `MujocoWorld`;
   `world.joint("elbow")` is a `JointModel`, and the world steps once per tick, after every joint has applied its
   torque. A joint is shared by reference (`copy.deepcopy` returns the same handle) and `restore` moves only its own dof.
@@ -157,6 +228,11 @@ print(joint.position_rad)                      # 0.3
 - `robot_models.interfaces.driver_spec.DriverSpec` + `robot_models.interfaces.driver_rulers.DriverRulers`: a driver
   fills one record and inherits the shared rulers (twin conformance, recorded sessions replay identically, a doctored
   recording fails, a twin that ignores commands fails).
+- `robot_models.interfaces.generic`: the stock generic driver. `GenericServo(name, model=...)` answers SERVO over any
+  JOINT_MODEL part (`PdLoop` by default, `IdealLoop(inertia)` for the ideal drive; max_effort, max_velocity and a
+  watchdog as its settings table); `GenericCamera(name, model=..., kind="rgbd")` answers CAMERA_RGB / CAMERA_RGBD over
+  any CAMERA_MODEL part. `IdealServo` / `IdealCamera` are this driver over the M0 models
+  ([PEP 0012](docs/peps/0012-every-part-type-has-one-stock-generic-driver.md)).
 
 ### The inner seam: twin to model is a contract too
 
@@ -196,8 +272,8 @@ they record. A driver declares its inner seam with `DriverSpec(..., inner=lambda
 
 ## Runnable models by type
 
-Every type a driver talks to ([PEP 0009](docs/peps/0009-which-types-have-an-outside.md)) runs its rungs M0 to M2:
-a frozen parameters dataclass per rung, a pure forward function, and a fit that recovers the parameters. Each fit is
+Every type a driver talks to ([PEP 0009](docs/peps/0009-which-types-have-an-outside.md)) runs its models on rungs M0
+to M2: a frozen parameters dataclass per model, a pure forward function, and a fit that recovers the parameters. Each fit is
 held by a hidden-truth ruler: draw parameters from `generic("<type>")`, simulate, fit, compare
 (`tests/test_models_<type>.py`).
 
@@ -210,7 +286,7 @@ held by a hidden-truth ruler: draw parameters from `generic("<type>")`, simulate
 - `gripper`: `robot_models.end_effectors.gripper.models` (M0.tcp, M1.width_map, M2.contact)
 - `conveyor`: `robot_models.conveyors.conveyor.models` (M0.ideal, M2.coulomb_viscous, M3.stribeck; its ladder has
   no M1)
-- `robot_models.parity`: one command tape through two backends (analytical vs mujoco) on their highest shared rung,
+- `robot_models.parity`: one command tape through two backends (analytical vs mujoco) on their highest shared model,
   within a tolerance
 
 ```python
@@ -277,7 +353,7 @@ uv run --isolated --no-sources --extra test python -m pytest -q --ignore=tests/t
 - That is what CI runs (`.github/workflows/test.yml`, Python 3.11–3.14).
 - `tests/test_fit_ruler.py` and `tests/test_stop_ruler.py` read CAD bundles from a local, unpublished cache
   (`ROBOT_MODELS_CAD_BUNDLES`, default `~/.cache/cad2robot-build/bundles`); with that cache, drop the two `--ignore`s.
-- `PYTHONDONTWRITEBYTECODE=1` keeps `__pycache__/` out of the rung folders, which robotparts vendors byte for byte.
+- `PYTHONDONTWRITEBYTECODE=1` keeps `__pycache__/` out of the model folders, which robotparts vendors byte for byte.
 - The test extra takes the newest mujoco (the lock holds 4.1.0), so an API change upstream shows up here first; the
   floor is checked with `--with mujoco==3.11.0`. The OpenGL tests skip without a GL context; `MUJOCO_GL=egl` runs them
   (on Mesa's software EGL where there is no GPU). Frame times: `uv run --extra test python tools/bench_mujoco_scene.py`;
@@ -292,9 +368,11 @@ uv run --isolated --no-sources --extra test python -m pytest -q --ignore=tests/t
 - [0003](docs/peps/0003-typed-datasheets-from-sources.md): typed datasheets, resolved from one Python file per source
   (the machinery moved to robotparts on 2026-12-10, its PEP 0012, and became free form there the same day; the typed
   fields are robot_models' parameter types, bound with `from_part`)
-- [0004](docs/peps/0004-model-ladders-by-type.md): model ladders by type: one vocabulary per type, rungs as a tree of
+- [0004](docs/peps/0004-model-ladders-by-type.md): model ladders by type: one vocabulary per type, models as a tree of
   bases
 - [0005](docs/peps/0005-part-outsides.md): one outside per part type: streams, standard channels, settings, utilities
+- [0006](docs/peps/0006-generic-parts.md): generic parts: a parametric part of every type, the one a robot can always
+  fall back to
 - [0007](docs/peps/0007-page-described-as-data.md): each contract describes its page as data; viewers draw it; the
   host computer gets a read-only COMPUTE contract
 - [0008](docs/peps/0008-a-twin-copies-software-a-model-approximates-physics.md): a twin copies software, a model
@@ -305,6 +383,8 @@ uv run --isolated --no-sources --extra test python -m pytest -q --ignore=tests/t
   and page; COMPUTE keeps only the machine itself; the `Children` panel is gone (supersedes 0007 §6-7)
 - [0011](docs/peps/0011-the-inner-seam-between-a-firmware-twin-and.md): the inner seam (twin to model) is a robot_msgs
   Contract, `JOINT_MODEL` and `CAMERA_MODEL`; the joint part is also the float model, the twin loop's fast path
+- [0012](docs/peps/0012-every-part-type-has-one-stock-generic-driver.md): every part type has one stock generic driver
+  (`GenericServo`, `GenericCamera`) between the two contracts; the Ideal parts are that driver over the M0 models
 
 ## License
 
