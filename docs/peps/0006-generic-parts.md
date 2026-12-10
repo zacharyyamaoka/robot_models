@@ -1,3 +1,13 @@
+---
+type: decision
+id: "0006"
+title: "Generic parts: a parametric part of every type, the one a robot can always fall back to"
+package: robot_models
+status: accepted
+date: 2026-11-30
+tags: [decision]
+---
+
 # PEP 0006: Generic parts: a parametric part of every type, the one a robot can always fall back to
 
 - **Status:** accepted, 2026-11-30.

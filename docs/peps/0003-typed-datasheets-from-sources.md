@@ -1,3 +1,13 @@
+---
+type: decision
+id: "0003"
+title: "Typed datasheets, resolved from one Python file per raw source"
+package: robot_models
+status: accepted
+date: 2026-11-16
+tags: [decision]
+---
+
 # PEP 0003: Typed datasheets, resolved from one Python file per raw source
 
 - **Status:** accepted and built, 2026-11-16 (tracer on two parts; the other 13 user parts are listed under §9).

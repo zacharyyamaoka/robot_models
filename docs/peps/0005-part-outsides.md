@@ -1,3 +1,13 @@
+---
+type: decision
+id: "0005"
+title: "One outside per part type: streams, standard channels, settings, utilities"
+package: robot_models
+status: accepted
+date: 2026-11-29
+tags: [decision]
+---
+
 # PEP 0005: One outside per part type: streams, standard channels, settings, utilities
 
 - **Status:** accepted, 2026-11-29 (Hardware Interface track, P4).

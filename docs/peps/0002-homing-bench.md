@@ -1,3 +1,13 @@
+---
+type: decision
+id: "0002"
+title: "The homing bench's pure parts — the five metrics and the two seams"
+package: robot_models
+status: accepted
+date: 2026-11-12
+tags: [decision]
+---
+
 # PEP 0002: The homing bench's pure parts — the five metrics and the two seams
 
 - **Status:** accepted, 2026-11-12

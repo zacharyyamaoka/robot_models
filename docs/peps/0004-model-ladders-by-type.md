@@ -1,3 +1,13 @@
+---
+type: decision
+id: "0004"
+title: "Model ladders by type — one vocabulary per type, rungs as a tree of bases"
+package: robot_models
+status: accepted
+date: 2026-11-16
+tags: [decision]
+---
+
 # PEP 0004: Model ladders by type — one vocabulary per type, rungs as a tree of bases
 
 - **Status:** accepted as the v1 contract, 2026-11-16; amended the same night after three adversarial reviews

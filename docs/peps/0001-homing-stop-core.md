@@ -1,3 +1,13 @@
+---
+type: decision
+id: "0001"
+title: "The homing stop core lives in robot_models"
+package: robot_models
+status: accepted
+date: 2026-11-12
+tags: [decision]
+---
+
 # PEP 0001: The homing stop core lives in robot_models
 
 - **Status:** accepted, 2026-11-12
