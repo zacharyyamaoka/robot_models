@@ -42,6 +42,11 @@ def test_ideal_camera_frames_are_the_model_rendering_the_ideal_scene():
     rendered = PinholeCameraModel.ideal(32, 24).render(IdealScene(depth_m=0.9), CameraSettings(exposure_time=0.003, gain=2.0))
     level = rendered.pixels[..., 0]
     np.testing.assert_array_equal(frame.color.data[..., 0], np.round(level * 255).astype(np.uint8))
+    # and both are IdealCamera's documented card, independently: the 0..1 diagonal ramp x exposure/4 ms x 10^(gain/20)
+    rows, cols = np.mgrid[0:24, 0:32]
+    card = np.clip((rows + cols) / 56.0 * (0.003 / 0.004) * 10.0 ** (2.0 / 20.0), 0.0, 1.0)
+    np.testing.assert_allclose(level, card, rtol=1e-12)
+    assert frame.color.data[..., 0].max() > 200  # a lit card, not a black frame
     np.testing.assert_array_equal(frame.depth.data, rendered.depth_m.astype(np.float32))
 
 

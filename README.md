@@ -103,6 +103,37 @@ bus = can_fd_pair("arm bus", awg=24, length=3.0, insulation_thickness=0.25e-3, i
 print(bus.max_length(1e6), "m")                                   # 40.0 m at a 1 Mbit/s arbitration rate
 ```
 
+## Twins and models: the physics under a driver
+
+A driver's **firmware twin** (a copy of the code that runs on the device) pushes on a **model** (an approximation of
+the physics): "a twin copies software, a model approximates physics" ([PEP 0008](docs/peps/0008-a-twin-copies-software-a-model-approximates-physics.md)).
+Twins live in driver packages; the models live here. A joint is torque in, motion out:
+
+```python
+from robot_models import IntegratedServo
+
+stribeck = IntegratedServo.m3.stribeck(output_inertia=0.02, gear_ratio=10.0, coulomb_friction=0.1,
+                                       viscous_friction=0.03, breakaway_torque=0.25, stribeck_velocity=0.05)
+joint = stribeck.joint_model(gravity_nm=0.0)   # a ServoJointModel
+
+joint.step(0.2, 0.001)                         # under breakaway: it sticks
+print(joint.velocity_rad_s)                    # 0.0
+
+joint.step(0.5, 0.001)                         # past breakaway: it moves
+print(round(joint.velocity_rad_s, 4))          # 0.0125
+```
+
+- `robot_models.joint_model`: the `JointModel` protocol (`position_rad`, `velocity_rad_s`, `step(torque_nm, dt_s)`)
+  and `RigidJointModel` (`robot_models.joint_plant.RigidJointPlant` is its deprecated old name).
+- `robot_models.actuators.servo.joint_models`: every servo rung with reference physics steps (M0 to M4.ripple).
+- `robot_models.mujoco_world` (the `mujoco` extra): one arm is one `MujocoWorld`; `world.joint("elbow")` is a
+  `JointModel`, and the world steps once per tick, after every joint has applied its torque.
+- `robot_models.sensors.camera_model`: `PinholeCameraModel.render(scene, settings)` gives ideal pixels and depth;
+  the scene is `IdealScene` (a test card) or `mujoco_world.MujocoScene(world, camera_name)` (the same world, ray cast).
+- `robot_models.interfaces.driver_spec.DriverSpec` + `robot_models.interfaces.driver_rulers.DriverRulers`: a driver
+  fills one record and inherits the shared rulers (twin conformance, recorded sessions replay identically, a doctored
+  recording fails, a twin that ignores commands fails).
+
 ## Other modules
 
 - `robot_models.actuators.servo`: the servo type tree (`IntegratedServo`, `BldcMotor`, `Gearbox`), each type's
@@ -137,6 +168,7 @@ uv add robot-models-lib
 - The PyPI name is robot-models-lib (PyPI refuses robot-models as too close to an existing robotmodels); you still `import robot_models`.
 - robot-msgs 0.29.0 or later comes with it. The ladders and the part types import neither robot_msgs nor numpy.
 - Mesh contact for homing: add the extra, `robot-models-lib[contact]`.
+- A shared MuJoCo world and its camera scene: `robot-models-lib[mujoco]`.
 - Python 3.11 to 3.14.
 
 ## Tests
@@ -166,6 +198,8 @@ uv run --isolated --no-sources --extra test python -m pytest -q --ignore=tests/t
 - [0005](docs/peps/0005-part-outsides.md): one outside per part type: streams, standard channels, settings, utilities
 - [0007](docs/peps/0007-page-described-as-data.md): each contract describes its page as data; viewers draw it; the
   host computer gets a read-only COMPUTE contract
+- [0008](docs/peps/0008-a-twin-copies-software-a-model-approximates-physics.md): a twin copies software, a model
+  approximates physics: steppable joint models, one shared MuJoCo world, camera model + scene, DriverSpec rulers
 
 ## License
 

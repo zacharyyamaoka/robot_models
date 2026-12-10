@@ -178,8 +178,9 @@ class IdealScene:
     def look(self, camera: PinholeCameraModel, camera_pose: Pose | None = None) -> SceneView:
         rows, cols = np.mgrid[0:camera.height, 0:camera.width]
         ramp = (rows + cols) / float(camera.height + camera.width)  # 0..1 diagonal ramp
-        # WHY radiance = ramp / IDEAL_EXPOSURE_RESPONSE: the card reads exactly the ramp at IdealCamera's 4 ms, 0 dB.
-        radiance = np.repeat((ramp / IDEAL_EXPOSURE_RESPONSE)[..., None], 3, axis=-1)
+        # WHY radiance = the ramp: 4 ms x IDEAL_EXPOSURE_RESPONSE (250) = 1, so the card reads exactly the ramp at
+        # IdealCamera's default 4 ms, 0 dB, as it always has.
+        radiance = np.repeat(ramp[..., None], 3, axis=-1)
         return SceneView(radiance=radiance, depth_m=np.full((camera.height, camera.width), self.depth_m))
 
 
