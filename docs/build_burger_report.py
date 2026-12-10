@@ -2,7 +2,7 @@
 
     cd ~/bam_ws/src/core/robot_models && python3 docs/build_burger_report.py
 
-Writes reports/robot-models-burger-2026-12-10.html (self-contained: figures inlined from the drivers' own galleries).
+Writes reports/media/robot-models-burger-2026-12-10.html (self-contained: figures inlined from the drivers' own galleries).
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ import html
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "reports" / "robot-models-burger-2026-12-10.html"
+OUT = ROOT / "reports" / "media" / "robot-models-burger-2026-12-10.html"  # WHY media/: inlined figures, >256 KB
 HOME = Path.home()
 
 FIGURES = [
