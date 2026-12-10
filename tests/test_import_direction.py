@@ -16,7 +16,9 @@ SRC = Path(__file__).resolve().parents[1] / "src" / "robot_models"
 CORE_ROOTS = {"numpy", "robot_msgs", "robot_models"}
 # WHY only these files: exact mesh contact and the MuJoCo world are optional extras; the core must import without them.
 EXTRA_MODULES = {"homing/contact.py": {"coal", "trimesh"}, "homing/cad_bundle.py": {"coal", "trimesh"},
-                 "mujoco_world.py": {"mujoco"}}
+                 "mujoco_world.py": {"mujoco"},
+                 # WHY: the shared driver rulers are pytest tests a driver inherits; nothing at runtime imports them.
+                 "interfaces/driver_rulers.py": {"pytest"}}
 
 
 def _roots(source: str, package_parts: list[str]) -> set[str]:
@@ -76,7 +78,8 @@ def test_core_import_pulls_in_no_contact_library():
     code = (
         "import sys, robot_models, robot_models.homing, robot_models.homing.fit, robot_models.homing.types\n"
         "import robot_models.joint_model, robot_models.actuators.servo.joint_models, robot_models.sensors.camera_model\n"
-        "bad = sorted(m for m in ('coal', 'trimesh', 'pinocchio', 'mujoco', 'scipy', 'sim2real', 'pidtuna')"
+        "import robot_models.interfaces.driver_spec, robot_models.interfaces.replay\n"
+        "bad = sorted(m for m in ('coal', 'trimesh', 'pinocchio', 'mujoco', 'scipy', 'sim2real', 'pidtuna', 'pytest')"
         " if m in sys.modules)\n"
         "assert not bad, bad\n"
     )
