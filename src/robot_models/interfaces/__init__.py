@@ -104,6 +104,15 @@ from robot_models.interfaces.adapters import (
 from robot_models.interfaces.backlash_transmission import BacklashTransmission
 from robot_models.interfaces.triggered_camera import TaggedFrame, TriggeredCamera
 
+# isort: split
+# WHY apart from CONTRACTS (docs/peps/0011): these are the INNER seams, twin -> physics model, not part outsides.
+from robot_models.interfaces.camera_model import CAMERA_MODEL, camera_model_part
+from robot_models.interfaces.joint_model import JOINT_MODEL, JointModelSettings, joint_model_part
+
+INNER_CONTRACTS: dict[str, Contract] = {c.key: c for c in (JOINT_MODEL, CAMERA_MODEL)}
+"""The inner seams by key: ``joint_model`` (JointCommand effort in, JointState out) and ``camera_model`` (CameraCommand
+in, RgbdFrame out, CameraInfo optics). A driver's firmware twin pushes on a model through one of these."""
+
 __all__ = [
     "ActuatorBase", "BacklashTransmission", "CAMERA_FRAMES", "CAMERA_HYPERSPECTRAL", "CAMERA_RGB", "CAMERA_RGBD", "CONTRACTS", "CONVEYOR", "Camera",
     "Contract", "Conveyor", "ConveyorSettings", "ENCODER", "Encoder", "EncoderSettings", "GRIPPER", "Gripper",
@@ -116,4 +125,5 @@ __all__ = [
     "COMPUTE", "Computer", "ComputerSettings", "ComputerState", "IdealComputer", "ReaderSettings",
     "COMPUTER_PARTS", "CPU", "MEMORY", "GPU", "FAN", "DISK", "NETWORK_INTERFACE",
     "IdealCpu", "IdealMemory", "IdealGpu", "IdealFan", "IdealDisk", "IdealNetworkInterface",
+    "CAMERA_MODEL", "INNER_CONTRACTS", "JOINT_MODEL", "JointModelSettings", "camera_model_part", "joint_model_part",
 ]

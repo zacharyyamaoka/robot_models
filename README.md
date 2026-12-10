@@ -158,6 +158,42 @@ print(joint.position_rad)                      # 0.3
   fills one record and inherits the shared rulers (twin conformance, recorded sessions replay identically, a doctored
   recording fails, a twin that ignores commands fails).
 
+### The inner seam: twin to model is a contract too
+
+Zach, 2026-12-10: "just like there is the contract between the outside world and the model there is a contract between
+the driver and the physics model. That allows us to just switch in and out the model and the driver doesn't care". So a
+model sits behind a robot_msgs `Contract`, as a part's outside does ([PEP 0011](docs/peps/0011-the-inner-seam-between-a-firmware-twin-and.md)):
+
+| | outside (`SERVO`, `CAMERA_RGBD`) | inside (`JOINT_MODEL`, `CAMERA_MODEL`) |
+|---|---|---|
+| joint read / command | `ServoState` / `ServoCommand` | `JointState` / `JointCommand`, mode `"effort"` only |
+| joint settings | `ServoSettings` (the board's) | `JointModelSettings` (inertia, damping, Coulomb, gravity, armature) |
+| camera read / command | `RgbdFrame` / none | `RgbdFrame` (float colour, metric depth) / `CameraCommand` (exposure + pose) |
+| camera settings | `CameraSettings` | `CameraInfo` (the optics) |
+
+```python
+from robot_msgs.control import JointCommand
+
+from robot_models.interfaces.joint_model import joint_model_part
+from robot_models.joint_model import RigidJointModel
+
+part = joint_model_part(RigidJointModel(), name="hinge", period_s=0.001)
+
+for _ in range(100):
+    part.command(JointCommand(joint="hinge", mode="effort", feedforward_effort=0.2))
+
+state = part.read()
+print(round(state.position[0], 4), round(state.velocity[0], 4), state.effort[0])   # 0.101 2.0 0.2
+```
+
+Swap the model, keep the twin: `joint_model_part(joint_model_of("M2.coulomb_viscous", parameters=...))` or
+`joint_model_part(world.joint("elbow"))` answer the same command with the same message. Only effort crosses: a position
+or velocity loop is firmware, so another mode is refused. In a twin's tick loop the same part is also the float
+`JointModel` (`part.step(torque_nm, part.period_s)`, `part.position_rad`): ~0.7 µs a tick against ~9 µs for a
+`JointCommand` + `JointState` (tools/bench_inner_seam.py), so drivers step the float path and read the message where
+they record. A driver declares its inner seam with `DriverSpec(..., inner=lambda: joint_model_part(...))`, and
+`DriverRulers` runs the conformance suite there too.
+
 ## Runnable models by type
 
 Every type a driver talks to ([PEP 0009](docs/peps/0009-which-types-have-an-outside.md)) runs its rungs M0 to M2:
@@ -267,6 +303,8 @@ uv run --isolated --no-sources --extra test python -m pytest -q --ignore=tests/t
   1.0 = runnable M0-M2 + a hidden-truth ruler for each of them
 - [0010](docs/peps/0010-a-computer-s-sub-parts-are-parts.md): a computer's sub-parts are parts, each with its own contract
   and page; COMPUTE keeps only the machine itself; the `Children` panel is gone (supersedes 0007 §6-7)
+- [0011](docs/peps/0011-the-inner-seam-between-a-firmware-twin-and.md): the inner seam (twin to model) is a robot_msgs
+  Contract, `JOINT_MODEL` and `CAMERA_MODEL`; the joint part is also the float model, the twin loop's fast path
 
 ## License
 

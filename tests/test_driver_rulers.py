@@ -134,6 +134,53 @@ def test_an_empty_bundle_on_this_machine_fails_and_a_missing_one_skips(tmp_path)
     assert missing["TestIdealServoRulers::test_recorded_sessions_replay_identically"] == "skipped"
 
 
+INNER_SERVO = """
+    from robot_models.interfaces import SERVO, IdealServo
+    from robot_models.interfaces.driver_rulers import DriverRulers
+    from robot_models.interfaces.driver_spec import DriverSpec
+    from robot_models.interfaces.joint_model import joint_model_part
+    from robot_models.joint_model import RigidJointModel
+
+    class TestInnerRulers(DriverRulers):
+        spec = DriverSpec(name="servo with its model", contract=SERVO, parts={"twin": lambda: IdealServo("hinge")},
+                          inner=lambda: joint_model_part(RigidJointModel(), name="hinge"), doctored_replay=lambda: [1])
+"""
+
+
+def test_a_driver_that_declares_its_inner_seam_gets_the_rulers_there_too(tmp_path):
+    outcomes = _run(tmp_path, INNER_SERVO)
+    assert outcomes["TestInnerRulers::test_inner_model_conformance[command]"] == "passed"
+    assert outcomes["TestInnerRulers::test_inner_model_conformance[reset]"] == "passed"
+    assert outcomes["TestInnerRulers::test_an_inner_model_that_ignores_commands_fails_conformance"] == "passed"
+    assert "failed" not in outcomes.values(), outcomes
+
+
+def test_an_inner_model_that_does_not_move_fails_the_inner_rulers(tmp_path):
+    outcomes = _run(tmp_path, INNER_SERVO.replace(
+        'inner=lambda: joint_model_part(RigidJointModel(), name="hinge")',
+        'inner=lambda: __import__("robot_models.interfaces.driver_spec", fromlist=["IgnoringCommands"])'
+        '.IgnoringCommands(joint_model_part(RigidJointModel(), name="hinge"))'))
+    assert outcomes["TestInnerRulers::test_inner_model_conformance[command]"] == "failed"
+
+
+def test_a_driver_without_an_inner_seam_skips_the_inner_rulers(tmp_path):
+    outcomes = _run(tmp_path, GOOD_SERVO.format(bundle=str(tmp_path / "not-mounted")))
+    assert outcomes["TestIdealServoRulers::test_inner_model_conformance[command]"] == "skipped"
+    assert outcomes["TestIdealServoRulers::test_an_inner_model_that_ignores_commands_fails_conformance"] == "skipped"
+
+
+def test_the_inner_contract_follows_the_outside_and_an_unknown_one_must_be_named():
+    from robot_models.interfaces import CAMERA_RGB, GRIPPER
+    from robot_models.interfaces.camera_model import CAMERA_MODEL
+    from robot_models.interfaces.joint_model import JOINT_MODEL
+
+    assert DriverSpec("s", SERVO, {"twin": IdealServo}, inner=lambda: None).inner_contract is JOINT_MODEL
+    assert DriverSpec("c", CAMERA_RGB, {"twin": IdealServo}, inner=lambda: None).inner_contract is CAMERA_MODEL
+    assert DriverSpec("s", SERVO, {"twin": IdealServo}).inner_case() is None
+    with pytest.raises(ValueError, match="inner_contract"):
+        DriverSpec("g", GRIPPER, {"twin": IdealServo}, inner=lambda: None)
+
+
 # --- the parts the rulers are built from, directly -------------------------------------------------------------
 
 

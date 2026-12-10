@@ -34,8 +34,8 @@ from dataclasses import dataclass, fields, replace
 from typing import Any
 
 import numpy as np
-from robot_msgs.control import GripperCommand, ServoCommand, ServoState
-from robot_msgs.sensor import CameraInfo, Image, JointState
+from robot_msgs.control import GripperCommand, JointCommand, ServoCommand, ServoState
+from robot_msgs.sensor import CameraCommand, CameraInfo, CameraSettings, Image, JointState
 from robot_msgs.std import DiagnosticRecord
 from robot_msgs.std.diagnostic_record import MODES
 
@@ -128,21 +128,36 @@ def _scalar(values: Any) -> float:
     return float(np.asarray(values, dtype=float).reshape(-1)[0])
 
 
+def _blank(settings_type: type) -> Any:
+    """The settings type with nothing set, or None for a WHOLE-VALUE settings type: one with required fields, which a
+    `configure` takes complete (robot_msgs CameraInfo, the camera_model contract's optics; docs/peps/0011)."""
+    try:
+        return settings_type()
+    except TypeError:
+        return None
+
+
 def _derived_change(part: Any, case: Case) -> Any:
     if case.change is not None:
         return case.change
-    for name, value in settings_values(part.settings()).items():
+    current = part.settings()
+    for name, value in settings_values(current).items():
         if isinstance(value, bool) or value is None:
             continue
         if isinstance(value, (int, float)) and value > 0:
-            return replace(case.contract.settings_type(), **{name: float(value) * 0.5})
+            # WHY the current value as the base for a whole-value type: it has no blank; the change is the whole
+            # settings with one field halved (every other field as it reads now).
+            base = _blank(case.contract.settings_type)
+            return replace(current if base is None else base, **{name: float(value) * 0.5})
     raise NotApplicable("no positive supported setting to change, and the case names no change")
 
 
 def _derived_refusal(part: Any, case: Case) -> Any:
     if case.refused is not None:
         return case.refused
-    blank = case.contract.settings_type()
+    blank = _blank(case.contract.settings_type)
+    if blank is None:
+        raise NotApplicable("a whole-value settings type has no unset field to derive a refusal from; name one in the case")
     current = part.settings()
     for f in fields(blank):
         if f.name == "header" or getattr(current, f.name) is not None:
@@ -253,12 +268,14 @@ def check_configure_refuses(case: Case) -> None:
     with _Opened(case) as part:
         _simulated(part)
         before = part.settings()
-        try:
-            part.configure(case.contract.settings_type())
-        except ValueError:
-            pass
-        else:
-            raise AssertionError("configure() of an empty change must refuse (ValueError): it names nothing")
+        blank = _blank(case.contract.settings_type)
+        if blank is not None:  # a whole-value settings type cannot be empty: there is no change that names nothing
+            try:
+                part.configure(blank)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("configure() of an empty change must refuse (ValueError): it names nothing")
         try:
             part.configure({"not": "settings"})
         except TypeError:
@@ -299,7 +316,8 @@ def check_dry_run(case: Case) -> None:
         if not risky:
             raise NotApplicable("every utility is a query")
         before, status = part.settings(), part.status()
-        position = _position(part) if _actuator(case) else None
+        # WHY "has a position": an inner camera model is commanded but reads a frame (docs/peps/0011)
+        position = _position(part) if _actuator(case) and hasattr(part.read(), "position") else None
         for utility in risky:
             result = part.run(utility.name, dry_run=True)
             assert result.dry_run and result.ok and result.name == utility.name, f"dry run of {utility.name}: {result}"
@@ -381,6 +399,22 @@ def _conveyor_read(part: Any, state: JointState) -> None:
 
 def _rgb_read(part: Any, image: Image) -> None:
     assert image.encoding in COLOUR_ENCODINGS, f"an rgb camera's frame is colour or mono, got {image.encoding}"
+
+
+def _joint_model_read(part: Any, state: JointState) -> None:
+    _one_named(part, state, "JointState")
+    for what in ("velocity", "effort"):
+        values = getattr(state, what)
+        assert values is not None and np.isfinite(values).all(), f"a joint model reports its {what}: {values}"
+
+
+def _camera_model_read(part: Any, frame: RgbdFrame) -> None:
+    assert frame.color.encoding in COLOUR_ENCODINGS + ("32FC3",), f"colour encoding {frame.color.encoding}"
+    assert frame.depth.encoding in DEPTH_ENCODINGS, f"depth encoding {frame.depth.encoding} (16UC1 mm or 32FC1 m)"
+    info = part.settings()
+    sizes = {"color": (frame.color.width, frame.color.height), "depth": (frame.depth.width, frame.depth.height)}
+    wrong = {k: v for k, v in sizes.items() if v != (info.width, info.height)}
+    assert not wrong, f"frame size {wrong} differs from the optics (settings) {info.width}x{info.height}"
 
 
 def _rgbd_read(part: Any, frame: RgbdFrame) -> None:
@@ -472,6 +506,8 @@ _READ_RULES: dict[str, Callable[[Any, Any], None]] = {
     "disk": _disk_read,
     "network_interface": _network_interface_read,
     "can_bus": _can_bus_read,
+    "joint_model": _joint_model_read,
+    "camera_model": _camera_model_read,
 }
 
 
@@ -508,6 +544,8 @@ def check_command(case: Case) -> None:
 def _stray_command(case: Case, part: Any) -> Any:
     if case.contract.command_type is GripperCommand:
         return {"width": 0.01}  # not a GripperCommand at all
+    if case.contract.command_type is JointCommand:
+        return JointCommand(joint=f"not_{part.name}", mode="effort", feedforward_effort=0.0)
     return ServoCommand(name=(f"not_{part.name}",), position=np.array([0.0]))
 
 
@@ -549,10 +587,48 @@ def _conveyor_command(part: Any) -> None:
     assert abs(_scalar(state.velocity)) <= 0.01, f"a stopped belt still runs at {_scalar(state.velocity)} m/s"
 
 
+def _joint_model_command(part: Any) -> None:
+    """Effort in, motion out: a push beyond friction and gravity turns the joint, reads back as the effort applied, and
+    a servoing mode is refused with nothing changed."""
+    settings = part.settings()
+    push = 1.0 + 2.0 * ((settings.coulomb_nm or 0.0) + (settings.gravity_nm or 0.0))
+    start = part.read()
+    state = start
+    for _ in range(TICKS):
+        state = _tick(part, JointCommand(joint=part.name, mode="effort", feedforward_effort=push))
+    assert _scalar(state.position) > _scalar(start.position), (
+        f"{TICKS} ticks of +{push:g} N.m did not turn the joint forward: {_scalar(start.position)} -> "
+        f"{_scalar(state.position)} rad")
+    assert _scalar(state.velocity) > 0.0, f"pushed forward, the joint turns at {_scalar(state.velocity)} rad/s"
+    assert same_value(_scalar(state.effort), push), f"read back effort {_scalar(state.effort)}, pushed with {push}"
+    before = part.read()
+    try:
+        part.command(JointCommand(joint=part.name, mode="limp"))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("a joint model takes effort only: a 'limp' command must be refused (ValueError)")
+    assert part.read() == before, "a refused command changed the model"
+
+
+def _camera_model_command(part: Any) -> None:
+    """Exposure moves the pixels, never the depth: twice the exposure, brighter (the scene must show something)."""
+    frames = []
+    for exposure_s in (0.0005, 0.001):
+        part.command(CameraCommand(settings=CameraSettings(exposure_time=exposure_s)))
+        frames.append(part.read())
+    dim, bright = (float(np.mean(f.color.data)) for f in frames)
+    assert bright > dim, f"doubling the exposure did not brighten the frame (mean {dim:.4g} -> {bright:.4g})"
+    assert np.array_equal(frames[0].depth.data, frames[1].depth.data), "the exposure moved the depth"
+    assert frames[1].header.stamp > frames[0].header.stamp, "a command renders a new frame: its stamp moves on"
+
+
 _COMMAND_RULES: dict[str, Callable[[Any], None]] = {
     "servo": _servo_command,
     "gripper": _gripper_command,
     "conveyor": _conveyor_command,
+    "joint_model": _joint_model_command,
+    "camera_model": _camera_model_command,
 }
 
 

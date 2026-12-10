@@ -114,10 +114,24 @@ def step_servo_joint(joint: ServoJoint, motion: JointMotion, torque_nm: float, d
     return JointMotion(q + v_new * dt_s, v_new), state
 
 
-def joint_model_of(model: Model, *, gravity_nm: float = 0.0, gravity_bottom_rad: float = 0.0,
-                   position_rad: float = 0.0, velocity_rad_s: float = 0.0) -> ServoJointModel:
-    """A fitted or stated rung instance (``IntegratedServo.m3.stribeck(...)``) as a ``ServoJointModel``."""
+# WHY the rigid joint's defaults for a rung named by key (0.8.0, the inner seam): ``joint_model_of("M0.ideal")`` is the
+# servo ladder's bottom rung on the same 0.01 kg.m2 joint ``RigidJointModel()`` is, so the two swap behind JOINT_MODEL.
+RUNG_DEFAULTS = {"output_inertia": 0.01, "gear_ratio": 1.0}
 
+
+def joint_model_of(model: Model | str, *, parameters: Mapping[str, float] | None = None, gravity_nm: float = 0.0,
+                   gravity_bottom_rad: float = 0.0, position_rad: float = 0.0,
+                   velocity_rad_s: float = 0.0) -> ServoJointModel:
+    """A fitted or stated rung instance (``IntegratedServo.m3.stribeck(...)``) as a ``ServoJointModel``; or a rung's key
+    (``"M2.coulomb_viscous"``) with its ``parameters`` by canonical name, inertia and gear ratio defaulting to
+    ``RUNG_DEFAULTS`` (a rung that needs more says which, TypeError)."""
+
+    if isinstance(model, str):
+        from robot_models.actuators.servo.integrated_servo_family import IntegratedServo  # noqa: PLC0415  WHY lazy: it imports this module
+
+        model = IntegratedServo[model](**{**RUNG_DEFAULTS, **dict(parameters or {})})
+    elif parameters is not None:
+        raise TypeError("parameters go with a rung key; a rung instance already holds its values")
     key = getattr(model, "key", type(model).__name__)
     if key not in STEPPABLE or not model.runnable():
         why = ("MuJoCo's own DC-motor electrics, no reference physics here: step it as a joint of a "
@@ -173,4 +187,4 @@ class ServoJointModel:
         return f"ServoJointModel({self.joint.rung}, {self.motion!r})"
 
 
-__all__ = ["STEPPABLE", "NotSteppable", "ServoJoint", "ServoJointModel", "joint_model_of", "step_servo_joint"]
+__all__ = ["RUNG_DEFAULTS", "STEPPABLE", "NotSteppable", "ServoJoint", "ServoJointModel", "joint_model_of", "step_servo_joint"]

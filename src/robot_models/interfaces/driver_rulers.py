@@ -15,7 +15,10 @@ pytest then collects, for that driver:
   answers identically (accept / reject / clamp); a declared bundle that is on this machine but empty fails;
 - ``test_a_doctored_recording_fails_the_replay``: the replay can say no;
 - ``test_a_twin_that_ignores_commands_fails_conformance``: the mutant twin fails at least one check that acts
-  (command, configure, reset, identify): a suite the mutant passes proves nothing.
+  (command, configure, reset, identify): a suite the mutant passes proves nothing;
+- ``test_inner_model_conformance[<check>]`` and ``test_an_inner_model_that_ignores_commands_fails_conformance``: the
+  same two on the inner seam (the physics model behind the twin, JOINT_MODEL / CAMERA_MODEL, docs/peps/0011) when the
+  spec declares ``inner``; skipped otherwise, so a driver that declares none is unchanged.
 
 WHY a base class and not an auto-loaded plugin: nothing runs in a package that did not ask for it, and the driver's
 own file names its spec in one line. The oracle for the replay is the device's recorded replies, never the twin's code.
@@ -60,6 +63,26 @@ class DriverRulers:
         if self.spec.doctored_replay is None and not self.spec.sessions():
             pytest.skip(f"{self.spec.name}: no recorded session to doctor and no doctored_replay given")
         assert self.spec.replay_doctored(), "a doctored recording replayed clean: the replay cannot say no"
+
+    @pytest.mark.parametrize("check", checks(None), ids=lambda check: check.name)
+    def test_inner_model_conformance(self, check):
+        case = self.spec.inner_case()
+        if case is None:
+            pytest.skip(f"{self.spec.name}: no inner seam declared (DriverSpec.inner)")
+        try:
+            check.fn(case)
+        except NotApplicable as why:
+            pytest.skip(f"n/a: {why}")
+
+    def test_an_inner_model_that_ignores_commands_fails_conformance(self):
+        case = self.spec.inner_case()
+        if case is None:
+            pytest.skip(f"{self.spec.name}: no inner seam declared (DriverSpec.inner)")
+        mutant = type(case)(f"{case.name} ignoring commands", case.contract, make=self.spec.inner_mutant,
+                            change=case.change, refused=case.refused)
+        failed = {outcome.check for outcome in run_case(mutant) if outcome.result == "fail"}
+        assert failed & ACTING_CHECKS, (
+            f"the inner model made to ignore its commands still passes every acting check {sorted(ACTING_CHECKS)}")
 
     def test_a_twin_that_ignores_commands_fails_conformance(self):
         case = self.spec.case()

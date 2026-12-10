@@ -6,7 +6,9 @@ A driver (driver_moteus, driver_realsense, driver_obsbot) fills one ``DriverSpec
 1. the part type's conformance suite on the firmware twin backend (``robot_models.interfaces.conformance``);
 2. every recorded real session in the replay bundle replays identically on the twin (accept / reject / clamp);
 3. a doctored recording fails the replay (the ruler can say no);
-4. a twin made to ignore its commands FAILS the conformance suite (the mutant is held red).
+4. a twin made to ignore its commands FAILS the conformance suite (the mutant is held red);
+5. when the driver declares its INNER seam (``inner``: the physics model behind the twin as a part, docs/peps/0011),
+   the inner contract's conformance suite on it, and a model made to ignore its commands held red there too.
 
     from pathlib import Path
     from robot_models.interfaces import SERVO, IdealServo
@@ -30,11 +32,16 @@ from functools import reduce
 from pathlib import Path
 from typing import Any
 
+from robot_models.interfaces.camera_model import CAMERA_MODEL
 from robot_models.interfaces.conformance import Case
 from robot_models.interfaces.core import Contract
+from robot_models.interfaces.joint_model import JOINT_MODEL
 from robot_models.interfaces.replay import doctored, load_session, replay_session
 
 TWIN = "twin"
+
+INNER_SEAMS: dict[str, Contract] = {"servo": JOINT_MODEL, "camera": CAMERA_MODEL}
+"""An outside's part type -> the inner seam a twin of it pushes on (docs/peps/0011)."""
 
 
 @dataclass(frozen=True)
@@ -53,6 +60,10 @@ class DriverSpec:
     - ``mutate_twin``: makes a fresh twin part ignore its commands, in place (``ignore_step("firmware.step")`` for a
       twin whose firmware step is that method); default: the outside's ``command`` and ``configure`` are swallowed.
     - ``change`` / ``refused``: the settings ``configure`` must accept / refuse (``conformance.Case``'s fields).
+    - ``inner``: a factory returning a fresh physics model part as the twin builds it (``joint_model_part(model)``,
+      ``camera_model_part(model, scene)``), or None: then the inner rulers skip. ``inner_contract`` defaults by the
+      outside's part type (``INNER_SEAMS``: servo -> JOINT_MODEL, camera -> CAMERA_MODEL); ``inner_change`` /
+      ``inner_refused`` are its case's settings.
     """
 
     name: str
@@ -66,10 +77,33 @@ class DriverSpec:
     change: Any = None
     refused: Any = None
     notes: Mapping[str, str] = field(default_factory=dict)
+    inner: Callable[[], Any] | None = None
+    inner_contract: Contract | None = None
+    inner_change: Any = None
+    inner_refused: Any = None
 
     def __post_init__(self) -> None:
         if TWIN not in self.parts:
             raise ValueError(f"{self.name}: parts must name a {TWIN!r} backend (the firmware twin); got {sorted(self.parts)}")
+        if self.inner is not None and self.inner_contract is None:
+            inferred = INNER_SEAMS.get(self.contract.part_type)
+            if inferred is None:
+                raise ValueError(f"{self.name}: no inner seam is defined under a {self.contract.key!r} outside; name "
+                                 f"inner_contract (known: {sorted(INNER_SEAMS)})")
+            object.__setattr__(self, "inner_contract", inferred)
+
+    def inner_case(self) -> Case | None:
+        """The conformance case for the physics model behind the twin, or None when the driver declares no inner seam."""
+        if self.inner is None:
+            return None
+        return Case(f"{self.name} (inner model)", self.inner_contract, make=self.inner, change=self.inner_change,
+                    refused=self.inner_refused)
+
+    def inner_mutant(self) -> Any:
+        """A fresh inner model part whose command and configure are swallowed."""
+        if self.inner is None:
+            raise LookupError(f"{self.name}: no inner seam declared")
+        return IgnoringCommands(self.inner())
 
     def twin(self) -> Any:
         return self.parts[TWIN]()
@@ -142,4 +176,4 @@ class IgnoringCommands:
         return self._part.settings()
 
 
-__all__ = ["TWIN", "DriverSpec", "IgnoringCommands", "ignore_step"]
+__all__ = ["INNER_SEAMS", "TWIN", "DriverSpec", "IgnoringCommands", "ignore_step"]

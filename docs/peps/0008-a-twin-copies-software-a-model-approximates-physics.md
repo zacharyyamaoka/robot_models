@@ -135,3 +135,11 @@ Evidence: tests/test_mujoco_world.py, tests/test_camera_model.py, tests/test_muj
 tests/test_joint_snapshot.py; `tools/bench_mujoco_scene.py` for frame times. Undo: revert the 0.7.0 commit; nothing
 was removed, so a driver on 0.6.0 names keeps working (a driver test asserting a lens-fixed card at a panned pose
 must change: that was the defect).
+
+## Amendment, 2026-12-10 (0.8.0): the bottom seam is a Contract too
+
+The float `JointModel` protocol and `model.render(scene, settings, pose)` above are now held behind robot_msgs contracts,
+`JOINT_MODEL` and `CAMERA_MODEL` (`robot_models.interfaces.joint_model` / `camera_model`), which the shared conformance
+suite and `DriverSpec(inner=...)` judge; the joint part keeps the float protocol on the same clock as its fast path.
+Zach: "just like there is the contract between the outside world and the model there is a contract between the driver
+and the physics model". See [[0011-the-inner-seam-between-a-firmware-twin-and]]; nothing above is reversed.

@@ -20,6 +20,7 @@ from dataclasses import dataclass, field, fields
 from types import MappingProxyType
 from typing import Any, Protocol, runtime_checkable
 
+import numpy as np
 from robot_msgs.std import DiagnosticRecord
 
 SIDE_EFFECTS = ("query", "interrupts", "changes", "moves")
@@ -140,7 +141,16 @@ def settings_changes(settings: Any) -> dict[str, Any]:
 
 
 def same_value(a: Any, b: Any) -> bool:
-    """Equal, numbers to 1e-9 relative (a read back through a unit conversion is still the same value)."""
+    """Equal, numbers to 1e-9 relative (a read back through a unit conversion is still the same value); arrays (a
+    CameraInfo's `k`) element by element, to the same tolerance, and only at the same shape."""
+    if hasattr(a, "shape") or hasattr(b, "shape"):
+        # WHY (0.8.0, the camera_model contract): its settings are robot_msgs CameraInfo, whose k / d / r / p are arrays;
+        # `==` on two arrays is an array, never a verdict. Scalars take the branch below exactly as before.
+        try:
+            left, right = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+        except (TypeError, ValueError):
+            return False
+        return left.shape == right.shape and bool(np.allclose(left, right, rtol=1e-9, atol=1e-12))
     if isinstance(a, bool) or isinstance(b, bool) or a is None or b is None:
         return a == b
     if isinstance(a, (int, float)) and isinstance(b, (int, float)):
