@@ -13,9 +13,11 @@ command(), "but it doesn't mean you don't write config information and other thi
 `CameraSettings` (exposure_time s, gain dB, white_balance K, ...), the same dataclass on every camera; a vendor knob is
 an extra setting, never a new call. A simulated camera advances one frame per `read()`.
 
-`RgbdFrame` and `SpectralFrame` are the two frames robot_msgs has no message for yet. WHY here and not invented per
-driver: they are made of robot_msgs parts (two `Image`s; a cube with its `Header`) and are proposed for robot_msgs.sensor
-(docs/peps/0005-part-outsides.md, stock change); until then they live here, frozen like a robot_msgs message.
+`RgbdFrame` is robot_msgs' `sensor.RgbdFrame` (since robot_msgs 0.29), re-exported here: the same class, so `isinstance`
+holds across both import paths and like_keras can record and transport an RGBD camera's reads. `SpectralFrame` is the one
+frame robot_msgs has no message for yet. WHY here and not invented per driver: it is made of robot_msgs parts (a cube
+with its `Header`) and is proposed for robot_msgs.sensor (docs/peps/0005-part-outsides.md, stock change); until then it
+lives here, frozen like a robot_msgs message.
 """
 
 from __future__ import annotations
@@ -24,25 +26,12 @@ from dataclasses import dataclass, field
 from typing import Protocol, TypeVar, runtime_checkable
 
 import numpy as np
-from robot_msgs.sensor import CameraInfo, CameraSettings, Image
+# WHY re-exported, not a copy (2026-12-10, PEP 0005 stock change): like_keras records/transports only robot_msgs messages.
+from robot_msgs.sensor import CameraInfo, CameraSettings, Image, RgbdFrame
 from robot_msgs.std import Header
 
 from robot_models.interfaces.core import Contract, Part, Utility
 from robot_models.interfaces.pages import CAMERA_HYPERSPECTRAL_PAGE, CAMERA_RGB_PAGE, CAMERA_RGBD_PAGE
-
-
-@dataclass(frozen=True, eq=False, kw_only=True)
-class RgbdFrame:
-    """A colour image and the depth image registered to it, taken together. `depth` is 16UC1 (mm) or 32FC1 (m), as ROS."""
-
-    color: Image
-    depth: Image
-    header: Header = field(default_factory=Header)
-
-    def __post_init__(self) -> None:
-        for name in ("color", "depth"):
-            if not isinstance(getattr(self, name), Image):
-                raise TypeError(f"RgbdFrame.{name} must be a robot_msgs Image, got {type(getattr(self, name)).__name__}")
 
 
 @dataclass(frozen=True, eq=False, kw_only=True)

@@ -135,7 +135,7 @@ uv add robot-models-lib
 ```
 
 - The PyPI name is robot-models-lib (PyPI refuses robot-models as too close to an existing robotmodels); you still `import robot_models`.
-- robot-msgs 0.3.0 or later comes with it. The ladders and the part types import neither robot_msgs nor numpy.
+- robot-msgs 0.29.0 or later comes with it. The ladders and the part types import neither robot_msgs nor numpy.
 - Mesh contact for homing: add the extra, `robot-models-lib[contact]`.
 - Python 3.11 to 3.14.
 
