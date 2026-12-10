@@ -18,7 +18,7 @@ tags: [decision]
   merge and changes nothing for any consumer.
 - **Scope:** the INNER contracts only (a firmware twin -> its physics model, [[0011-the-inner-seam-between-a-firmware-twin-and]]):
   `joint_model` and `camera_model`. The outside contracts are not signatures (see Decision).
-- **Report:** [Part contract styles (2026-12-10)](../../reports/contract-styles-2026-12-10.html), Proposal 4 (scored
+- **Report:** [Part contract styles (2026-12-10)](https://github.com/zacharyyamaoka/robot_models/blob/main/reports/contract-styles-2026-12-10.html), Proposal 4 (scored
   4.55 of 5, the highest of five), narrowed the same day by Zach.
 - **Ruler:** `tests/test_contract_signatures.py`, written before the module it tests.
 

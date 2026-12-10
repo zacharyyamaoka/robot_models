@@ -19,3 +19,4 @@ the old one; an old record is never rewritten. New record:
 | [0010](0010-a-computer-s-sub-parts-are-parts.md) | A computer's sub-parts are parts, each with its own contract and page; COMPUTE keeps only the machine itself | accepted | 2026-12-10 |
 | [0011](0011-the-inner-seam-between-a-firmware-twin-and.md) | The inner seam between a firmware twin and its physics model is a robot_msgs Contract (JOINT_MODEL, CAMERA_MODEL), with the float JointModel kept as the same part's fast path | accepted | 2026-12-10 |
 | [0012](0012-every-part-type-has-one-stock-generic-driver.md) | Every part type has one stock generic driver (an ideal firmware, no vendor) between the outside and inner contracts, and the Ideal parts are that driver over the M0 models | accepted | 2026-12-10 |
+| [0013](0013-a-contract-is-a-typed-function-signature-contract.md) | A contract is a typed function signature; Contract objects are derived from it | accepted | 2026-12-10 |

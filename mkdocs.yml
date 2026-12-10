@@ -76,6 +76,7 @@ nav:
           - "0010 A computer's sub-parts are parts": peps/0010-a-computer-s-sub-parts-are-parts.md
           - "0011 The inner seam is a contract": peps/0011-the-inner-seam-between-a-firmware-twin-and.md
           - "0012 One stock generic driver per type": peps/0012-every-part-type-has-one-stock-generic-driver.md
+          - "0013 A contract is a typed function signature": peps/0013-a-contract-is-a-typed-function-signature-contract.md
       - Built on · Used by: explanation/graph.md
 extra_css:
   - stylesheets/extra.css
