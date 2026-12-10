@@ -235,6 +235,25 @@ class _RayGrid:
         self.rotation: np.ndarray | None = None
 
 
+def opengl_unavailable_reason(environment: dict[str, str] | None = None) -> str | None:
+    """Why no OpenGL context should even be tried here, or None when trying is safe.
+
+    WHY (2026-12-10, robot_models CI): with MUJOCO_GL unset (GLFW) and no display, ``mujoco.GLContext`` aborts the whole
+    process at C level (``Fatal Python error: Aborted``), which no ``except`` can catch, so ``backend="auto"`` never got
+    to fall back to the ray cast. EGL and OSMesa are headless and fail with a Python exception, so they are tried.
+    """
+    environment = os.environ if environment is None else environment
+    choice = environment.get("MUJOCO_GL", "").strip().lower()
+    if choice in ("egl", "osmesa"):
+        return None
+    if choice in ("disable", "disabled", "off", "false", "0"):
+        return f"MUJOCO_GL={choice} turns OpenGL off"
+    if environment.get("DISPLAY") or environment.get("WAYLAND_DISPLAY"):
+        return None
+    shown = choice or "unset (GLFW)"
+    return f"MUJOCO_GL is {shown} and there is no DISPLAY: GLFW would abort the process; set MUJOCO_GL=egl"
+
+
 class _OpenGLView:
     """One offscreen OpenGL frame of a world: each pixel's geom id and z-depth in ONE draw (MuJoCo's segmentation
     colours + its depth buffer), through MuJoCo's public render API (``mujoco.GLContext``, ``MjrContext``,
@@ -244,6 +263,9 @@ class _OpenGLView:
     def __init__(self, model: mujoco.MjModel, width: int, height: int):
         self.model, self.width, self.height = model, width, height
         self.context = None
+        unavailable = opengl_unavailable_reason()
+        if unavailable is not None:
+            raise RuntimeError(unavailable)
         if getattr(mujoco, "GLContext", None) is None:
             raise RuntimeError("this mujoco has no GLContext (MUJOCO_GL disabled?)")
         visual = model.vis
@@ -533,4 +555,4 @@ def _ray_pool() -> ThreadPoolExecutor:
 
 
 __all__ = ["MUJOCO_CAMERA_TO_OPTICAL", "ONE_DOF_JOINT_TYPES", "SCENE_BACKENDS", "SQUARE_PIXEL_TOLERANCE_PX",
-           "MujocoJointModel", "MujocoScene", "MujocoWorld", "TickError", "opengl_frustum", "square_pixel_error_px"]
+           "MujocoJointModel", "MujocoScene", "MujocoWorld", "TickError", "opengl_frustum", "opengl_unavailable_reason", "square_pixel_error_px"]

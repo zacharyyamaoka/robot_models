@@ -264,3 +264,37 @@ def test_the_card_repeats_so_a_wide_pan_still_shows_a_pattern():
     panned = scene.look(camera, pose_from(pan(60.0))).radiance[..., 0]
     assert panned.min() >= 0.0 and panned.max() < 1.0
     assert panned.std() > 0.1                          # a pattern, not a flat grey or a black frame
+
+
+def test_no_opengl_is_tried_where_glfw_would_abort_the_process():
+    # WHY (2026-12-10, CI): MUJOCO_GL unset + no DISPLAY made mujoco.GLContext abort the whole process at C level, so
+    # backend="auto" never reached its ray-cast fallback. EGL / OSMesa raise a Python error instead, so they are tried.
+    from robot_models.mujoco_world import opengl_unavailable_reason
+
+    assert opengl_unavailable_reason({}) is not None
+    assert opengl_unavailable_reason({"MUJOCO_GL": "glfw"}) is not None
+    assert opengl_unavailable_reason({"MUJOCO_GL": "disable"}) is not None
+    assert opengl_unavailable_reason({"MUJOCO_GL": "egl"}) is None
+    assert opengl_unavailable_reason({"MUJOCO_GL": "osmesa"}) is None
+    assert opengl_unavailable_reason({"DISPLAY": ":0"}) is None
+    assert opengl_unavailable_reason({"WAYLAND_DISPLAY": "wayland-0"}) is None
+
+
+def test_auto_falls_back_to_the_ray_cast_without_touching_glfw_on_a_headless_box(monkeypatch):
+    mujoco = pytest.importorskip("mujoco")
+    from robot_models.mujoco_world import MujocoScene, MujocoWorld
+
+    for name in ("MUJOCO_GL", "DISPLAY", "WAYLAND_DISPLAY"):
+        monkeypatch.delenv(name, raising=False)
+
+    def would_abort(*_args, **_kwargs):
+        raise AssertionError("GLContext was created on a headless box: GLFW aborts the process there")
+
+    monkeypatch.setattr(mujoco, "GLContext", would_abort)
+    scene = MujocoScene(MujocoWorld.from_xml(SLIDING_BLOCK), "overhead", backend="auto")
+    view = scene.look(PinholeCameraModel.ideal(16, 12))
+    assert scene.last_backend == "raycast"
+    assert "DISPLAY" in (scene.opengl_error or "")
+    assert view.depth_m[6, 8] == pytest.approx(0.45, abs=1e-9)
+    with pytest.raises(RuntimeError):
+        MujocoScene(MujocoWorld.from_xml(SLIDING_BLOCK), "overhead", backend="opengl")
