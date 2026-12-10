@@ -24,7 +24,8 @@ What one step says (semi-implicit Euler, ``joint_models``), with ``acceleration 
   linear about the parameters, so it is left out.
 
 Both kinds of row are linear in the parameters for M0, M1 and M2, so those fits are one least-squares solve. Stribeck is
-linear once ``stribeck_velocity`` is fixed, so it is a one-dimensional search over that speed around a linear solve.
+linear once ``stribeck_velocity`` and ``stribeck_exponent`` are fixed, so it is a search over that pair around a linear
+solve.
 
 WHY gear_ratio is given, never fitted: the log sees only the output, and the ratio only maps rotor to output; it is read
 off the part, the way a conveyor's drum radius is measured.
@@ -43,7 +44,11 @@ from robot_models.actuators.servo.joint_models import joint_model_of, step_servo
 from robot_models.model_family import Model
 
 STRIBECK_EXPONENT = 2.0
-"""The Stribeck shape exponent the fit assumes: the rung's own default when ``stribeck_exponent`` is absent."""
+"""The rung's own Stribeck shape exponent when ``stribeck_exponent`` is absent. ``fit_stribeck`` fits the exponent
+within ``STRIBECK_EXPONENT_RANGE`` rather than assuming this value."""
+
+STRIBECK_EXPONENT_RANGE = (0.5, 3.0)
+"""The exponents ``fit_stribeck`` searches: the generic integrated servo's typical range for ``stribeck_exponent``."""
 
 _GOLDEN = (math.sqrt(5.0) - 1.0) / 2.0
 
@@ -173,7 +178,9 @@ def fit_datasheet(log: ServoLog, *, gear_ratio: float) -> Model:
 
 
 def fit_coulomb_viscous(log: ServoLog, *, gear_ratio: float) -> Model:
-    """M2.coulomb_viscous; friction is held >= 0, so frictionless data fits to exactly 0."""
+    """M2.coulomb_viscous; friction is held >= 0. On frictionless data a term the unconstrained solve would drive
+    negative is fixed at exactly 0, while one it leaves positive keeps that solve's round-off (or the noise's share):
+    "zero" there means 0 or round-off, not exactly 0 for both terms."""
 
     inertia, coulomb, viscous = _coulomb_viscous_terms(log)
     return IntegratedServo.m2.coulomb_viscous(output_inertia=inertia, gear_ratio=gear_ratio, coulomb_friction=coulomb,
@@ -181,8 +188,12 @@ def fit_coulomb_viscous(log: ServoLog, *, gear_ratio: float) -> Model:
 
 
 def fit_stribeck(log: ServoLog, *, gear_ratio: float) -> Model:
-    """M3.stribeck with ``stribeck_exponent`` 2 (the rung's default): a search over ``stribeck_velocity``, each candidate
-    scored by the linear solve for (output_inertia, coulomb_friction, breakaway - coulomb, viscous_friction)."""
+    """M3.stribeck, ``stribeck_exponent`` included: a search over (``stribeck_exponent``, ``stribeck_velocity``), each
+    candidate scored by the linear solve for (output_inertia, coulomb_friction, breakaway - coulomb, viscous_friction).
+
+    WHY the exponent is fitted, not fixed at 2: data from a curve with exponent 1 or 3 fitted with 2 replays within a
+    fraction of a percent of the velocity spread, yet puts stribeck_velocity off by up to ~18 % and breakaway by ~5 %;
+    a replay check cannot flag that, so the fit searches the exponent instead of assuming it."""
 
     rows = _rows(log, minimum_sliding=5)
     speeds = np.abs(rows.sliding_velocity)
@@ -192,29 +203,81 @@ def fit_stribeck(log: ServoLog, *, gear_ratio: float) -> Model:
                                  np.sign(rows.breakaway_torque), np.zeros(len(rows.breakaway_torque))])
     target = np.concatenate([rows.sliding_torque, rows.breakaway_torque])
 
-    def solve(stribeck_velocity: float) -> tuple[np.ndarray, float]:
-        drop_shape = np.exp(-((speeds / stribeck_velocity) ** STRIBECK_EXPONENT)) * direction
+    def design(stribeck_velocity: float, stribeck_exponent: float) -> np.ndarray:
+        drop_shape = np.exp(-((speeds / stribeck_velocity) ** stribeck_exponent)) * direction
         sliding = np.column_stack([rows.sliding_acceleration, direction, drop_shape, rows.sliding_velocity])
-        return _least_squares(np.vstack([sliding, breakaway]), target)
+        return np.vstack([sliding, breakaway])
+
+    # WHY a Gram-matrix score inside the search: the search scores ~900 candidates, and only the drop column
+    # changes between them, so the fixed columns' products are formed once; the final values come from a full
+    # least-squares solve on the chosen pair.
+    sliding_fixed = np.column_stack([rows.sliding_acceleration, direction, rows.sliding_velocity])
+    breakaway_fixed, breakaway_drop = breakaway[:, [0, 1, 3]], breakaway[:, 2]
+    fixed = np.vstack([sliding_fixed, breakaway_fixed])
+    fixed_gram, fixed_target, target_square = fixed.T @ fixed, fixed.T @ target, float(target @ target)
+    breakaway_drop_fixed = breakaway_fixed.T @ breakaway_drop
+    breakaway_drop_square = float(breakaway_drop @ breakaway_drop)
+    breakaway_drop_target = float(breakaway_drop @ rows.breakaway_torque)
+    log_speeds = np.log(np.maximum(speeds, 1e-300))
+
+    def cost(log_velocity: float, log_exponent: float) -> float:
+        drop = np.exp(-np.exp(math.exp(log_exponent) * (log_speeds - log_velocity))) * direction
+        gram = np.empty((4, 4))
+        gram[np.ix_([0, 1, 3], [0, 1, 3])] = fixed_gram
+        cross = sliding_fixed.T @ drop + breakaway_drop_fixed
+        gram[[0, 1, 3], 2] = gram[2, [0, 1, 3]] = cross
+        gram[2, 2] = float(drop @ drop) + breakaway_drop_square
+        right = np.empty(4)
+        right[[0, 1, 3]] = fixed_target
+        right[2] = float(drop @ rows.sliding_torque) + breakaway_drop_target
+        scale = np.sqrt(np.diag(gram))
+        scale[scale == 0.0] = 1.0
+        scaled = np.linalg.lstsq(gram / np.outer(scale, scale), right / scale, rcond=None)[0] / scale
+        return target_square - 2.0 * float(scaled @ right) + float(scaled @ gram @ scaled)
 
     # WHY a log grid then golden section: the residual is smooth but not convex in stribeck_velocity, and only speeds
-    # the joint actually passed through can be told apart, so the grid spans the logged sliding speeds.
-    log_speeds = np.linspace(math.log(max(float(speeds.min()), 1e-9)), math.log(float(speeds.max())), 241)
-    costs = [solve(math.exp(log_speed))[1] for log_speed in log_speeds]
-    best = int(np.argmin(costs))
-    low, high = log_speeds[max(best - 1, 0)], log_speeds[min(best + 1, len(log_speeds) - 1)]
-    for _ in range(60):
-        lower_probe, upper_probe = high - _GOLDEN * (high - low), low + _GOLDEN * (high - low)
-        if solve(math.exp(lower_probe))[1] < solve(math.exp(upper_probe))[1]:
-            high = upper_probe
-        else:
-            low = lower_probe
-    stribeck_velocity = math.exp((low + high) / 2.0)
-    (inertia, coulomb, drop, viscous), _ = solve(stribeck_velocity)
+    # the joint actually passed through can be told apart, so the velocity grid spans the logged sliding speeds; the
+    # exponent grid spans the generic servo's typical range. A coarse grid over the pair finds the basin, then golden
+    # sections refine each axis in turn (the pair is correlated, so a few rounds, each bracketing one grid step).
+    velocity_grid = np.linspace(math.log(max(float(speeds.min()), 1e-9)), math.log(float(speeds.max())), 61)
+    exponent_grid = np.linspace(math.log(STRIBECK_EXPONENT_RANGE[0]), math.log(STRIBECK_EXPONENT_RANGE[1]), 11)
+    costs = np.array([[cost(log_velocity, log_exponent) for log_velocity in velocity_grid]
+                      for log_exponent in exponent_grid])
+    exponent_index, velocity_index = np.unravel_index(int(np.argmin(costs)), costs.shape)
+    log_exponent, log_velocity = float(exponent_grid[exponent_index]), float(velocity_grid[velocity_index])
+    velocity_step = float(velocity_grid[1] - velocity_grid[0])
+    exponent_step = float(exponent_grid[1] - exponent_grid[0])
+    for _ in range(4):
+        log_velocity = _golden(lambda candidate: cost(candidate, log_exponent),
+                               max(log_velocity - velocity_step, float(velocity_grid[0])),
+                               min(log_velocity + velocity_step, float(velocity_grid[-1])))
+        log_exponent = _golden(lambda candidate: cost(log_velocity, candidate),
+                               max(log_exponent - exponent_step, float(exponent_grid[0])),
+                               min(log_exponent + exponent_step, float(exponent_grid[-1])))
+    stribeck_velocity, stribeck_exponent = math.exp(log_velocity), math.exp(log_exponent)
+    (inertia, coulomb, drop, viscous), _ = _least_squares(design(stribeck_velocity, stribeck_exponent), target)
     return IntegratedServo.m3.stribeck(output_inertia=float(inertia), gear_ratio=gear_ratio,
                                        coulomb_friction=float(coulomb), viscous_friction=float(viscous),
-                                       breakaway_torque=float(coulomb + drop), stribeck_velocity=stribeck_velocity)
+                                       breakaway_torque=float(coulomb + drop), stribeck_velocity=stribeck_velocity,
+                                       stribeck_exponent=stribeck_exponent)
 
 
-__all__ = ["STRIBECK_EXPONENT", "ServoLog", "fit_coulomb_viscous", "fit_datasheet", "fit_ideal", "fit_stribeck",
-           "replay_velocity_error", "simulate"]
+def _golden(score, low: float, high: float, iterations: int = 24) -> float:
+    """The argument in [low, high] that minimises a unimodal ``score``: golden section, one new score per iteration."""
+
+    lower_probe, upper_probe = high - _GOLDEN * (high - low), low + _GOLDEN * (high - low)
+    lower_cost, upper_cost = score(lower_probe), score(upper_probe)
+    for _ in range(iterations):
+        if lower_cost < upper_cost:
+            high, upper_probe, upper_cost = upper_probe, lower_probe, lower_cost
+            lower_probe = high - _GOLDEN * (high - low)
+            lower_cost = score(lower_probe)
+        else:
+            low, lower_probe, lower_cost = lower_probe, upper_probe, upper_cost
+            upper_probe = low + _GOLDEN * (high - low)
+            upper_cost = score(upper_probe)
+    return (low + high) / 2.0
+
+
+__all__ = ["STRIBECK_EXPONENT", "STRIBECK_EXPONENT_RANGE", "ServoLog", "fit_coulomb_viscous", "fit_datasheet",
+           "fit_ideal", "fit_stribeck", "replay_velocity_error", "simulate"]
