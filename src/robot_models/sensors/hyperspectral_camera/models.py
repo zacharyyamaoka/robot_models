@@ -3,11 +3,15 @@
 The ladder (``sensors/hyperspectral_camera/ladder.py``, PEP 0004 §5.9) declares each rung's parameters and equation;
 this module runs them. One frame is one scan line: ``pixels`` along the line by ``B`` spectral bands, in DN.
 
+    import numpy as np
     from robot_models.sensors.hyperspectral_camera.models import Bands, SpectralScene, observe_bands, reflectance
 
+    wavelengths_m = np.linspace(400e-9, 1000e-9, 601)                   # 1 nm grid
+    scene = SpectralScene(wavelengths_m=wavelengths_m,                  # 2 pixels: a grey tile and a red-edge leaf
+                          reflectance=np.stack([np.full(601, 0.5), np.where(wavelengths_m < 700e-9, 0.05, 0.6)]))
     camera = Bands(band_centres=(500e-9, 900e-9), dark_reference=10.0, white_reference=4010.0)
     frame = observe_bands(camera, scene)          # true reflectance -> counts [DN], shape (pixels, B)
-    reflectance(camera, frame)                    # counts -> reflectance, the ladder's equation
+    print(reflectance(camera, frame))             # counts -> reflectance, the ladder's equation: [[0.5 0.5] [0.05 0.6]]
 
 Each rung is a frozen parameters dataclass (fields = the rung's cumulative ``adds``, base rung first, SI units), a pure
 forward model ``observe_<rung>(parameters, scene) -> frame``, and a fit ``fit_<rung>(scenes, frames, ...)`` that
@@ -31,6 +35,7 @@ __all__ = [
     "Bands",
     "SmileKeystone",
     "SpectralScene",
+    "band_response",
     "fit_band_widths",
     "fit_bands",
     "fit_smile_keystone",
@@ -169,6 +174,25 @@ def observe_bands(parameters: Bands, scene: SpectralScene) -> np.ndarray:
     centres = np.asarray(parameters.band_centres, dtype=float)
     return observe_band_widths(BandWidths(tuple(centres), parameters.dark_reference, parameters.white_reference,
                                           (0.0,) * centres.size), scene)
+
+
+def band_response(parameters: BandWidths, wavelengths_m: Sequence[float] | np.ndarray) -> np.ndarray:
+    """M1.band_widths: each band's spectral response on ``wavelengths_m`` (W,) [m], peak-normalised to 1 at its centre:
+    exp(-(l - c)^2 / (2 s^2)), s = band_fwhm / (2 sqrt(2 ln 2)), so it is exactly 0.5 at c +- band_fwhm/2.
+    A band_fwhm of 0 is M0.bands' delta: 1 at the centre, 0 elsewhere. Returns (B, W) [unitless].
+
+    WHY peak- not area-normalised: ``observe_band_widths`` divides by the summed weights itself, so the shape is what
+    the ladder declares; a peak of 1 makes the half-maximum check read directly off the curve.
+    """
+    wavelengths = np.atleast_1d(np.asarray(wavelengths_m, dtype=float))
+    centres = np.asarray(parameters.band_centres, dtype=float)
+    fwhm = np.asarray(parameters.band_fwhm, dtype=float)
+    distance = wavelengths[None, :] - centres[:, None]
+    response = (distance == 0.0).astype(float)
+    wide = fwhm > 0.0
+    sigma = fwhm[wide, None] * FWHM_TO_SIGMA
+    response[wide] = np.exp(-distance[wide] ** 2 / (2.0 * sigma * sigma))
+    return response
 
 
 def observe_band_widths(parameters: BandWidths, scene: SpectralScene) -> np.ndarray:
