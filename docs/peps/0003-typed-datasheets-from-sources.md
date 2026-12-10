@@ -13,6 +13,10 @@ tags: [decision]
 - **Status:** accepted and built, 2026-11-16 (tracer on two parts; the other 13 user parts are listed under §9).
   **Amended 2026-11-17** (amendment 1, at the end): a source file calls the type with keywords; a raw file sits in
   `sources/` named like its `.py`; the header says what the file is (`role=`).
+  **Moved 2026-12-10** (robotparts PEP 0012, `docs/peps/0012-datasheets-in-robotparts.md` there): `Source`, `Stated`,
+  `Datasheet` and the typed datasheet classes live in `robotparts.datasheet`; a source file says `datasheet = <Type>(...)`
+  (no longer `values =`). robot_models keeps each type's parameters in SI and binds a part with
+  `<Type>.from_part(datasheet, mapping=None)` (`robot_models.part_parameters`), never importing robotparts.
 - **Ask:** Zach, daily note 2026-11-16, "Ok what snext?" → "Do you think I should be taking a different architecture"
   (vault `Sources/Daily Notes/Daily Note - Nov 16 2026.md`). In short: give each RobotPart a type with known typed
   fields plus a dict for custom ones; robot_models holds the types in the same folder tree, each with a ladder of

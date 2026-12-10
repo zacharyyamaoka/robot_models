@@ -105,10 +105,12 @@ print(bus.max_length(1e6), "m")                                   # 40.0 m at a 
 
 ## Other modules
 
-- `robot_models.datasheet`: typed part fields, and a part's values resolved from one Python file per raw source
-  ([PEP 0003](docs/peps/0003-typed-datasheets-from-sources.md)). Stdlib only.
-- `robot_models.actuators.servo`: the servo type tree (`IntegratedServo`, `BldcMotor`, `Gearbox`), the typed fields
-  each ladder's M1 states.
+- `robot_models.actuators.servo`: the servo type tree (`IntegratedServo`, `BldcMotor`, `Gearbox`), each type's
+  parameters in SI, the fields each ladder's M1 states. `<Type>.from_part(datasheet, mapping=None)`
+  (`robot_models.part_parameters`, stdlib only) binds a part's datasheet into them; the datasheet itself, assembled
+  from one Python file per raw source, is robotparts' `robotparts.datasheet` since 2026-12-10 (robotparts PEP 0012;
+  it was `robot_models.datasheet`, [PEP 0003](docs/peps/0003-typed-datasheets-from-sources.md)). robot_models never
+  imports robotparts: `from_part` is duck-typed.
 - `robot_models.homing`: the homing stop core: stops, the backlash ladder, stall evidence, the pure fit, the bench's
   five metrics ([PEP 0001](docs/peps/0001-homing-stop-core.md), [PEP 0002](docs/peps/0002-homing-bench.md)).
   numpy + robot_msgs only; exact mesh contact (`homing.contact`, `homing.cad_bundle`) is the `contact` extra.
@@ -126,7 +128,7 @@ uv add robot-models-lib
 ```
 
 - The PyPI name is robot-models-lib (PyPI refuses robot-models as too close to an existing robotmodels); you still `import robot_models`.
-- robot-msgs 0.3.0 or later comes with it. The ladders and the datasheets import neither robot_msgs nor numpy.
+- robot-msgs 0.3.0 or later comes with it. The ladders and the part types import neither robot_msgs nor numpy.
 - Mesh contact for homing: add the extra, `robot-models-lib[contact]`.
 - Python 3.11 to 3.14.
 
@@ -150,6 +152,7 @@ uv run --isolated --no-sources --extra test python -m pytest -q --ignore=tests/t
 - [0001](docs/peps/0001-homing-stop-core.md): the homing stop core lives in robot_models
 - [0002](docs/peps/0002-homing-bench.md): the homing bench's pure parts: five metrics, two seams
 - [0003](docs/peps/0003-typed-datasheets-from-sources.md): typed datasheets, resolved from one Python file per source
+  (the machinery moved to robotparts on 2026-12-10, its PEP 0012; robot_models keeps `from_part`)
 - [0004](docs/peps/0004-model-ladders-by-type.md): model ladders by type: one vocabulary per type, rungs as a tree of
   bases
 - [0005](docs/peps/0005-part-outsides.md): one outside per part type: streams, standard channels, settings, utilities
