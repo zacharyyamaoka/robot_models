@@ -1,6 +1,7 @@
 """The round-2 access shape (docs/proposals/api-2026-11-17/ROUND2.md) on the real package, named as PEP 0004
 amendment 2 records: `class IntegratedServo(ModelFamily)`, every level of it a ModelFamily too (`IntegratedServo.m3`),
-no `.models` and no `.Datasheet` on it, M1's class `DatasheetModel` reading `IntegratedServoDatasheet`'s fields.
+no `.models` and no `.Datasheet` on it, M1's class `DatasheetModel` reading the servo parameters' fields
+(`robot_models.actuators.servo.IntegratedServo`, bound from a robotparts datasheet with `from_part`, PEP 0012).
 
 The logs here are synthetic velocity-plateau sweeps generated in this file from the package's own rung physics; the
 round-2 fixture and its hidden truths stay in docs/proposals (check_scenario.py package_v6 runs that scenario).
@@ -18,9 +19,8 @@ import pytest
 
 import robot_models
 from robot_models import IntegratedServo
-from robot_models.actuators.servo import IntegratedServo as ServoDatasheetAlias
-from robot_models.actuators.servo import IntegratedServoDatasheet
-from robot_models.datasheet import Datasheet, Stated
+from robot_models.actuators.servo import IntegratedServo as ServoParameters
+from robot_models.part_parameters import PartParameters
 from robot_models.ladder import Ladder, ladders
 from robot_models.model_family import BlackBox, Fits, Model, ModelFamily, Parameter, Selection, Tree
 
@@ -54,32 +54,28 @@ def test_the_servo_is_a_model_family_and_robot_models_knows_no_part_type():
         assert "class PartType" not in path.read_text(encoding="utf-8"), path
 
 
-def test_m1_is_datasheet_model_reading_the_datasheet_class():
+def test_m1_is_datasheet_model_reading_the_servo_parameters():
     m1 = IntegratedServo.m1.datasheet
     assert m1.__name__ == "DatasheetModel" and m1.key == "M1.datasheet"
-    assert set(IntegratedServoDatasheet.typed_fields()) <= set(m1.parameters)
-    assert IntegratedServo.v1_ladder().datasheet is IntegratedServoDatasheet
-    assert issubclass(IntegratedServoDatasheet, Datasheet)
+    assert set(ServoParameters.typed_fields()) <= set(m1.parameters)
+    assert IntegratedServo.v1_ladder().datasheet is ServoParameters
+    assert ladders()["integrated_servo"].datasheet is ServoParameters
+    assert issubclass(ServoParameters, PartParameters) and hasattr(ServoParameters, "from_part")
 
 
-def test_the_old_datasheet_name_stays_an_alias_where_robotparts_imports_it():
-    from robot_models.actuators.servo.integrated_servo import IntegratedServo as module_alias
-
-    assert ServoDatasheetAlias is IntegratedServoDatasheet and module_alias is IntegratedServoDatasheet
-    assert ladders()["integrated_servo"].datasheet is IntegratedServoDatasheet
+def test_robot_models_owns_no_datasheet_machinery():
+    """PEP 0012 (robotparts): Source, Stated and Datasheet live in robotparts.datasheet; robot_models binds."""
+    assert not (SRC / "datasheet").exists()
+    for path in SRC.rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        assert "class Stated" not in text and "class Sources" not in text and "def from_sources" not in text, path
 
 
 def test_calling_the_family_refuses_and_names_where_values_live():
     with pytest.raises(TypeError, match=r"model family, not a value.*IntegratedServo\.m<level>\.<word>\(\.\.\.\)"):
-        IntegratedServo(peak_torque=Stated(3.5, "N·m"))
+        IntegratedServo(peak_torque=3.5)
     with pytest.raises(TypeError, match=r"IntegratedServo\.m3 is a model family"):
         IntegratedServo.m3()
-
-
-def test_a_datasheet_refusal_still_names_the_field_on_the_type():
-    with pytest.raises(ValueError, match=r"^IntegratedServo\.rated_torque: unit 'N' "):
-        IntegratedServoDatasheet(rated_torque=Stated(1.05, "N"))
-    assert IntegratedServoDatasheet.type_name() == "IntegratedServo" and Datasheet.type_name() == "Datasheet"
 
 
 # --- his access shape (ROUND2.md), as written ---------------------------------------------------------------------
@@ -254,7 +250,7 @@ def test_values_hand_to_mujoco_and_sim2real_in_canonical_si_names():
 
 
 def test_the_ladders_and_datasheets_still_import_without_numpy():
-    code = ("import sys, robot_models.ladder, robot_models.datasheet, robot_models.actuators.servo\n"
+    code = ("import sys, robot_models.ladder, robot_models.part_parameters, robot_models.actuators.servo\n"
             "from robot_models.ladder import ladders; ladders()\n"
             "sys.exit('numpy' in sys.modules)\n")
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False,

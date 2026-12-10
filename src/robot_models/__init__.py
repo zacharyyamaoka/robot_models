@@ -7,10 +7,12 @@ Layering (Robot Models Layering decision, 2026-11-12, in the order PEP 0004 corr
 
 ``robot_models.ladder`` (the type ladders; ``ladders()`` finds each type's ``ladder.py``) and
 ``robot_models.references`` (the works the rungs cite), docs/peps/0004-model-ladders-by-type.md.
-``robot_models.homing`` (docs/peps/0001-homing-stop-core.md), ``robot_models.datasheet`` and the type tree
-``robot_models.actuators.servo`` (docs/peps/0003-typed-datasheets-from-sources.md). The package imports numpy
-and robot_msgs only (the ladder core, the references, the datasheet and the types: the stdlib only); mesh
-contact is the ``contact`` extra.
+``robot_models.homing`` (docs/peps/0001-homing-stop-core.md), and the type tree ``robot_models.actuators.servo``:
+each type's parameters, bound from a part's datasheet with ``<Type>.from_part(datasheet, mapping=None)``
+(``robot_models.part_parameters``). The datasheet itself, assembled from a part's sources, is robotparts'
+(``robotparts.datasheet``, robotparts PEP 0012; it was ``robot_models.datasheet``, PEP 0003); robot_models never
+imports robotparts. The package imports numpy and robot_msgs only (the ladder core, the references and the types:
+the stdlib only); mesh contact is the ``contact`` extra.
 
 Each part type's models, a ModelFamily (PEP 0004 amendment 2), loaded on first use::
 

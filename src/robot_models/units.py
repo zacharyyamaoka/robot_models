@@ -1,11 +1,11 @@
-"""The units a datasheet field accepts, each with its factor to SI, spelled as robotparts' registry spells them.
-The first unit of a family is the one a datasheet usually quotes, which a table shows on a row nobody states.
+"""The unit families of a part type's parameters, each spelling with its factor to SI, as robotparts' registry spells
+them. The ladders read the SI spelling of each (`ladder.si_unit`); `to_si` converts a number stated in one.
 
-WHY the registry's spellings and factors (PEP 0003): one vocabulary. robotparts' user tests check that every typed
-field named like a registry key accepts only units that key lists, with the same factors.
+WHY robot_models keeps its own copy (PEP 0012 in robotparts, 2026-12-10): the datasheet machinery (Source, Stated,
+Datasheet, the source files' units check) moved to robotparts, which robot_models never imports; a model's parameters
+still say which unit family they are in, so the ladder can name each one's SI unit. Stdlib only.
 
-A source's own spelling ("N.M", "RPM", "rpm/v", "Pairs") is normalised to these when it is transcribed; the source's
-words stay in `Stated.as_written`.
+WHY the registry's spellings and factors (PEP 0003): one vocabulary with robotparts.datasheet.units.
 """
 
 from __future__ import annotations

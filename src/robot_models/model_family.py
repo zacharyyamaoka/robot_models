@@ -35,6 +35,7 @@ import numpy as np
 
 import robot_models
 from robot_models import ladder as v1
+from robot_models.part_parameters import part_value
 
 PACKAGE = Path(robot_models.__file__).resolve().parent
 RUNG_CODE = "actuators/rungs"
@@ -44,7 +45,7 @@ Log = Mapping[str, np.ndarray]  # a rig log: v [rad/s], tau [N·m], plateau (an 
 # WHY reserved: parameters share the class namespace with the API (V1's "one namespace" flaw), so a clash raises.
 API_NAMES = frozenset({"key", "level", "word", "kind", "title", "equation", "references", "note", "wears", "composes",
                        "code", "family", "parameters", "own", "param_count", "fitted_count", "fallback", "needs",
-                       "describe", "rung", "runnable", "inputs", "from_datasheet", "fit", "predict", "score",
+                       "describe", "rung", "runnable", "inputs", "from_part", "fit", "predict", "score",
                        "values", "params", "mujoco", "weights", "degree"})
 LEVEL = re.compile(r"[mM](\d+)")
 
@@ -240,14 +241,17 @@ class Model(metaclass=_ModelType):
         return f"{type(self).__name__}({', '.join(f'{n}={v:.6g}' for n, v in self._values.items())})"
 
     @classmethod
-    def from_datasheet(cls, datasheet: Any, column: str | None = None) -> Any:
-        """Every parameter the datasheet states, converted to SI."""
+    def from_part(cls, datasheet: Any, mapping: Mapping[str, str] | None = None) -> Any:
+        """Every parameter of this model a part's datasheet states, in SI: a robotparts datasheet's Stated values, or a
+        type's parameters already bound (`IntegratedServo.from_part(...)`). `mapping={parameter: part field}` reads a
+        parameter from a differently named part field (robotparts PEP 0012); duck-typed, robotparts is never imported."""
+        mapping = dict(mapping or {})
+        kinds = {"integer": "integer", "text": "text"}
         values = {}
-        for name, spec in type(datasheet).typed_fields().items():
-            stated = getattr(datasheet, name)
-            if name in cls.parameters and stated is not None:
-                stated = stated.for_column(column) if stated.by_column else stated
-                values[name] = stated.si if spec.kind == "number" else stated.value
+        for name, parameter in cls.parameters.items():
+            value = part_value(datasheet, mapping.get(name, name), kinds.get(parameter.shape, "number"))
+            if value is not None:
+                values[name] = value
         return cls(**values)
 
     def predict(self, v: Any, **inputs: Any) -> Any:

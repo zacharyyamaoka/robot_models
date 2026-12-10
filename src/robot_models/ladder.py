@@ -21,7 +21,7 @@
   maker. What a deployment sets (gains, caps, the station's gravity) is listed as `DeploymentOnly`, not put on a rung.
 
 Each type folder holds one `ladder.py` with `LADDER = Ladder(...)`; `ladders()` finds them by walking the package, so no
-hand-kept registry exists for concurrent edits to collide on. Stdlib only, like robot_models.datasheet.
+hand-kept registry exists for concurrent edits to collide on. Stdlib only, like robot_models.part_parameters.
 """
 
 from __future__ import annotations

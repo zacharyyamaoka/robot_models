@@ -17,7 +17,8 @@ from __future__ import annotations
 
 from robot_models import references as refs
 from robot_models.actuators.servo import ladder as today  # aliases, packed and deployment names: not models
-from robot_models.actuators.servo.integrated_servo import IntegratedServoDatasheet
+# WHY renamed on import: the part's parameters and this family are both `IntegratedServo`, in two modules
+from robot_models.actuators.servo.integrated_servo import IntegratedServo as IntegratedServoParameters
 from robot_models.ladder import Wear as WearLaw
 from robot_models.model_family import BlackBox, Model, ModelFamily, Parameter
 
@@ -34,8 +35,8 @@ class IntegratedServo(ModelFamily, id="integrated_servo"):
     """A joint in one housing: a motor, its drive, a reducer or none, and an encoder."""
 
     # WHY no datasheet here (PEP 0004 amendment 2, Zach: "As we are in robot models all there really is is models"):
-    # the family holds models only; M1 reads IntegratedServoDatasheet's fields (`datasheet=` below), and the type that
-    # joins a datasheet to this family is robotparts' follow-up.
+    # the family holds models only; M1 reads the servo's parameters (`datasheet=` below), which
+    # `IntegratedServoParameters.from_part(datasheet)` binds from a part's datasheet assembled in robotparts (PEP 0012).
     aliases, packed, deployment = today.ALIASES, today.PACKED, today.DEPLOYMENT
 
     class Ideal(Model, level=0, name="ideal"):
@@ -46,9 +47,9 @@ class IntegratedServo(ModelFamily, id="integrated_servo"):
         equation = "tau_r = 0; armature = output_inertia"
         references = (refs.SICILIANO_2009, refs.MUJOCO_ARMATURE)
 
-    # WHY "DatasheetModel": `IntegratedServoDatasheet` is the datasheet class (PEP 0003); the M1 rung holds the SI
-    # numbers it runs on, a Datasheet the Stated values and their sources. Its key stays M1.datasheet.
-    class DatasheetModel(Ideal, level=1, name="datasheet", datasheet=IntegratedServoDatasheet):
+    # WHY "DatasheetModel": the datasheet (the Stated values and their sources) is robotparts'
+    # `IntegratedServoDatasheet` (PEP 0012); the M1 rung holds the SI numbers it runs on. Its key stays M1.datasheet.
+    class DatasheetModel(Ideal, level=1, name="datasheet", datasheet=IntegratedServoParameters):
         """The datasheet: the stated values, nothing fitted"""
         equation = ("tau_r = coulomb_friction·sign(v) + viscous_friction·v when stated; armature = output_inertia, or "
                     "gear_ratio²·(rotor_inertia + gearbox_input_inertia)")
