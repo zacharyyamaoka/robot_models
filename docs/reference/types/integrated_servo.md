@@ -669,7 +669,7 @@ Targets for servo `name[i]`, in SI.
 | `max_effort` | <code>Array &#124; None</code> | `None` |
 | `state_stamp` | <code>float &#124; None</code> | `None` |
 | `state_seq` | <code>int &#124; None</code> | `None` |
-| `header` | `Header` | `default_header()` |
+| `header` | `Header` | `Header()` |
 | `mode` | <code>tuple[str, ...] &#124; None</code> | `None` |
 | `d_axis_current` | <code>Array &#124; None</code> | `None` |
 
@@ -703,7 +703,7 @@ Targets for servo `name[i]`, in SI.
 | `voltage` | <code>Array &#124; None</code> | `None` |
 | `fault` | <code>Array &#124; None</code> | `None` |
 | `seq` | `int` | `0` |
-| `header` | `Header` | `default_header()` |
+| `header` | `Header` | `Header()` |
 | `truth` | <code>GroundTruth &#124; None</code> | `None` |
 
 ### `GroundTruth`, inside it
@@ -719,7 +719,7 @@ The simulator's truth for joints `name[i]` at `header.stamp` (s), the instant it
 | `stop_effort` | <code>Array &#124; None</code> | `None` |
 | `source` | `str` | `''` |
 | `meta` | `Mapping[str, float]` | `dict()` |
-| `header` | `Header` | `default_header()` |
+| `header` | `Header` | `Header()` |
 
 ## Settings (in and out)
 
@@ -736,7 +736,7 @@ Settings in effect on one servo from `header.stamp` on, `header.frame_id` the jo
 | `max_effort` | <code>float &#124; None</code> | `None` |
 | `max_velocity` | <code>float &#124; None</code> | `None` |
 | `watchdog_timeout` | <code>float &#124; None</code> | `None` |
-| `header` | `Header` | `default_header()` |
+| `header` | `Header` | `Header()` |
 
 ## Status (out)
 

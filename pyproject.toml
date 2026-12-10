@@ -58,7 +58,8 @@ mujoco = ["mujoco>=3.11"]
 # WHY the test extra takes the NEWEST mujoco, not a pin (2026-12-10): pinned to 3.11.0 it hid that on mujoco >= 3.17
 # ``numpy.int32 in (mjtJoint...)`` is False, so MujocoWorld refused every hinge and the drivers pinned 3.11.0 to dodge
 # it. The lock holds the newest at lock time; the 3.11 floor is run with ``--with mujoco==3.11.0`` (README, Tests).
-test = ["pytest>=8", "coal==3.0.2", "trimesh>=4.0", "mujoco>=3.11"]
+# WHY pyyaml: tests/test_docs_site_layout.py (the docs site's frozen acceptance) reads mkdocs.yml and page front matter.
+test = ["pytest>=8", "coal==3.0.2", "trimesh>=4.0", "mujoco>=3.11", "pyyaml>=6"]
 
 [dependency-groups]
 # WHY a group and not an extra: the docs site's build tools, never installed with the package (its runtime deps stay

@@ -1163,6 +1163,7 @@ test = [
     { name = "coal" },
     { name = "mujoco" },
     { name = "pytest" },
+    { name = "pyyaml" },
     { name = "trimesh" },
 ]
 
@@ -1182,6 +1183,7 @@ requires-dist = [
     { name = "mujoco", marker = "extra == 'test'", specifier = ">=3.11" },
     { name = "numpy", specifier = ">=1.26" },
     { name = "pytest", marker = "extra == 'test'", specifier = ">=8" },
+    { name = "pyyaml", marker = "extra == 'test'", specifier = ">=6" },
     { name = "robot-msgs", editable = "/home/bam/robot_msgs" },
     { name = "trimesh", marker = "extra == 'contact'", specifier = ">=4.0" },
     { name = "trimesh", marker = "extra == 'test'", specifier = ">=4.0" },
