@@ -1,4 +1,4 @@
-"""robot_models.joint_plant: the rigid joint a firmware twin drives, as data + a pure step, with a thin mutable shell.
+"""robot_models.joint_model: the rigid joint a firmware twin drives, as data + a pure step, with a thin mutable shell.
 
 The oracles are closed forms and the physics' own invariants, never the module's arithmetic replayed: semi-implicit
 Euler under a constant torque, a stuck joint inside its Coulomb band, a friction stop that never reverses, and the
@@ -12,7 +12,7 @@ import math
 
 import pytest
 
-from robot_models.joint_plant import JointMotion, JointPlant, RigidJoint, RigidJointPlant, step_rigid_joint
+from robot_models.joint_model import JointModel, JointMotion, RigidJoint, RigidJointModel, step_rigid_joint
 
 
 def test_constant_torque_on_a_free_joint_is_semi_implicit_euler_exactly():
@@ -90,14 +90,14 @@ def test_viscous_damping_decays_like_exp_minus_b_over_j():
     assert motion.velocity_rad_s == pytest.approx(math.exp(-0.02 / 0.01 * 0.5), rel=1e-3)
 
 
-def test_the_shell_meets_the_plant_protocol_and_steps_through_the_pure_core():
-    plant = RigidJointPlant(inertia_kg_m2=0.01, damping_nm_s_rad=0.05, position_rad=0.2)
-    assert isinstance(plant, JointPlant)
-    expected = step_rigid_joint(plant.joint, plant.motion, 0.4, 0.002)
-    assert plant.step(0.4, 0.002) is None
-    assert (plant.position_rad, plant.velocity_rad_s) == (expected.position_rad, expected.velocity_rad_s)
-    plant.position_rad = -1.0  # a caller may place the joint (a test, a reset)
-    assert plant.motion == JointMotion(position_rad=-1.0, velocity_rad_s=expected.velocity_rad_s)
+def test_the_shell_meets_the_joint_model_protocol_and_steps_through_the_pure_core():
+    model = RigidJointModel(inertia_kg_m2=0.01, damping_nm_s_rad=0.05, position_rad=0.2)
+    assert isinstance(model, JointModel)
+    expected = step_rigid_joint(model.joint, model.motion, 0.4, 0.002)
+    assert model.step(0.4, 0.002) is None
+    assert (model.position_rad, model.velocity_rad_s) == (expected.position_rad, expected.velocity_rad_s)
+    model.position_rad = -1.0  # a caller may place the joint (a test, a reset)
+    assert model.motion == JointMotion(position_rad=-1.0, velocity_rad_s=expected.velocity_rad_s)
 
 
 def test_from_terms_reads_the_coulomb_viscous_rungs_canonical_names():
@@ -113,4 +113,22 @@ def test_unphysical_parameters_are_refused(field, value):
     with pytest.raises(ValueError, match=field):
         RigidJoint(**{field: value})
     with pytest.raises(ValueError, match=field):
-        RigidJointPlant(**{field: value})
+        RigidJointModel(**{field: value})
+
+
+def test_the_old_joint_plant_names_still_import_with_a_deprecation_warning():
+    # WHY kept (2026-12-10): driver_moteus imports robot_models.joint_plant.RigidJointPlant; a rename must not break it.
+    import importlib
+    import sys
+    import warnings
+
+    sys.modules.pop("robot_models.joint_plant", None)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        old = importlib.import_module("robot_models.joint_plant")
+    assert any(issubclass(w.category, DeprecationWarning) and "joint_model" in str(w.message) for w in caught)
+    assert old.RigidJointPlant is RigidJointModel and old.JointPlant is JointModel
+    assert old.step_rigid_joint is step_rigid_joint and old.JointMotion is JointMotion and old.RigidJoint is RigidJoint
+    shell = old.RigidJointPlant(inertia_kg_m2=0.01, coulomb_nm=0.0)
+    shell.step(0.1, 0.01)
+    assert shell.velocity_rad_s > 0.0
