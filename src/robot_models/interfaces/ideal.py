@@ -44,6 +44,7 @@ from robot_models.interfaces.conveyor import ConveyorSettings
 from robot_models.interfaces.encoder import EncoderSettings
 from robot_models.interfaces.gripper import GripperSettings
 from robot_models.interfaces.servo import ServoSettings
+from robot_models.sensors.camera_model import IdealScene, PinholeCameraModel
 
 
 def _within(owner: str, name: str, value: float, high: float) -> None:
@@ -128,17 +129,16 @@ class IdealCamera(PartBase):
         self._stored = {"exposure_time": float(exposure_time), "gain": float(gain)}
         self._live = dict(self._stored)
         self._frames = 0
-        rows, cols = np.mgrid[0:self.height, 0:self.width]
-        self._pattern = (rows + cols) / float(self.height + self.width)  # 0..1 diagonal ramp
-
-    def _brightness(self) -> np.ndarray:
-        scale = self._live["exposure_time"] / 0.004 * 10.0 ** (self._live["gain"] / 20.0)
-        return np.clip(self._pattern * scale, 0.0, 1.0)
+        # WHY the camera model + scene (docs/peps/0008): the ideal camera is the pinhole model rendering the test card,
+        # the same physics a camera's firmware twin renders through; this part only adds time and the colour mapping.
+        self.model = PinholeCameraModel.ideal(self.width, self.height)
+        self.scene = IdealScene(depth_m=self.depth_m)
 
     def _read(self) -> Any:
         self._frames += 1
         header = Header(stamp=self._frames * self.period_s, frame_id=f"{self.name}_optical")
-        level = self._brightness()
+        rendered = self.model.render(self.scene, CameraSettings(**self._live))
+        level = rendered.pixels[..., 0]
         if self.kind == "hyperspectral":
             response = np.linspace(0.5, 1.0, self.bands)
             cube = np.round(level[..., None] * response * 4095).astype(np.uint16)
@@ -147,13 +147,11 @@ class IdealCamera(PartBase):
         color = Image(data=rgb, encoding="rgb8", header=header)
         if self.kind == "rgb":
             return color
-        depth = Image(data=np.full((self.height, self.width), self.depth_m, dtype=np.float32), encoding="32FC1", header=header)
+        depth = Image(data=rendered.depth_m.astype(np.float32), encoding="32FC1", header=header)
         return RgbdFrame(color=color, depth=depth, header=header)
 
     def camera_info(self) -> CameraInfo:
-        focal = float(self.width)  # ~53 deg horizontal field of view
-        k = [[focal, 0.0, self.width / 2.0], [0.0, focal, self.height / 2.0], [0.0, 0.0, 1.0]]
-        return CameraInfo(width=self.width, height=self.height, k=k, header=Header(frame_id=f"{self.name}_optical"))
+        return self.model.camera_info(f"{self.name}_optical")  # fx = fy = width: ~53 deg horizontal field of view
 
     def _settings(self) -> CameraSettings:
         return CameraSettings(**self._live, frame_rate=1.0 / self.period_s)

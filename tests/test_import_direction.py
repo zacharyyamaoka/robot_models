@@ -75,7 +75,7 @@ def test_checker_goes_red_on_mujoco_outside_the_world_module(tmp_path):
 def test_core_import_pulls_in_no_contact_library():
     code = (
         "import sys, robot_models, robot_models.homing, robot_models.homing.fit, robot_models.homing.types\n"
-        "import robot_models.joint_model, robot_models.actuators.servo.joint_models\n"
+        "import robot_models.joint_model, robot_models.actuators.servo.joint_models, robot_models.sensors.camera_model\n"
         "bad = sorted(m for m in ('coal', 'trimesh', 'pinocchio', 'mujoco', 'scipy', 'sim2real', 'pidtuna')"
         " if m in sys.modules)\n"
         "assert not bad, bad\n"

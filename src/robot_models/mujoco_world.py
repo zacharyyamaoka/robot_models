@@ -20,6 +20,9 @@ WHY one world, not one model per joint (Zach, 2026-12-10, the burger): the physi
 robot_models', and an arm's joints push on each other; a ``RigidJointModel`` per joint cannot show the elbow swinging
 when the shoulder is driven. A twin stays the same code against either: both are a ``JointModel``.
 
+A camera in the same world: ``MujocoScene(world, "overhead")`` is a ``robot_models.sensors.camera_model.Scene``, so a
+camera's firmware twin calls ``model.render(scene, settings)`` and sees the arm its servo twins are moving.
+
 What loads: an MJCF file or string, or a compiled ``mujoco.MjModel`` (a robot description lowered to MJCF loads as its
 XML). mujoco is imported here only; ``import robot_models`` never needs it (tests/test_import_direction.py).
 """
@@ -30,6 +33,10 @@ import math
 from pathlib import Path
 
 import mujoco
+import numpy as np
+from robot_msgs.geometry import Pose
+
+from robot_models.sensors.camera_model import PinholeCameraModel, SceneView
 
 
 class TickError(RuntimeError):
@@ -138,4 +145,52 @@ class MujocoJointModel:
         return f"MujocoJointModel({self.name!r}, q={self.position_rad:.6g}, v={self.velocity_rad_s:.6g})"
 
 
-__all__ = ["MujocoJointModel", "MujocoWorld", "TickError"]
+# WHY a fixed flip: MuJoCo's camera frame looks down its -z with y up; the optical frame looks down +z with y down.
+MUJOCO_CAMERA_TO_OPTICAL = np.diag([1.0, -1.0, -1.0])
+
+
+class MujocoScene:
+    """A ``MujocoWorld`` seen from its camera ``camera_name``: ray-cast on the CPU (``mj_multiRay``), so it needs no GPU
+    or display and runs in the device-free sandbox. Radiance is each hit geom's colour (its material's when it has
+    one), unlit: the ideal albedo a sensor model scales; depth is z-depth along the optical axis, 0 where nothing is hit.
+
+    WHY ray casting and not MuJoCo's OpenGL renderer: a twin's tests run headless, where no GL context exists; a
+    shaded OpenGL view is a later, optional backend behind the same ``Scene`` protocol."""
+
+    def __init__(self, world: MujocoWorld, camera_name: str, max_depth_m: float = 100.0):
+        self.world, self.camera_name, self.max_depth_m = world, camera_name, float(max_depth_m)
+        self.camera_id = mujoco.mj_name2id(world.model, mujoco.mjtObj.mjOBJ_CAMERA, camera_name)
+        if self.camera_id < 0:
+            raise KeyError(f"no camera {camera_name!r} in this world")
+
+    def camera_pose(self) -> Pose:
+        """The named camera's optical frame (x right, y down, z forward) in the world, as the world now stands."""
+        matrix = np.eye(4)
+        matrix[:3, :3] = self.world.data.cam_xmat[self.camera_id].reshape(3, 3) @ MUJOCO_CAMERA_TO_OPTICAL
+        matrix[:3, 3] = self.world.data.cam_xpos[self.camera_id]
+        return Pose.from_matrix(matrix)
+
+    def look(self, camera: PinholeCameraModel, camera_pose: Pose | None = None) -> SceneView:
+        model, data = self.world.model, self.world.data
+        pose = (camera_pose or self.camera_pose()).to_matrix()
+        rays_optical = camera.rays().reshape(-1, 3)                   # z = 1: a ray's length is its z-depth per metre
+        lengths = np.linalg.norm(rays_optical, axis=1)
+        directions = (rays_optical / lengths[:, None]) @ pose[:3, :3].T
+        count = directions.shape[0]
+        geom_ids = np.full(count, -1, dtype=np.int32)
+        distances = np.full(count, -1.0)
+        origin = np.ascontiguousarray(pose[:3, 3], dtype=float)
+        mujoco.mj_multiRay(model, data, origin, np.ascontiguousarray(directions.ravel()), None, True, -1, geom_ids,
+                           distances, None, count, self.max_depth_m)
+        hit = (geom_ids >= 0) & (distances >= 0.0)
+        depth = np.where(hit, distances / lengths, 0.0)
+        colours = np.zeros((count, 3))
+        colours[hit] = model.geom_rgba[geom_ids[hit], :3]
+        materials = np.full(count, -1)
+        materials[hit] = model.geom_matid[geom_ids[hit]]
+        colours[materials >= 0] = model.mat_rgba[materials[materials >= 0], :3]
+        return SceneView(radiance=colours.reshape(camera.height, camera.width, 3),
+                         depth_m=depth.reshape(camera.height, camera.width))
+
+
+__all__ = ["MUJOCO_CAMERA_TO_OPTICAL", "MujocoJointModel", "MujocoScene", "MujocoWorld", "TickError"]
