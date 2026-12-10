@@ -28,17 +28,14 @@ from robot_models.interfaces import gripper as _gripper
 from robot_models.interfaces import servo as _servo
 from robot_models.interfaces.base import ActuatorBase, PartBase, wiggle
 from robot_models.interfaces.camera import CAMERA_FRAMES, RgbdFrame, SpectralFrame
-from robot_models.interfaces.compute import (
-    ClockState,
-    ComputerSettings,
-    ComputerState,
+from robot_models.interfaces.compute import ClockState, ComputerState, ReaderSettings
+from robot_models.interfaces.computer_parts import (
     CpuState,
     DiskState,
     FanState,
     GpuState,
     MemoryState,
-    NetworkState,
-    UsbBusState,
+    NetworkInterfaceState,
 )
 from robot_models.interfaces.conveyor import ConveyorSettings
 from robot_models.interfaces.encoder import EncoderSettings
@@ -322,49 +319,29 @@ class IdealEncoder(PartBase):
 GIB = 2**30
 
 
-class IdealComputer(PartBase):
-    """A made-up computer with `cores` logical cores, one GPU, two fans, one disk, one network interface and two USB
-    buses, all fixed but the CPU load, which runs a slow wave per core (one step per `read()`, each `sample_period` s
-    apart). No psutil, no sysfs: the reference the COMPUTE conformance rows are read against and a stand-in for viewer
-    and recorder tests. Settings: `sample_period` up to `max_sample_period` (s)."""
+class _IdealReader(PartBase):
+    """What every ideal computer part shares: the reader's `sample_period` (up to `max_sample_period`, s), a read count and
+    a clock that advances one period per `read()`. No psutil, no sysfs."""
 
-    settings_type = ComputerSettings
+    settings_type = ReaderSettings
     UTILITIES = _compute.UTILITIES
 
-    def __init__(self, name: str, *, cores: int = 4, sample_period: float = 1.0, max_sample_period: float = 10.0) -> None:
+    def __init__(self, name: str, *, sample_period: float = 1.0, max_sample_period: float = 10.0) -> None:
         super().__init__(name)
-        self.cores, self.max_sample_period = int(cores), float(max_sample_period)
+        self.max_sample_period = float(max_sample_period)
         self._stored = {"sample_period": float(sample_period)}
         self._live = dict(self._stored)
-        self._reads, self._uptime = 0, 3600.0
+        self._reads = 0
 
-    def _read(self) -> ComputerState:
-        period = self._live["sample_period"]
+    def _tick(self) -> tuple[bool, float, Header]:
+        """(first read, time since the first read, this read's header)."""
         first = self._reads == 0
         self._reads += 1
-        self._uptime += period
-        phase = self._reads * period
-        load = 30.0 + 20.0 * np.sin(phase / 10.0 + np.arange(self.cores))
-        cpu = CpuState(model="Ideal CPU", load=load, frequency=np.full(self.cores, 4.7e9),
-                       temperature=45.0 + 0.2 * float(load.mean()),
-                       load_average=np.array([1.0, 0.8, 0.6]), logical_cores=self.cores, physical_cores=max(1, self.cores // 2))
-        memory = MemoryState(total=64 * GIB, available=40 * GIB, used=24 * GIB, swap_total=8 * GIB, swap_used=0)
-        gpu = GpuState(name="Ideal GPU", index=0, uuid="GPU-00000000", bus_id="00000000:01:00.0", load=10.0,
-                       memory_used=2 * GIB, memory_total=16 * GIB, temperature=40.0, power=30.0, power_limit=320.0,
-                       fan_duty=np.array([30.0, 30.0]), clock=2.6e9, memory_clock=11.2e9)
-        fans = (FanState(name="CPU fan", rpm=1200.0, duty=40.0, alarm=False), FanState(name="case fan", rpm=800.0, duty=None))
-        # WHY None on the first read: a rate needs two samples (the contract's rule for disks and networks)
-        disk = DiskState(name="/dev/ideal0", mountpoint="/", filesystem="ext4", total=1000 * GIB, used=400 * GIB,
-                         free=600 * GIB, read_rate=None if first else 1e6, write_rate=None if first else 2e6, temperature=38.0)
-        network = NetworkState(name="eth0", up=True, link_speed=1e9, receive_rate=None if first else 1e5,
-                               send_rate=None if first else 5e4)
-        clock = ClockState(source="chrony", synced=True, offset=2e-6, server="ideal.pool")
-        usb = (UsbBusState(name="usb1", speed=480e6, claimed=12e6, endpoints=3), UsbBusState(name="usb2", speed=10e9))
-        return ComputerState(name=self.name, uptime=self._uptime, cpu=cpu, memory=memory, gpus=(gpu,), fans=fans, disks=(disk,),
-                             networks=(network,), clock=clock, usb_buses=usb, header=Header(stamp=self._reads * period))
+        period = self._live["sample_period"]
+        return first, self._reads * period, Header(stamp=self._reads * period)
 
-    def _settings(self) -> ComputerSettings:
-        return ComputerSettings(**self._live)
+    def _settings(self) -> ReaderSettings:
+        return ReaderSettings(**self._live)
 
     def _apply(self, changes: dict[str, Any]) -> None:
         if "sample_period" in changes:
@@ -375,4 +352,94 @@ class IdealComputer(PartBase):
         self._live = dict(self._stored)
 
 
-__all__ = ["IdealCamera", "IdealComputer", "IdealConveyor", "IdealEncoder", "IdealGripper", "IdealServo"]
+class IdealComputer(_IdealReader):
+    """A made-up machine: its host name, board, uptime (from 1 h), a fixed load average, a synced clock and one
+    filesystem. The reference the COMPUTE conformance rows are read against and a stand-in for viewer and recorder tests;
+    its parts are `IdealCpu`, `IdealMemory`, `IdealGpu`, `IdealFan`, `IdealDisk`, `IdealNetworkInterface`."""
+
+    def _read(self) -> ComputerState:
+        _first, elapsed, header = self._tick()
+        return ComputerState(name=self.name, board="Ideal Board", uptime=3600.0 + elapsed, load_average=np.array([1.0, 0.8, 0.6]),
+                             clock=ClockState(source="chrony", synced=True, offset=2e-6, server="ideal.pool"),
+                             filesystems=("/",), filesystem_total=np.array([1000.0 * GIB]),
+                             filesystem_used=np.array([400.0 * GIB]), filesystem_free=np.array([600.0 * GIB]), header=header)
+
+
+class IdealCpu(_IdealReader):
+    """A made-up processor with `cores` logical cores, each loaded by a slow wave (one step per `read()`)."""
+
+    def __init__(self, name: str = "Ideal CPU", *, cores: int = 4, **reader: Any) -> None:
+        super().__init__(name, **reader)
+        self.cores = int(cores)
+
+    def _read(self) -> CpuState:
+        _first, elapsed, header = self._tick()
+        load = 30.0 + 20.0 * np.sin(elapsed / 10.0 + np.arange(self.cores))
+        return CpuState(model=self.name, load=load, frequency=np.full(self.cores, 4.7e9), temperature=45.0 + 0.2 * float(load.mean()),
+                        logical_cores=self.cores, physical_cores=max(1, self.cores // 2), header=header)
+
+
+class IdealMemory(_IdealReader):
+    """A made-up 64 GiB of RAM, 24 GiB of it used, and 8 GiB of swap."""
+
+    def __init__(self, name: str = "memory", **reader: Any) -> None:
+        super().__init__(name, **reader)
+
+    def _read(self) -> MemoryState:
+        _first, _elapsed, header = self._tick()
+        return MemoryState(total=64 * GIB, available=40 * GIB, used=24 * GIB, swap_total=8 * GIB, swap_used=0, header=header)
+
+
+class IdealGpu(_IdealReader):
+    """A made-up 16 GiB graphics card at 10 % load."""
+
+    def __init__(self, name: str = "Ideal GPU", **reader: Any) -> None:
+        super().__init__(name, **reader)
+
+    def _read(self) -> GpuState:
+        _first, _elapsed, header = self._tick()
+        return GpuState(name=self.name, index=0, uuid="GPU-00000000", bus_id="00000000:01:00.0", load=10.0, memory_used=2 * GIB,
+                        memory_total=16 * GIB, temperature=40.0, power=30.0, power_limit=320.0, fan_duty=np.array([30.0, 30.0]),
+                        clock=2.6e9, memory_clock=11.2e9, header=header)
+
+
+class IdealFan(_IdealReader):
+    """A made-up fan at `rpm` and 40 % drive, its alarm clear."""
+
+    def __init__(self, name: str = "CPU fan", *, rpm: float = 1200.0, **reader: Any) -> None:
+        super().__init__(name, **reader)
+        self.rpm = float(rpm)
+
+    def _read(self) -> FanState:
+        _first, _elapsed, header = self._tick()
+        return FanState(name=self.name, rpm=self.rpm, duty=40.0, alarm=False, header=header)
+
+
+class IdealDisk(_IdealReader):
+    """A made-up 1 TB drive holding "/". WHY None rates on the first read: a rate needs two samples (the contract's rule)."""
+
+    def __init__(self, name: str = "ideal0", **reader: Any) -> None:
+        super().__init__(name, **reader)
+
+    def _read(self) -> DiskState:
+        first, _elapsed, header = self._tick()
+        return DiskState(name=self.name, model="Ideal SSD", serial="IDEAL0001", capacity=1000 * 10**9, temperature=38.0,
+                         read_rate=None if first else 1e6, write_rate=None if first else 2e6, mountpoints=("/",), header=header)
+
+
+class IdealNetworkInterface(_IdealReader):
+    """A made-up 1 Gbit/s interface, up."""
+
+    def __init__(self, name: str = "eth0", **reader: Any) -> None:
+        super().__init__(name, **reader)
+
+    def _read(self) -> NetworkInterfaceState:
+        first, _elapsed, header = self._tick()
+        return NetworkInterfaceState(name=self.name, up=True, link_speed=1e9, receive_rate=None if first else 1e5,
+                                     send_rate=None if first else 5e4, header=header)
+
+
+__all__ = [
+    "IdealCamera", "IdealComputer", "IdealConveyor", "IdealCpu", "IdealDisk", "IdealEncoder", "IdealFan", "IdealGpu", "IdealGripper",
+    "IdealMemory", "IdealNetworkInterface", "IdealServo",
+]

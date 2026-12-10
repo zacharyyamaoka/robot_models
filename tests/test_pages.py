@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import dataclasses
 
+import numpy as np
 import pytest
 from robot_msgs import Msg
 
@@ -23,8 +24,20 @@ from robot_models.interfaces import (
     ComputerState,
     IdealComputer,
 )
+from robot_models.interfaces.compute import ReaderSettings
+from robot_models.interfaces.computer_parts import (
+    COMPUTER_PARTS,
+    CPU,
+    DISK,
+    FAN,
+    GPU,
+    MEMORY,
+    NETWORK_INTERFACE,
+    DiskState,
+    GpuState,
+)
+from robot_models.interfaces.ideal import IdealCpu, IdealDisk, IdealFan, IdealGpu, IdealMemory, IdealNetworkInterface
 from robot_models.interfaces.page import (
-    Children,
     CommandForm,
     Custom,
     Field,
@@ -40,7 +53,7 @@ from robot_models.interfaces.page import (
     resolve,
 )
 
-PAGED = [SERVO, CAMERA_RGB, CAMERA_RGBD, CAMERA_HYPERSPECTRAL, COMPUTE]
+PAGED = [SERVO, CAMERA_RGB, CAMERA_RGBD, CAMERA_HYPERSPECTRAL, COMPUTE, CPU, MEMORY, GPU, FAN, DISK, NETWORK_INTERFACE]
 
 
 @pytest.mark.parametrize("contract", PAGED, ids=lambda c: c.key)
@@ -62,19 +75,16 @@ def _one(panel, *, title: str = "S") -> Page:
 
 PLANTED = [
     ("a field the state does not have", SERVO, _one(Values(title="v", fields=(Field("torque", "N.m"),))), "no field 'torque'"),
-    ("a nested field that is not there", COMPUTE, _one(Plot(title="p", fields=(Field("cpu.voltage", "V"),))),
+    ("a nested field that is not there", COMPUTE, _one(Plot(title="p", fields=(Field("clock.voltage", "V"),))),
      "no field 'voltage'"),
-    ("a path through a list", COMPUTE, _one(Values(title="v", fields=(Field("gpus.temperature", "degC"),))),
+    ("a path through a list", DISK, _one(Values(title="v", fields=(Field("mountpoints.used", "B"),))),
      "is not a message with fields"),
     ("a plot of text", COMPUTE, _one(Plot(title="p", fields=(Field("name", "1"),))), "not a number"),
     ("an rgb stream of a depth frame field", CAMERA_RGBD, _one(Stream(title="s", field="header", show="image")), "streams"),
     ("a spectral stream on an rgb camera", CAMERA_RGB, _one(Stream(title="s", field="", show="spectral")), "streams"),
-    ("children of a single message", COMPUTE, _one(Children(title="c", field="cpu", page=Page("x"))), "not a tuple of messages"),
-    ("a child page with a missing field", COMPUTE,
-     _one(Children(title="c", field="gpus", page=_one(Values(title="v", fields=(Field("rpm", "rpm"),))))), "no field 'rpm'"),
-    ("children told apart by a missing field", COMPUTE,
-     _one(Children(title="c", field="fans", name_field="label", page=_one(Values(title="v", fields=("rpm",))))),
-     "no field 'label'"),
+    ("a GPU page naming a fan's field", GPU, _one(Values(title="v", fields=(Field("rpm", "rpm"),))), "no field 'rpm'"),
+    ("the computer's page naming a part's field", COMPUTE, _one(Plot(title="p", fields=(Field("cpu.load", "%"),))),
+     "no field 'cpu'"),
     ("a link from a number", SERVO, _one(Link(title="l", field="seq")), "not a name"),
     ("a command form on a sensor", COMPUTE, _one(CommandForm(title="c")), "this contract has none"),
     ("a command form naming a missing field", SERVO, _one(CommandForm(title="c", fields=("torque",))), "no field 'torque'"),
@@ -93,7 +103,7 @@ def test_a_wrong_page_is_reported(contract, page, said) -> None:
 
 def test_panels_refuse_what_they_cannot_be() -> None:
     with pytest.raises(ValueError, match="needs a unit"):
-        Plot(title="p", fields=("cpu.load",))
+        Plot(title="p", fields=("load",))
     with pytest.raises(ValueError, match="only shows data"):
         Values(title="v", fields=("name",), side_effect="moves")
     with pytest.raises(ValueError, match="source"):
@@ -128,24 +138,51 @@ def test_every_camera_page_differs_only_in_its_stream() -> None:
 
 
 def test_resolve_walks_nested_messages() -> None:
-    assert resolve(ComputerState, "cpu.temperature") is float
+    assert resolve(ComputerState, "clock.offset") is float
     assert resolve(ComputerState, "") is ComputerState
     with pytest.raises(KeyError):
-        resolve(ComputerState, "cpu.nothing")
+        resolve(ComputerState, "clock.nothing")
 
 
 # ---------------------------------------------------------------------------------------------------- the COMPUTE state
 
 
-def test_compute_is_read_only_and_its_state_is_a_tree() -> None:
+IDEAL_PARTS = [(CPU, IdealCpu), (MEMORY, IdealMemory), (GPU, IdealGpu), (FAN, IdealFan), (DISK, IdealDisk),
+               (NETWORK_INTERFACE, IdealNetworkInterface)]
+
+
+def test_compute_is_the_machine_itself_and_holds_none_of_its_parts() -> None:
+    # Zach, 2026-12-10: "the computer is a part just like any of the other parts ... RAM, GPU, etc each of these are actually
+    # their own Part. with their own page and everything"
     assert COMPUTE.command_type is None and "command" not in COMPUTE.calls
     assert "identify" not in COMPUTE.utilities
+    fields = {f.name for f in dataclasses.fields(ComputerState)}
+    assert fields == {"name", "board", "uptime", "load_average", "clock", "filesystems", "filesystem_total", "filesystem_used",
+                      "filesystem_free", "header"}
+    assert not fields & {"cpu", "memory", "gpus", "fans", "disks", "networks", "usb_buses"}
     state = IdealComputer("host").read()
-    assert len(state.cpu.load) == state.cpu.logical_cores
-    assert [type(s).__name__ for s in (state.gpus[0], state.fans[0], state.disks[0], state.networks[0], state.usb_buses[0])] == [
-        "GpuState", "FanState", "DiskState", "NetworkState", "UsbBusState"]
-    assert state.disks[0].read_rate is None, "a rate needs two samples: None on the first read"
+    assert len(state.load_average) == 3 and state.filesystems == ("/",)
     assert IdealComputer("host").read().replace() == state
+
+
+@pytest.mark.parametrize(("contract", "make"), IDEAL_PARTS, ids=[c.key for c, _ in IDEAL_PARTS])
+def test_each_computer_part_is_its_own_read_only_part_type(contract, make) -> None:
+    assert COMPUTER_PARTS[contract.key] is contract
+    assert contract.command_type is None and "identify" not in contract.utilities
+    assert contract.settings_type is ReaderSettings is COMPUTE.settings_type
+    part = make()
+    part.read()
+    state = part.read()
+    assert isinstance(state, contract.read_type) and isinstance(state, Msg)
+    assert contract.read_type.from_dict(state.to_dict()) == state
+    assert state.header.stamp > 0.0
+
+
+def test_the_page_vocabulary_has_no_sub_pages_any_more() -> None:
+    # WHY (docs/peps/0010): a page shows one part; nesting is RobotDx's connection tree. Children had no other user.
+    import robot_models.interfaces.page as page_module
+
+    assert not hasattr(page_module, "Children")
 
 
 def test_compute_messages_round_trip_and_are_robot_msgs_messages() -> None:
@@ -153,19 +190,26 @@ def test_compute_messages_round_trip_and_are_robot_msgs_messages() -> None:
     computer = IdealComputer("host")
     computer.read()
     state = computer.read()
-    assert isinstance(state, Msg) and issubclass(ComputerSettings, Msg)
+    assert isinstance(state, Msg) and issubclass(ReaderSettings, Msg) and ComputerSettings is ReaderSettings
     assert ComputerState.from_dict(state.to_dict()) == state
-    back = computer.configure(ComputerSettings(sample_period=0.5))
-    assert ComputerSettings.from_dict(back.to_dict()) == back
+    back = computer.configure(ReaderSettings(sample_period=0.5))
+    assert ReaderSettings.from_dict(back.to_dict()) == back
 
 
-def test_compute_state_refuses_a_bad_tree() -> None:
+def test_computer_messages_refuse_bad_values() -> None:
     state = IdealComputer("host").read()
     with pytest.raises(ValueError, match="repeat"):
-        state.replace(fans=(state.fans[0], state.fans[0]))
-    with pytest.raises(TypeError, match="GpuState"):
-        state.replace(gpus=(state.fans[0],))
+        state.replace(filesystems=("/", "/"), filesystem_total=np.ones(2), filesystem_used=np.ones(2), filesystem_free=np.ones(2))
+    with pytest.raises(ValueError, match="filesystems"):
+        state.replace(filesystem_used=np.ones(3))
+    with pytest.raises(ValueError, match="1, 5 and 15"):
+        state.replace(load_average=np.ones(2))
+    cpu = IdealCpu().read()
     with pytest.raises(ValueError, match="logical cores"):
-        state.replace(cpu=dataclasses.replace(state.cpu, logical_cores=99))
+        dataclasses.replace(cpu, logical_cores=99)
+    with pytest.raises(TypeError, match="names"):
+        DiskState(name="sda", mountpoints=(1,))
+    with pytest.raises(ValueError, match="NaN"):
+        GpuState(name="g", temperature=float("nan"))
     with pytest.raises(ValueError, match="NaN"):
         state.replace(uptime=float("nan"))

@@ -16,8 +16,10 @@ Who owns what:
 
 - what data exists: the driver, through the contract's message types (state, command, settings);
 - what the page looks like: the contract, once per type (`SERVO.page`), so every servo gets the same page;
-- how parts nest (computer -> USB -> fdcanusb -> CAN -> board): RobotDx's connection tree, from discovery. A page never
-  models it. A page may *link* across to the kinematic tree (`Link`: "this servo is joint 2"), never merge the two.
+- how parts nest (computer -> GPU, computer -> USB -> fdcanusb -> CAN -> board): RobotDx's connection tree, from discovery.
+  A page never models it: a page shows ONE part, and a computer's GPU is a part with its own page (Zach, 2026-12-10; the
+  `Children` sub-page panel was dropped that day, docs/peps/0010). A page may *link* across to the kinematic tree (`Link`:
+  "this servo is joint 2"), never merge the two.
 
 A panel names fields by dotted path on one of the contract's message types (`source`): ``"state"`` is the type `read()`
 returns, ``"command"`` the type `command()` takes, ``"settings"`` the settings type. WHY message fields and never
@@ -31,7 +33,6 @@ Panel kinds, each carrying RobotDx's side-effect class (`core.SIDE_EFFECTS`):
 | `Values` | a table of the fields' current values | query |
 | `Plot` | a time series of numeric fields, each with its unit | query |
 | `Stream` | an image, depth image or spectral cube field | query |
-| `Children` | a tuple field of sub-devices, each item with its own sub-page | query |
 | `Link` | a field whose value names a node of the kinematic tree | query |
 | `SettingsForm` | a form over the settings type (all its fields, or those named) | changes |
 | `CommandForm` | a form over the command type (all its fields, or those named) | moves |
@@ -68,7 +69,7 @@ LINK_TARGETS = ("joint",)
 
 @dataclass(frozen=True)
 class Field:
-    """One field a panel shows: its dotted `path` on the panel's message type (``"cpu.load"``), the `unit` its value is
+    """One field a panel shows: its dotted `path` on the panel's message type (``"clock.offset"``), the `unit` its value is
     stored in (``"rad"``, ``"degC"``, ``"%"``, ``"B"``; empty for text and counts) and the `label` a person reads (the
     last path part when left out)."""
 
@@ -156,25 +157,6 @@ class Stream(Panel):
         self._view_only()
         if self.show not in STREAM_SHOWS:
             raise ValueError(f"Stream {self.title!r}: show {self.show!r} is not one of {STREAM_SHOWS}")
-
-
-@dataclass(frozen=True, kw_only=True)
-class Children(Panel):
-    """Sub-devices: `field` is a tuple of messages (a computer's GPUs), each item shown with `page`, whose field paths
-    are relative to the item's type; `name_field` is the item field a person tells them apart by.
-
-    WHY only a part's own insides: a computer's GPUs and fans are its parts. What is plugged into it (USB, the fdcanusb,
-    the CAN boards) is RobotDx's connection tree, from discovery, never a `Children` panel."""
-
-    field: str
-    page: Page
-    name_field: str = "name"
-
-    def __post_init__(self) -> None:
-        super().__post_init__()
-        self._view_only()
-        if not isinstance(self.page, Page):
-            raise TypeError(f"Children {self.title!r}: page is a Page, got {type(self.page).__name__}")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -379,16 +361,6 @@ def _panel_problems(panel: Panel, root: type, here: str) -> list[str]:
         found = _field_type(root, panel.field, here, problems)
         if found is not None and not _text(found):
             problems.append(f"{here}: links {panel.field!r}, which is {found!r}, not a name (str or tuple of str)")
-    elif isinstance(panel, Children):
-        found = _field_type(root, panel.field, here, problems)
-        if found is None:
-            return problems
-        item = _item_type(found)
-        if not (isinstance(item, type) and dataclasses.is_dataclass(item)):
-            problems.append(f"{here}: children {panel.field!r} is {found!r}, not a tuple of messages")
-            return problems
-        _field_type(item, panel.name_field, f"{here} (name)", problems)
-        problems += _page_problems(panel.page, {panel.source: item}, f"{here} > ")
     else:
         problems.append(f"{here}: {type(panel).__name__} is not a panel kind this checker knows")
     return problems
@@ -416,6 +388,6 @@ def check_page(contract: Contract, page: Page | None = None) -> None:
 
 
 __all__ = [
-    "Children", "CommandForm", "Custom", "Field", "LINK_TARGETS", "Link", "Page", "Panel", "Plot", "SOURCES",
+    "CommandForm", "Custom", "Field", "LINK_TARGETS", "Link", "Page", "Panel", "Plot", "SOURCES",
     "STREAM_SHOWS", "Section", "SettingsForm", "Stream", "Values", "check_page", "page_problems", "resolve",
 ]

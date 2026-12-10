@@ -5,13 +5,15 @@ title: "Each contract describes its page as data beside it; viewers draw it. The
 package: robot_models
 status: accepted
 date: 2026-12-10
+superseded_by: "[[0010-a-computer-s-sub-parts-are-parts]]"
 tags: [decision]
 related: ["[[0005-part-outsides]]", "[[Decisions/robotparts/0010-part-as-component|robotparts 0010]]"]
 ---
 
 # PEP 0007: Each contract describes its page as data; viewers draw it. COMPUTE for the host computer
 
-- **Status:** accepted, 2026-12-10.
+- **Status:** accepted, 2026-12-10. Decision 6 and 7 (COMPUTE as a tree, `Children`) superseded the same day by
+  [PEP 0010](0010-a-computer-s-sub-parts-are-parts.md): each sub-part is a part with its own contract and page.
 - **Ask:** Zach, 2026-12-10 (architecture session, settled): "describe the page, don't draw it". robot_models stays
   numpy-only; each contract carries a small page description as data; each viewer (RobotDx's web page, a Rerun
   blueprint, a Foxglove layout) turns that one description into its own form. Custom panels (the OBSBOT gimbal pad) are

@@ -32,7 +32,6 @@ from robot_models.interfaces import (
     GRIPPER,
     SERVO,
     Camera,
-    ComputerSettings,
     Conveyor,
     ConveyorSettings,
     Encoder,
@@ -52,6 +51,9 @@ from robot_models.interfaces import (
     ServoSettings,
     Utility,
 )
+from robot_models.interfaces.compute import ReaderSettings
+from robot_models.interfaces.computer_parts import CPU, COMPUTER_PARTS, DISK, FAN, GPU, MEMORY, NETWORK_INTERFACE
+from robot_models.interfaces.ideal import IdealCpu, IdealDisk, IdealFan, IdealGpu, IdealMemory, IdealNetworkInterface
 from robot_models.interfaces.conformance import Case, checks, run_case
 
 # ---------------------------------------------------------------------------------------------------- a robot_msgs loopback
@@ -117,16 +119,24 @@ CASES = [
     Case("ideal encoder", ENCODER, lambda: IdealEncoder("shaft"), refused=EncoderSettings(filter_bandwidth=1e6)),
     Case("encoder on a servo (loopback)", ENCODER, lambda: ServoEncoder(loopback_servo(), name="shaft"),
          change=EncoderSettings(zero_offset=0.2)),
-    Case("ideal computer", COMPUTE, lambda: IdealComputer("host"), refused=ComputerSettings(sample_period=1e6)),
+    Case("ideal computer", COMPUTE, lambda: IdealComputer("host"), refused=ReaderSettings(sample_period=1e6)),
+    # a computer's own parts, each its own part type (Zach, 2026-12-10; docs/peps/0010)
+    Case("ideal cpu", CPU, lambda: IdealCpu(), refused=ReaderSettings(sample_period=1e6)),
+    Case("ideal memory", MEMORY, lambda: IdealMemory(), refused=ReaderSettings(sample_period=1e6)),
+    Case("ideal gpu", GPU, lambda: IdealGpu(), refused=ReaderSettings(sample_period=1e6)),
+    Case("ideal fan", FAN, lambda: IdealFan(), refused=ReaderSettings(sample_period=1e6)),
+    Case("ideal disk", DISK, lambda: IdealDisk(), refused=ReaderSettings(sample_period=1e6)),
+    Case("ideal network interface", NETWORK_INTERFACE, lambda: IdealNetworkInterface(), refused=ReaderSettings(sample_period=1e6)),
 ]
+_READ_ONLY = {"compute", *COMPUTER_PARTS}
 # WHY these and only these are n/a: an encoder has no harmless way to show itself (RobotDx: no identify) and takes no
 # command; a sensor or actuator has no camera_info / zero offset unless it is a camera / an encoder. A computer is read
-# only, as an encoder: no command, no identify.
+# only, as an encoder: no command, no identify; so is each of its parts.
 NOT_APPLICABLE = {
-    "camera_info": {"servo", "gripper", "conveyor", "encoder", "compute"},
-    "command": {"camera", "encoder", "compute"},
-    "identify": {"encoder", "compute"},
-    "encoder_zero": {"servo", "camera", "gripper", "conveyor", "compute"},
+    "camera_info": {"servo", "gripper", "conveyor", "encoder", *_READ_ONLY},
+    "command": {"camera", "encoder", *_READ_ONLY},
+    "identify": {"encoder", *_READ_ONLY},
+    "encoder_zero": {"servo", "camera", "gripper", "conveyor", *_READ_ONLY},
 }
 
 
@@ -139,7 +149,7 @@ def test_every_in_repo_implementation_conforms(case: Case, check) -> None:
 
 
 def test_every_contract_has_a_case_and_the_cameras_share_one_outside() -> None:
-    assert {case.contract.key for case in CASES} == set(CONTRACTS)
+    assert {case.contract.key for case in CASES} == set(CONTRACTS) | set(COMPUTER_PARTS)  # WHY the union: interfaces.__init__ (peer-owned) does not list the parts yet
     cameras = [CAMERA_RGB, CAMERA_RGBD, CAMERA_HYPERSPECTRAL]
     assert {c.protocol for c in cameras} == {Camera} and {c.settings_type for c in cameras} == {CameraSettings}
     assert {c.calls for c in cameras} == {CAMERA_RGB.calls} and len({c.read_type for c in cameras}) == 3
@@ -203,10 +213,16 @@ class _ZeroWrongSign(IdealEncoder):
         return state.replace(position=np.asarray(state.position) + 2 * self._zero_offset)
 
 
-class _OverloadedComputer(IdealComputer):
+class _OverloadedCpu(IdealCpu):
     def _read(self):
         state = super()._read()
-        return state.replace(cpu=state.cpu.replace(load=state.cpu.load * 10.0))  # loads above 100 %
+        return state.replace(load=state.load * 10.0)  # loads above 100 %
+
+
+class _OverfullComputer(IdealComputer):
+    def _read(self):
+        state = super()._read()
+        return state.replace(filesystem_used=state.filesystem_total * 2.0)  # used + free above the total
 
 
 MUTANTS = [
@@ -220,8 +236,9 @@ MUTANTS = [
     (Case("dry run that moves", SERVO, lambda: _DryRunMoves("hinge")), "dry_run"),
     (Case("encoder with a command", ENCODER, lambda: _CommandOnSensor("shaft")), "surface"),
     (Case("zero offset with the wrong sign", ENCODER, lambda: _ZeroWrongSign("shaft")), "encoder_zero"),
-    (Case("computer with loads above 100 %", COMPUTE, lambda: _OverloadedComputer("host"),
-          refused=ComputerSettings(sample_period=1e6)), "read"),
+    (Case("cpu with loads above 100 %", CPU, lambda: _OverloadedCpu(), refused=ReaderSettings(sample_period=1e6)), "read"),
+    (Case("computer with a filesystem fuller than full", COMPUTE, lambda: _OverfullComputer("host"),
+          refused=ReaderSettings(sample_period=1e6)), "read"),
 ]
 
 

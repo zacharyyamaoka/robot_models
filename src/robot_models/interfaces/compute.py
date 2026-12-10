@@ -1,32 +1,36 @@
-"""The host computer's outside: what it is doing (load, heat, memory, disks, network, clock, USB), read-only.
+"""The host computer's outside: what belongs to the machine itself (its name, board, uptime, load, clock, filesystems),
+read-only. Its processor, memory, GPUs, fans, drives and network interfaces are parts of their own, each with its own
+contract and page (`interfaces.computer_parts`).
 
-    from robot_models.interfaces import COMPUTE, ComputerSettings, IdealComputer
+    from robot_models.interfaces.compute import COMPUTE, ReaderSettings
+    from robot_models.interfaces.ideal import IdealComputer
     computer = IdealComputer("bam-desktop")
-    state = computer.read()                     # ComputerState: cpu, memory, gpus, fans, disks, networks, clock, usb_buses
-    state.cpu.load                              # per logical core, %
-    state.gpus[0].temperature                   # degC
-    computer.configure(ComputerSettings(sample_period=0.5))
+    state = computer.read()                     # ComputerState: name, board, uptime, load_average, clock, filesystems
+    state.load_average                          # the 1, 5 and 15 min averages
+    computer.configure(ReaderSettings(sample_period=0.5))
 
 WHY a contract for the computer (robotparts PEP 0010 §5: "compute | none yet | as adapter (a load/temperature telemetry
-contract)"): a robot's computer is one of its parts, its heat and load matter to a run, and RobotDx already reads it
-(io-diagnostics plugins/computer). This is the same outside every part has, so a like_keras component wraps it unchanged.
+contract)"): a robot's computer is one of its parts, its heat and load matter to a run, and RobotDx already reads it.
 
-Read-only: no `command()` and no physics. Its settings are the reader's own (how long load and rates are averaged over);
+WHY the computer's insides are NOT in this state (Zach, 2026-12-10: "the computer is a part just like any of the other
+parts. and really the computer also has its sub parts, RAM, GPU, etc each of these are actually their own Part. with their
+own page and everything"): a GPU is a part as a servo is, with its own contract (`GPU`), page and driver address
+(robot_msgs `Pci`). Which GPU sits in which computer is RobotDx's connection tree (what is plugged into what: a PCIe slot, a
+fan header, an NVMe slot), discovered, never encoded in a contract or a page. This state keeps only what no single sub-part
+owns: the host name and board, how long it has been up, the kernel's load average (runnable tasks over every processor),
+the system clock's sync and the filesystems (the operating system's, which may span drives: a ZFS pool over four disks).
+
+Read-only: no `command()` and no physics. Its settings are the reader's own (how long loads and rates are averaged over);
 nothing here changes the computer. `reset` restarts the reader, never the computer. No `identify`: a computer has no
 harmless way to show itself (RobotDx's rule, as an encoder).
-
-The state is a tree, not a flat list: the computer holds its own insides (CPU, memory, each GPU, fan, disk, network
-interface, clock, USB bus). WHY only its insides: what is plugged into it (the fdcanusb, the CAN boards) is RobotDx's
-connection tree, from discovery, and never part of this state (Zach, 2026-12-10: the connection tree and the kinematic
-tree stay apart; a page may link across, never merge them).
 
 WHY robot_msgs `Msg` types: a like_keras component's ports need a wire layout (robotparts PEP 0010 §6,
 `component.wire`), and like_keras' codec lays out any robot_msgs `Msg` made of numbers, strings, arrays, tuples and nested
 messages. robot_msgs has no computer message yet; these are proposed for it (docs/peps/0007-page-described-as-data.md).
 
-Units are SI with robot_msgs' conventions: bytes (B), bytes/s, bits/s for links and buses, Hz, W, s, degC (as ServoState),
-% for load and duty (as psutil, NVML and hwmon report them), rpm for fan speed (as hwmon). A field a reader cannot read
-on this host is None, never a made-up 0.
+Units are SI with robot_msgs' conventions: bytes (B), bytes/s, bits/s for links, Hz, W, s, degC (as ServoState), % for
+load and duty (as psutil, NVML and hwmon report them), rpm for fan speed (as hwmon). A field a reader cannot read on this
+host is None, never a made-up 0.
 """
 
 from __future__ import annotations
@@ -43,6 +47,10 @@ from robot_models.interfaces.core import Contract, Part, Utility, finite_or_none
 from robot_models.interfaces.pages import COMPUTE_PAGE
 
 Array = np.ndarray
+
+
+# ---------------------------------------------------------------------------------------------------- field rules
+# Shared with interfaces.computer_parts: every message of the computer and its parts checks its fields the same way.
 
 
 def _set(msg: object, name: str, value: object) -> None:
@@ -77,140 +85,18 @@ def _numbers(msg: object, names: tuple[str, ...]) -> None:
         _set(msg, name, _number(type(msg).__name__, name, getattr(msg, name)))
 
 
-@dataclass(frozen=True, eq=False, repr=False, kw_only=True)
-class CpuState(Msg):
-    """The processor.
-
-    - `model`: as the OS names it (``"AMD Ryzen 9 7900X 12-Core Processor"``).
-    - `load`: %, one per logical core, averaged over the settings' `sample_period`.
-    - `frequency`: Hz, one per logical core (psutil `cpu_freq(percpu=True)`); None when not reported.
-    - `temperature`: degC, the package (hwmon k10temp Tctl / coretemp Package); None when no sensor.
-    - `load_average`: the 1, 5 and 15 min load averages (runnable tasks, a count).
-    - `logical_cores`, `physical_cores`: counts; physical None when not reported.
-    """
-
-    model: str = ""
-    load: Array
-    frequency: Array | None = None
-    temperature: float | None = None
-    load_average: Array
-    logical_cores: int
-    physical_cores: int | None = None
-
-    def __post_init__(self) -> None:
-        _set(self, "load", _array("CpuState", "load", self.load))
-        _set(self, "frequency", _array("CpuState", "frequency", self.frequency, optional=True))
-        _set(self, "load_average", _array("CpuState", "load_average", self.load_average))
-        _numbers(self, ("temperature",))
-        if len(self.load_average) != 3:
-            raise ValueError(f"CpuState.load_average is the 1, 5 and 15 min averages, got {len(self.load_average)} values")
-        if self.logical_cores != len(self.load):
-            raise ValueError(f"CpuState: {self.logical_cores} logical cores but {len(self.load)} loads")
-        if self.frequency is not None and len(self.frequency) != len(self.load):
-            raise ValueError(f"CpuState: {len(self.frequency)} frequencies for {len(self.load)} cores")
+def _texts(msg: object, name: str) -> None:
+    items = tuple(getattr(msg, name))
+    wrong = [type(item).__name__ for item in items if not isinstance(item, str)]
+    if wrong:
+        raise TypeError(f"{type(msg).__name__}.{name} holds names (str) only, got {wrong}")
+    repeated = sorted({item for item in items if items.count(item) > 1})
+    if repeated:
+        raise ValueError(f"{type(msg).__name__}.{name}: names repeat: {repeated}")
+    _set(msg, name, items)
 
 
-@dataclass(frozen=True, eq=False, repr=False, kw_only=True)
-class MemoryState(Msg):
-    """RAM and swap, in bytes. `used` is total - available (what programs hold; the page cache is not counted)."""
-
-    total: int
-    available: int
-    used: int
-    swap_total: int = 0
-    swap_used: int = 0
-
-
-@dataclass(frozen=True, eq=False, repr=False, kw_only=True)
-class GpuState(Msg):
-    """One graphics card (NVML, else nvidia-smi).
-
-    - `name` (``"NVIDIA GeForce RTX 4080 SUPER"``), `index` as the driver numbers it, `uuid`, `bus_id` (PCI, lower case).
-    - `load`: %, the share of time a kernel ran.
-    - `memory_used`, `memory_total`: B.
-    - `temperature`: degC. `power`, `power_limit`: W.
-    - `fan_duty`: %, one per fan of the card (NVML reports a duty, not a speed).
-    - `clock`, `memory_clock`: Hz (the SM clock and the memory clock).
-    """
-
-    name: str
-    index: int = 0
-    uuid: str = ""
-    bus_id: str = ""
-    load: float | None = None
-    memory_used: int | None = None
-    memory_total: int | None = None
-    temperature: float | None = None
-    power: float | None = None
-    power_limit: float | None = None
-    fan_duty: Array | None = None
-    clock: float | None = None
-    memory_clock: float | None = None
-
-    def __post_init__(self) -> None:
-        _numbers(self, ("load", "temperature", "power", "power_limit", "clock", "memory_clock"))
-        _set(self, "fan_duty", _array("GpuState", "fan_duty", self.fan_duty, optional=True))
-
-
-@dataclass(frozen=True, eq=False, repr=False, kw_only=True)
-class FanState(Msg):
-    """One fan the board reports (hwmon `fanN_input` / `pwmN`).
-
-    - `name`: the fan as a person reads it (``"CPU fan"``, or the chip and channel ``"it8689 fan2"``).
-    - `rpm`: its speed; `duty`: %, the drive it is given (pwm / 255); each None when not reported.
-    - `alarm`: the chip's own alarm flag, None when it has none.
-    """
-
-    name: str
-    rpm: float | None = None
-    duty: float | None = None
-    alarm: bool | None = None
-
-    def __post_init__(self) -> None:
-        _numbers(self, ("rpm", "duty"))
-
-
-@dataclass(frozen=True, eq=False, repr=False, kw_only=True)
-class DiskState(Msg):
-    """One mounted filesystem (one row per device, as io-diagnostics' HD Usage).
-
-    - `name`: the device (``"/dev/nvme0n1p2"``); `mountpoint`; `filesystem` (``"ext4"``).
-    - `total`, `used`, `free`: B.
-    - `read_rate`, `write_rate`: B/s over the last sample; None on the first read (a rate needs two).
-    - `temperature`: degC (hwmon nvme), None when not reported.
-    """
-
-    name: str
-    mountpoint: str
-    filesystem: str = ""
-    total: int
-    used: int
-    free: int
-    read_rate: float | None = None
-    write_rate: float | None = None
-    temperature: float | None = None
-
-    def __post_init__(self) -> None:
-        _numbers(self, ("read_rate", "write_rate", "temperature"))
-
-
-@dataclass(frozen=True, eq=False, repr=False, kw_only=True)
-class NetworkState(Msg):
-    """One network interface.
-
-    - `name` (``"enp5s0"``), `up`.
-    - `link_speed`: bit/s the card linked at, None when it reports none.
-    - `receive_rate`, `send_rate`: B/s over the last sample; None on the first read.
-    """
-
-    name: str
-    up: bool
-    link_speed: float | None = None
-    receive_rate: float | None = None
-    send_rate: float | None = None
-
-    def __post_init__(self) -> None:
-        _numbers(self, ("link_speed", "receive_rate", "send_rate"))
+# ---------------------------------------------------------------------------------------------------- the messages
 
 
 @dataclass(frozen=True, eq=False, repr=False, kw_only=True)
@@ -228,87 +114,81 @@ class ClockState(Msg):
 
 
 @dataclass(frozen=True, eq=False, repr=False, kw_only=True)
-class UsbBusState(Msg):
-    """One USB bus (a root hub): its `speed` (bit/s, None when unknown) and the periodic bandwidth its devices'
-    interrupt and isochronous endpoints claim (`claimed`, bit/s, over `endpoints` endpoints). Bulk reserves nothing; a
-    USB 3 figure is a lower bound (sysfs does not show SuperSpeed bursts)."""
-
-    name: str
-    speed: float | None = None
-    claimed: float = 0.0
-    endpoints: int = 0
-
-    def __post_init__(self) -> None:
-        _numbers(self, ("speed", "claimed"))
-
-
-@dataclass(frozen=True, eq=False, repr=False, kw_only=True)
 class ComputerState(Msg):
-    """One sample of the whole computer, taken at `header.stamp` (s). `name` is the host name, `uptime` s since boot."""
+    """One sample of the machine itself, taken at `header.stamp` (s).
+
+    - `name`: the host name; `board`: its maker and model as the firmware names them (DMI ``"Gigabyte B650 AORUS ELITE
+      AX"``), ``""`` when not read.
+    - `uptime`: s since boot.
+    - `load_average`: the kernel's 1, 5 and 15 min load averages (runnable tasks over every processor, a count).
+    - `clock`: the system clock's sync.
+    - `filesystems`: every mounted filesystem the reader counts (one per device, as RobotDx's HD Usage), by mount point;
+      `filesystem_total`, `filesystem_used`, `filesystem_free` (B) in the same order. WHY here and not on a drive: a
+      filesystem is the operating system's, and one may span drives (the ZFS pool on /archive); a drive's page lists the
+      mount points on its own partitions (`DiskState.mountpoints`).
+    """
 
     name: str
+    board: str = ""
     uptime: float
-    cpu: CpuState
-    memory: MemoryState
-    gpus: tuple[GpuState, ...] = ()
-    fans: tuple[FanState, ...] = ()
-    disks: tuple[DiskState, ...] = ()
-    networks: tuple[NetworkState, ...] = ()
+    load_average: Array
     clock: ClockState = field(default_factory=ClockState)
-    usb_buses: tuple[UsbBusState, ...] = ()
+    filesystems: tuple[str, ...] = ()
+    filesystem_total: Array = field(default_factory=lambda: np.zeros(0))
+    filesystem_used: Array = field(default_factory=lambda: np.zeros(0))
+    filesystem_free: Array = field(default_factory=lambda: np.zeros(0))
     header: Header = field(default_factory=Header)
 
     def __post_init__(self) -> None:
         _numbers(self, ("uptime",))
-        for name, kind in (("cpu", CpuState), ("memory", MemoryState), ("clock", ClockState), ("header", Header)):
+        _set(self, "load_average", _array("ComputerState", "load_average", self.load_average))
+        if len(self.load_average) != 3:
+            raise ValueError(f"ComputerState.load_average is the 1, 5 and 15 min averages, got {len(self.load_average)} values")
+        for name, kind in (("clock", ClockState), ("header", Header)):
             if not isinstance(getattr(self, name), kind):
                 raise TypeError(f"ComputerState.{name} must be a {kind.__name__}, got {type(getattr(self, name)).__name__}")
-        for name, kind in (("gpus", GpuState), ("fans", FanState), ("disks", DiskState), ("networks", NetworkState),
-                           ("usb_buses", UsbBusState)):
-            items = tuple(getattr(self, name))
-            wrong = [type(item).__name__ for item in items if not isinstance(item, kind)]
-            if wrong:
-                raise TypeError(f"ComputerState.{name} holds {kind.__name__}s only, got {wrong}")
-            names = [item.name for item in items]
-            repeated = sorted({n for n in names if names.count(n) > 1})
-            if repeated:
-                raise ValueError(f"ComputerState.{name}: names repeat: {repeated}")
-            _set(self, name, items)
+        _texts(self, "filesystems")
+        for name in ("filesystem_total", "filesystem_used", "filesystem_free"):
+            _set(self, name, _array("ComputerState", name, getattr(self, name)))
+            if len(getattr(self, name)) != len(self.filesystems):
+                raise ValueError(f"ComputerState.{name}: {len(getattr(self, name))} values for {len(self.filesystems)} filesystems")
 
 
 @dataclass(frozen=True, eq=False, repr=False, kw_only=True)
-class ComputerSettings(Msg):
-    """The reader's settings; nothing here changes the computer. `None` is "not supported" (a read) or "leave as is" (a
-    configure).
+class ReaderSettings(Msg):
+    """The reader's settings, the same for the computer and each of its parts; nothing here changes the hardware. `None` is
+    "not supported" (a read) or "leave as is" (a configure).
 
-    - `sample_period`: s, the window CPU load and disk / network rates are averaged over (psutil's interval).
+    - `sample_period`: s, the window loads and rates are averaged over (psutil's interval), and the oldest a shared sample
+      may be when this part reads it.
     """
 
     sample_period: float | None = None
     header: Header = field(default_factory=Header)
 
     def __post_init__(self) -> None:
-        _set(self, "sample_period", finite_or_none("ComputerSettings", "sample_period", self.sample_period, positive=True))
+        _set(self, "sample_period", finite_or_none("ReaderSettings", "sample_period", self.sample_period, positive=True))
+
+
+ComputerSettings = ReaderSettings
+"""The old name of `ReaderSettings` (robot_models.interfaces' `__init__` still imports it): drop once it imports
+`ReaderSettings`."""
 
 
 @runtime_checkable
 class Computer(Part, Protocol):
     def read(self) -> ComputerState: ...
 
-    def settings(self) -> ComputerSettings: ...
+    def settings(self) -> ReaderSettings: ...
 
-    def configure(self, changes: ComputerSettings) -> ComputerSettings: ...
+    def configure(self, changes: ReaderSettings) -> ReaderSettings: ...
 
 
-CHECK_COMMS = Utility("check_comms", "Check communication", "read the computer once and report how fast it answered",
-                      "query")
-RESET = Utility("reset", "Reset…", "restart the reader: its settings return to the stored ones (the computer is not "
+CHECK_COMMS = Utility("check_comms", "Check communication", "read the part once and report how fast it answered", "query")
+RESET = Utility("reset", "Reset…", "restart the reader: its settings return to the stored ones (the hardware is not "
                 "restarted)", "interrupts")
 UTILITIES = (CHECK_COMMS, RESET)
 
-COMPUTE = Contract("compute", Computer, ComputerSettings, ComputerState, None, ("check_comms", "reset"), page=COMPUTE_PAGE)
+COMPUTE = Contract("compute", Computer, ReaderSettings, ComputerState, None, ("check_comms", "reset"), page=COMPUTE_PAGE)
 
-__all__ = [
-    "COMPUTE", "ClockState", "Computer", "ComputerSettings", "ComputerState", "CpuState", "DiskState", "FanState",
-    "GpuState", "MemoryState", "NetworkState", "UTILITIES", "UsbBusState",
-]
+__all__ = ["COMPUTE", "ClockState", "Computer", "ComputerSettings", "ComputerState", "ReaderSettings", "UTILITIES"]

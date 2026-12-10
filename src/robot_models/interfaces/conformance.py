@@ -394,17 +394,57 @@ def _spectral_read(part: Any, frame: SpectralFrame) -> None:
 
 
 def _compute_read(part: Any, state: Any) -> None:
-    from robot_models.interfaces.compute import ComputerState  # noqa: PLC0415
-
-    assert isinstance(state, ComputerState), f"read() returned {type(state).__name__}"
-    load = np.asarray(state.cpu.load, dtype=float)
-    assert len(load) == state.cpu.logical_cores >= 1, f"{len(load)} core loads for {state.cpu.logical_cores} logical cores"
-    assert np.all((load >= 0.0) & (load <= 100.0)), f"core loads {load} must be 0..100 %"
-    memory = state.memory
-    assert 0 <= memory.used <= memory.total and 0 <= memory.available <= memory.total, f"memory {memory}"
-    for disk in state.disks:
-        assert disk.used + disk.free <= disk.total, f"disk {disk.name}: used + free > total"
+    load_average = np.asarray(state.load_average, dtype=float)
+    assert load_average.shape == (3,) and np.all(load_average >= 0.0), f"load average {load_average}"
     assert state.uptime >= 0.0, f"uptime {state.uptime} s"
+    for name, total, used, free in zip(state.filesystems, state.filesystem_total, state.filesystem_used, state.filesystem_free,
+                                       strict=True):
+        assert 0 <= used and 0 <= free and used + free <= total, f"filesystem {name}: used {used} + free {free} > total {total}"
+
+
+def _cpu_read(part: Any, state: Any) -> None:
+    load = np.asarray(state.load, dtype=float)
+    assert len(load) == state.logical_cores >= 1, f"{len(load)} core loads for {state.logical_cores} logical cores"
+    assert np.all((load >= 0.0) & (load <= 100.0)), f"core loads {load} must be 0..100 %"
+
+
+def _memory_read(part: Any, state: Any) -> None:
+    assert state.total > 0, f"memory total {state.total} B"
+    assert 0 <= state.used <= state.total and 0 <= state.available <= state.total, f"memory {state}"
+    assert 0 <= state.swap_used <= state.swap_total or state.swap_total == 0, f"swap {state.swap_used} of {state.swap_total}"
+
+
+def _percent(what: str, value: Any) -> None:
+    if value is not None:
+        values = np.atleast_1d(np.asarray(value, dtype=float))
+        assert np.all((values >= 0.0) & (values <= 100.0)), f"{what} {values} must be 0..100 %"
+
+
+def _gpu_read(part: Any, state: Any) -> None:
+    _percent("GPU load", state.load)
+    _percent("GPU fan duty", state.fan_duty)
+    if state.memory_used is not None and state.memory_total is not None:
+        assert 0 <= state.memory_used <= state.memory_total, f"GPU memory {state.memory_used} of {state.memory_total}"
+
+
+def _fan_read(part: Any, state: Any) -> None:
+    assert state.rpm is None or state.rpm >= 0.0, f"fan speed {state.rpm} rpm"
+    _percent("fan duty", state.duty)
+
+
+def _rates(what: str, *rates: Any) -> None:
+    for rate in rates:
+        assert rate is None or rate >= 0.0, f"{what} rate {rate} B/s is negative"
+
+
+def _disk_read(part: Any, state: Any) -> None:
+    assert state.capacity is None or state.capacity > 0, f"drive capacity {state.capacity} B"
+    _rates("drive", state.read_rate, state.write_rate)
+
+
+def _network_interface_read(part: Any, state: Any) -> None:
+    assert state.link_speed is None or state.link_speed > 0.0, f"link speed {state.link_speed} bit/s"
+    _rates("network", state.receive_rate, state.send_rate)
 
 
 _READ_RULES: dict[str, Callable[[Any, Any], None]] = {
@@ -416,6 +456,12 @@ _READ_RULES: dict[str, Callable[[Any, Any], None]] = {
     "conveyor": _conveyor_read,
     "encoder": _joint_read,
     "compute": _compute_read,
+    "cpu": _cpu_read,
+    "memory": _memory_read,
+    "gpu": _gpu_read,
+    "fan": _fan_read,
+    "disk": _disk_read,
+    "network_interface": _network_interface_read,
 }
 
 

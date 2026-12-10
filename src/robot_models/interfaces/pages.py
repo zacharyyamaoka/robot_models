@@ -3,7 +3,8 @@
     from robot_models.interfaces import CAMERA_RGBD, COMPUTE, SERVO
     SERVO.page          # State, Command, Settings
     CAMERA_RGBD.page    # Stream, State, Settings
-    COMPUTE.page        # Overview, CPU, Memory, GPUs, Fans, Disks, Network, Clock, USB
+    COMPUTE.page        # Overview, Clock, Filesystems, Settings (the machine itself)
+    GPU.page            # one GPU (interfaces.computer_parts): every part of the computer has its own page
 
 Each contract module attaches its page (`SERVO = Contract(..., page=SERVO_PAGE)`); this module holds them side by side so
 a viewer author reads every page in one place. Field paths are the contract's message fields (tests check each exists).
@@ -13,7 +14,6 @@ WHY no imports of the contracts here: pages are plain data, and the contract mod
 from __future__ import annotations
 
 from robot_models.interfaces.page import (
-    Children,
     CommandForm,
     Field,
     Link,
@@ -74,72 +74,21 @@ CAMERA_HYPERSPECTRAL_PAGE = _camera_page(Section("Stream", (
     Values(title="Bands", fields=(Field("wavelengths", "m"),)),
 )))
 
-# ---------------------------------------------------------------------------------------------------- computer
+# ---------------------------------------------------------------------------------------------------- the computer
+# WHY one page per part type and no sub-pages (Zach, 2026-12-10: "the computer also has its sub parts, RAM, GPU, etc each
+# of these are actually their own Part. with their own page and everything"): which computer holds which GPU is RobotDx's
+# connection tree; each page shows one part. The settings are the reader's own (sample period) on every one of them.
 
-_GPU = Page("GPU", (Section("GPU", (
-    Plot(title="Load", fields=(Field("load", "%"),)),
-    Plot(title="Heat and power", fields=(Field("temperature", "degC"), Field("power", "W"))),
-    Plot(title="Memory", fields=(Field("memory_used", "B", "used"),)),
-    Plot(title="Fans", fields=(Field("fan_duty", "%", "fan duty"),)),
-    Values(title="Now", fields=(
-        Field("index"), Field("load", "%"), Field("memory_used", "B", "memory used"),
-        Field("memory_total", "B", "memory total"), Field("temperature", "degC"), Field("power", "W"),
-        Field("power_limit", "W", "power limit"), Field("clock", "Hz"), Field("memory_clock", "Hz", "memory clock"),
-        Field("uuid"), Field("bus_id", "", "PCI bus"),
-    )),
-)),))
-
-_FAN = Page("Fan", (Section("Fan", (
-    Plot(title="Speed", fields=(Field("rpm", "rpm", "speed"),)),
-    Plot(title="Drive", fields=(Field("duty", "%"),)),
-    Values(title="Now", fields=(Field("rpm", "rpm", "speed"), Field("duty", "%"), Field("alarm"))),
-)),))
-
-_DISK = Page("Disk", (Section("Disk", (
-    Plot(title="Space", fields=(Field("used", "B"), Field("free", "B"))),
-    Plot(title="Traffic", fields=(Field("read_rate", "B/s", "read"), Field("write_rate", "B/s", "write"))),
-    Values(title="Now", fields=(
-        Field("mountpoint"), Field("filesystem"), Field("total", "B"), Field("used", "B"), Field("free", "B"),
-        Field("temperature", "degC"),
-    )),
-)),))
-
-_NETWORK = Page("Network interface", (Section("Network interface", (
-    Plot(title="Traffic", fields=(Field("receive_rate", "B/s", "receive"), Field("send_rate", "B/s", "send"))),
-    Values(title="Now", fields=(Field("up"), Field("link_speed", "bit/s", "link speed"))),
-)),))
-
-_USB_BUS = Page("USB bus", (Section("USB bus", (
-    Plot(title="Claimed bandwidth", fields=(Field("claimed", "bit/s"),)),
-    Values(title="Now", fields=(Field("speed", "bit/s"), Field("claimed", "bit/s"), Field("endpoints"))),
-)),))
+_READER = Section("Settings", (SettingsForm(title="Reader settings"),))
 
 COMPUTE_PAGE = Page("Computer", (
     Section("Overview", (
         Values(title="Computer", fields=(
-            Field("name", "", "host"), Field("uptime", "s"), Field("cpu.model", "", "CPU"),
-            Field("cpu.logical_cores", "", "logical cores"), Field("cpu.physical_cores", "", "physical cores"),
-            Field("memory.total", "B", "memory"),
+            Field("name", "", "host"), Field("board"), Field("uptime", "s"), Field("load_average", "1", "load average"),
+            Field("header.stamp", "s", "stamp"),
         )),
+        Plot(title="Load average", fields=(Field("load_average", "1", "1, 5, 15 min"),)),
     )),
-    Section("CPU", (
-        Plot(title="Load per core", fields=(Field("cpu.load", "%", "load"),)),
-        Plot(title="Temperature", fields=(Field("cpu.temperature", "degC", "package"),)),
-        Plot(title="Frequency per core", fields=(Field("cpu.frequency", "Hz", "frequency"),)),
-        Plot(title="Load average", fields=(Field("cpu.load_average", "1", "1, 5, 15 min"),)),
-    )),
-    Section("Memory", (
-        Plot(title="Memory", fields=(Field("memory.used", "B", "used"), Field("memory.swap_used", "B", "swap used"))),
-        Values(title="Now", fields=(
-            Field("memory.total", "B", "total"), Field("memory.used", "B", "used"),
-            Field("memory.available", "B", "available"), Field("memory.swap_total", "B", "swap total"),
-            Field("memory.swap_used", "B", "swap used"),
-        )),
-    )),
-    Section("GPUs", (Children(title="GPUs", field="gpus", page=_GPU),)),
-    Section("Fans", (Children(title="Fans", field="fans", page=_FAN),)),
-    Section("Disks", (Children(title="Disks", field="disks", page=_DISK),)),
-    Section("Network", (Children(title="Interfaces", field="networks", page=_NETWORK),)),
     Section("Clock", (
         Plot(title="Offset", fields=(Field("clock.offset", "s", "offset"),)),
         Values(title="Sync", fields=(
@@ -147,9 +96,87 @@ COMPUTE_PAGE = Page("Computer", (
             Field("clock.server", "", "server"),
         )),
     )),
-    Section("USB", (Children(title="USB buses", field="usb_buses", page=_USB_BUS),)),
-    # WHY no command section: the computer takes no command. The settings are the reader's own (sample period).
-    Section("Settings", (SettingsForm(title="Reader settings"),)),
+    Section("Filesystems", (
+        Plot(title="Used", fields=(Field("filesystem_used", "B", "used"),)),
+        Values(title="Now", fields=(
+            Field("filesystems", "", "mount point"), Field("filesystem_total", "B", "total"),
+            Field("filesystem_used", "B", "used"), Field("filesystem_free", "B", "free"),
+        )),
+    )),
+    # WHY no command section: the computer takes no command.
+    _READER,
 ))
 
-__all__ = ["CAMERA_HYPERSPECTRAL_PAGE", "CAMERA_RGBD_PAGE", "CAMERA_RGB_PAGE", "COMPUTE_PAGE", "SERVO_PAGE"]
+CPU_PAGE = Page("CPU", (
+    Section("CPU", (
+        Plot(title="Load per core", fields=(Field("load", "%"),)),
+        Plot(title="Temperature", fields=(Field("temperature", "degC", "package"),)),
+        Plot(title="Frequency per core", fields=(Field("frequency", "Hz"),)),
+        Values(title="Now", fields=(
+            Field("model"), Field("logical_cores", "", "logical cores"), Field("physical_cores", "", "physical cores"),
+            Field("temperature", "degC", "package"), Field("header.stamp", "s", "stamp"),
+        )),
+    )),
+    _READER,
+))
+
+MEMORY_PAGE = Page("Memory", (
+    Section("Memory", (
+        Plot(title="Used", fields=(Field("used", "B"), Field("swap_used", "B", "swap used"))),
+        Values(title="Now", fields=(
+            Field("total", "B"), Field("used", "B"), Field("available", "B"), Field("swap_total", "B", "swap total"),
+            Field("swap_used", "B", "swap used"), Field("header.stamp", "s", "stamp"),
+        )),
+    )),
+    _READER,
+))
+
+GPU_PAGE = Page("GPU", (
+    Section("GPU", (
+        Plot(title="Load", fields=(Field("load", "%"),)),
+        Plot(title="Heat and power", fields=(Field("temperature", "degC"), Field("power", "W"))),
+        Plot(title="Memory", fields=(Field("memory_used", "B", "used"),)),
+        Plot(title="Fans", fields=(Field("fan_duty", "%", "fan duty"),)),
+        Values(title="Now", fields=(
+            Field("name"), Field("index"), Field("load", "%"), Field("memory_used", "B", "memory used"),
+            Field("memory_total", "B", "memory total"), Field("temperature", "degC"), Field("power", "W"),
+            Field("power_limit", "W", "power limit"), Field("clock", "Hz"), Field("memory_clock", "Hz", "memory clock"),
+            Field("uuid"), Field("bus_id", "", "PCI bus"),
+        )),
+    )),
+    _READER,
+))
+
+FAN_PAGE = Page("Fan", (
+    Section("Fan", (
+        Plot(title="Speed", fields=(Field("rpm", "rpm", "speed"),)),
+        Plot(title="Drive", fields=(Field("duty", "%"),)),
+        Values(title="Now", fields=(Field("name"), Field("rpm", "rpm", "speed"), Field("duty", "%"), Field("alarm"))),
+    )),
+    _READER,
+))
+
+DISK_PAGE = Page("Disk", (
+    Section("Disk", (
+        Plot(title="Traffic", fields=(Field("read_rate", "B/s", "read"), Field("write_rate", "B/s", "write"))),
+        Plot(title="Temperature", fields=(Field("temperature", "degC"),)),
+        Values(title="Now", fields=(
+            Field("name", "", "device"), Field("model"), Field("serial"), Field("capacity", "B"),
+            Field("temperature", "degC"), Field("mountpoints", "", "mount points"),
+        )),
+    )),
+    _READER,
+))
+
+NETWORK_INTERFACE_PAGE = Page("Network interface", (
+    Section("Network interface", (
+        Plot(title="Traffic", fields=(Field("receive_rate", "B/s", "receive"), Field("send_rate", "B/s", "send"))),
+        Values(title="Now", fields=(Field("name"), Field("up"), Field("link_speed", "bit/s", "link speed"))),
+    )),
+    _READER,
+))
+
+__all__ = [
+    "CAMERA_HYPERSPECTRAL_PAGE", "CAMERA_RGBD_PAGE", "CAMERA_RGB_PAGE", "COMPUTE_PAGE", "CPU_PAGE", "DISK_PAGE", "FAN_PAGE",
+    "GPU_PAGE", "MEMORY_PAGE", "NETWORK_INTERFACE_PAGE", "SERVO_PAGE",
+]
