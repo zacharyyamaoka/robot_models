@@ -244,7 +244,8 @@ uv run --isolated --no-sources --extra test python -m pytest -q --ignore=tests/t
 - `PYTHONDONTWRITEBYTECODE=1` keeps `__pycache__/` out of the rung folders, which robotparts vendors byte for byte.
 - The test extra takes the newest mujoco (the lock holds 4.1.0), so an API change upstream shows up here first; the
   floor is checked with `--with mujoco==3.11.0`. The OpenGL tests skip without a GL context; `MUJOCO_GL=egl` runs them
-  (on Mesa's software EGL where there is no GPU). Frame times: `uv run --extra test python tools/bench_mujoco_scene.py`.
+  (on Mesa's software EGL where there is no GPU). Frame times: `uv run --extra test python tools/bench_mujoco_scene.py`;
+  the test card (`IdealScene`, home vs turned, CPU and wall ms): `uv run --extra test python tools/bench_ideal_scene.py`.
 
 ## Design records
 

@@ -31,6 +31,7 @@ code, and belongs to the driver.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from functools import lru_cache
 from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
@@ -148,9 +149,10 @@ class PinholeCameraModel:
         return np.stack([self.fx * distorted[:, 0] + self.cx, self.fy * distorted[:, 1] + self.cy], axis=-1)
 
     def rays(self) -> np.ndarray:
-        """Each pixel of the undistorted grid as an optical-frame direction (height, width, 3) with z = 1."""
-        rows, cols = np.mgrid[0:self.height, 0:self.width].astype(float)
-        return np.stack([(cols - self.cx) / self.fx, (rows - self.cy) / self.fy, np.ones_like(rows)], axis=-1)
+        """Each pixel of the undistorted grid as an optical-frame direction (height, width, 3) with z = 1.
+
+        Computed once per lens and resolution and shared, so the array is read-only (copy it to write into it)."""
+        return _lens_rays(self.width, self.height, self.fx, self.fy, self.cx, self.cy)
 
     # --- the sensor ----------------------------------------------------------------------------------------------
 
@@ -159,20 +161,18 @@ class PinholeCameraModel:
         exposure_s = 0.004 if settings.exposure_time is None else float(settings.exposure_time)
         gain_db = 0.0 if settings.gain is None else float(settings.gain)
         scale = exposure_s * self.exposure_response * 10.0 ** (gain_db / 20.0)
-        return np.clip(np.asarray(radiance, dtype=float) * scale, 0.0, 1.0)
+        pixels = np.multiply(radiance, scale, dtype=float)       # one new float64 frame, clipped in place
+        return np.clip(pixels, 0.0, 1.0, out=pixels)
 
     def _through_lens(self, image: np.ndarray) -> np.ndarray:
         """Resample an undistorted-grid image onto the distorted sensor grid (nearest neighbour)."""
         if not any(self.distortion):
             return image
-        rows, cols = np.mgrid[0:self.height, 0:self.width].astype(float)
-        distorted = np.stack([((cols - self.cx) / self.fx).ravel(), ((rows - self.cy) / self.fy).ravel()], axis=-1)
-        ideal = self.undistort(distorted)
-        source_cols = np.rint(ideal[:, 0] * self.fx + self.cx).astype(int)
-        source_rows = np.rint(ideal[:, 1] * self.fy + self.cy).astype(int)
-        inside = (source_cols >= 0) & (source_cols < self.width) & (source_rows >= 0) & (source_rows < self.height)
-        out = np.zeros_like(image).reshape(self.height * self.width, *image.shape[2:])
-        out[inside] = image[source_rows[inside], source_cols[inside]]
+        sensor_pixels, source_pixels = _lens_resampling(self.width, self.height, self.fx, self.fy, self.cx, self.cy,
+                                                        self.distortion)
+        flat = np.asarray(image).reshape(self.height * self.width, *image.shape[2:])
+        out = np.zeros_like(flat)
+        out[sensor_pixels] = flat[source_pixels]
         return out.reshape(image.shape)
 
     def render(self, scene: Scene, settings: CameraSettings, camera_pose: Pose | None = None) -> CameraRender:
@@ -207,27 +207,93 @@ class IdealScene:
         pose = None if camera_pose is None else camera_pose.to_matrix()
         if pose is None or np.allclose(pose, np.eye(4), rtol=0.0, atol=1e-12):
             return self._home_view(camera)
-        directions = camera.rays() @ pose[:3, :3].T          # optical rays (z = 1) in the world
-        origin = pose[:3, 3]
-        with np.errstate(divide="ignore", invalid="ignore"):
-            along = (self.depth_m - origin[2]) / directions[..., 2]   # = z-depth along the turned axis (ray z = 1)
-        hit = (directions[..., 2] > 0.0) & np.isfinite(along) & (along > 0.0)
-        along = np.where(hit, along, 0.0)
-        points = origin + along[..., None] * directions
-        # where the home view of this lens draws that point of the plane, in (fractional) pixels
-        home_cols = camera.fx * points[..., 0] / self.depth_m + camera.cx
-        home_rows = camera.fy * points[..., 1] / self.depth_m + camera.cy
-        ramp = np.mod((home_rows + home_cols) / float(camera.height + camera.width), 1.0)
-        radiance = np.repeat(np.where(hit, ramp, 0.0)[..., None], 3, axis=-1)
-        return SceneView(radiance=radiance, depth_m=along)
+        return self._turned_view(camera, pose)
+
+    def _turned_view(self, camera: PinholeCameraModel, pose: np.ndarray) -> SceneView:
+        """The card seen from ``pose`` (4 x 4, optical frame in the world).
+
+        Per pixel: the ray r = (x, y, 1) turned into the world, d = R r, meets the plane z = depth_m after
+        ``along = (depth_m - origin_z) / d_z`` (also the z-depth, as r has z = 1); the point it meets sits where the home
+        view draws it, ``fx * point_x / depth_m + cx`` and ``fy * point_y / depth_m + cy``, and the ramp is their sum.
+
+        WHY per row + per column (0.7.1, driver_obsbot: 1920 x 1080 turned cost 5x home): d is linear in x (the column)
+        and y (the row), so d_z and the ramp's slope are a per-row vector plus a per-column vector; the frame-sized
+        work is then a handful of passes over one (height, width) grid, not a (height, width, 3) ray grid, its matrix
+        product and the 3-channel points. WHY float64 and not float32: tests/test_camera_model.py holds turned and
+        moved cards to 1e-9 of 0.7.0 (float32 rounds the ramp at ~6e-8); float64 here already costs about what home
+        does (tools/bench_ideal_scene.py)."""
+        rotation, origin = pose[:3, :3], pose[:3, 3]
+        size = (camera.height, camera.width)
+        ahead = self.depth_m - origin[2]                                    # the plane's height above the lens
+        if ahead <= 0.0:                                                    # on or past the plane: it is never ahead
+            return SceneView(radiance=np.zeros((*size, 3)), depth_m=np.zeros(size))
+        x = (np.arange(camera.width) - camera.cx) / camera.fx               # each column's ray, x / z
+        y = (np.arange(camera.height) - camera.cy) / camera.fy              # each row's ray, y / z
+        # the ramp = offset + along * slope, slope = (fx d_x + fy d_y) / depth_m / (height + width): per row + column
+        period = float(camera.height + camera.width)
+        to_ramp = (camera.fx * rotation[0] + camera.fy * rotation[1]) / (self.depth_m * period)
+        offset = ((camera.fx * origin[0] + camera.fy * origin[1]) / self.depth_m + camera.cx + camera.cy) / period
+
+        along = np.add((rotation[2, 1] * y + rotation[2, 2])[:, None], (rotation[2, 0] * x)[None, :])   # d_z
+        with np.errstate(divide="ignore"):
+            np.divide(ahead, along, out=along)
+        # WHY this test is 0.7.0's (d_z > 0, finite, along > 0): with the plane ahead, along > 0 exactly when d_z > 0,
+        # and along = inf exactly when d_z = +0 or underflows
+        hit = along > 0.0
+        hit &= along < np.inf
+        miss = np.logical_not(hit, out=hit)
+        np.copyto(along, 0.0, where=miss)                                   # no return: depth 0
+
+        ramp = np.add((to_ramp[1] * y + to_ramp[2])[:, None], (to_ramp[0] * x)[None, :])
+        ramp *= along
+        ramp += offset
+        ramp -= np.floor(ramp)                                              # the card repeats: ramp mod 1
+        np.copyto(ramp, 0.0, where=miss)
+        return SceneView(radiance=_grey(ramp), depth_m=along)
 
     def _home_view(self, camera: PinholeCameraModel) -> SceneView:
-        rows, cols = np.mgrid[0:camera.height, 0:camera.width]
-        ramp = (rows + cols) / float(camera.height + camera.width)  # 0..1 diagonal ramp
+        rows, cols = np.arange(camera.height), np.arange(camera.width)
+        ramp = np.add(rows[:, None], cols[None, :]) / float(camera.height + camera.width)  # 0..1 diagonal ramp
         # WHY radiance = the ramp: 4 ms x IDEAL_EXPOSURE_RESPONSE (250) = 1, so the card reads exactly the ramp at
         # IdealCamera's default 4 ms, 0 dB, as it always has.
-        radiance = np.repeat(ramp[..., None], 3, axis=-1)
-        return SceneView(radiance=radiance, depth_m=np.full((camera.height, camera.width), self.depth_m))
+        return SceneView(radiance=_grey(ramp), depth_m=np.full((camera.height, camera.width), self.depth_m))
+
+
+def _grey(level: np.ndarray) -> np.ndarray:
+    """(height, width) -> (height, width, 3), the same value in each channel: one write, no repeat's temporaries."""
+    radiance = np.empty((*level.shape, 3), dtype=level.dtype)
+    radiance[...] = level[..., None]
+    return radiance
+
+
+# WHY cached per lens and resolution (0.7.1, driver_obsbot): a twin renders the same lens every frame, and these are
+# frame-sized arrays that only the lens decides. The rays ignore distortion (they are the UNdistorted grid), so lenses
+# that differ only in distortion share them; the resampling map is keyed by the distortion too. Read-only, because
+# every look shares them. A few entries: a twin holds one or two lenses, a test a handful.
+@lru_cache(maxsize=16)
+def _lens_rays(width: int, height: int, fx: float, fy: float, cx: float, cy: float) -> np.ndarray:
+    rows, cols = np.mgrid[0:height, 0:width].astype(float)
+    rays = np.stack([(cols - cx) / fx, (rows - cy) / fy, np.ones_like(rows)], axis=-1)
+    rays.flags.writeable = False
+    return rays
+
+
+@lru_cache(maxsize=16)
+def _lens_resampling(width: int, height: int, fx: float, fy: float, cx: float, cy: float,
+                     distortion: tuple[float, ...]) -> tuple[np.ndarray, np.ndarray]:
+    """Which sensor pixels (flat indices) see something, and which undistorted-grid pixel (flat index) each one reads."""
+    lens = PinholeCameraModel(width=width, height=height, fx=fx, fy=fy, cx=cx, cy=cy, distortion=distortion)
+    rows, cols = np.mgrid[0:height, 0:width].astype(float)
+    distorted = np.stack([((cols - cx) / fx).ravel(), ((rows - cy) / fy).ravel()], axis=-1)
+    ideal = lens.undistort(distorted)
+    source_cols = np.rint(ideal[:, 0] * fx + cx).astype(int)
+    source_rows = np.rint(ideal[:, 1] * fy + cy).astype(int)
+    inside = (source_cols >= 0) & (source_cols < width) & (source_rows >= 0) & (source_rows < height)
+    sensor_pixels = np.flatnonzero(inside)
+    source_pixels = source_rows[inside] * width + source_cols[inside]
+    sensor_pixels.flags.writeable = False
+    source_pixels.flags.writeable = False
+    return sensor_pixels, source_pixels
 
 
 __all__ = ["CameraRender", "IdealScene", "PinholeCameraModel", "Scene", "SceneView"]
