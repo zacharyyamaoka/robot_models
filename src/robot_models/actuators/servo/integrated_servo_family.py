@@ -138,7 +138,7 @@ class IntegratedServo(ModelFamily, id="integrated_servo"):
         equation = ("MuJoCo's own: mjDYN_DCMOTOR (electrical dynamics), mjGAIN_DCMOTOR (K or K/R), mjBIAS_DCMOTOR "
                     "(back-EMF, cogging, LuGre friction)")
         references = (refs.KRAUSE_2013, refs.MUJOCO_DCMOTOR)
-        note = ("robotparts' rung: its terms are MuJoCo's arrays (the packed names); motorconst and resistance "
+        note = ("robotparts' model: its terms are MuJoCo's arrays (the packed names); motorconst and resistance "
                 "required, the rest optional, as its model.json marks them.")
 
     class Envelope(Drivetrain, level=5, name="envelope"):

@@ -4,7 +4,7 @@ Spec: PEP 0004 §5.11 and §6.10.
 
 The climb: M0 places a rigid tool at the tool centre point; M1 maps the width command to the finger opening; M2 adds
 the grip force and the contact friction that holds an object; M2.wear lets that friction change with grasp cycles. M6
-and M7 are the learned rungs every type has.
+and M7 are the learned models every type has.
 """
 
 from __future__ import annotations

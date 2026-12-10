@@ -9,7 +9,7 @@ Spec: PEP 0004 §5.8 and §6.7.
 The colour stream itself is the camera type's (`sensors/camera`), so this ladder lists only what depth adds. Depth is
 triangulated with `stereo_focal_length`, the stereo imagers' rectified focal length in pixels (on a typical unit, the IR
 pair): it is the f of triangulation, not the colour camera's, which only receives depth after the `depth_to_color`
-transform. sim2real's `camera_rgbd` card maps one to one onto all five rungs (PEP 0004's rung map).
+transform. sim2real's `camera_rgbd` card maps one to one onto all five models (PEP 0004's rung map).
 """
 
 from robot_models import references as refs

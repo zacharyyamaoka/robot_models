@@ -8,14 +8,14 @@ The ladder climbs the way a joint's torque model grows:
 - M2 to M3 are friction, from Coulomb and viscous through Stribeck, load, LuGre, and weakening with a capture level.
 - M4 adds the drivetrain, rotor ripple, backlash and compliance, and composes the drive's own delay loop.
 - M5 is the electrics and heat (MuJoCo's DC motor, and the drive's ceiling) and the wear that grows with use.
-- M6 is a learned residual on the wear rung and M7 a black-box network.
+- M6 is a learned residual on the wear model and M7 a black-box network.
 
 Torques, speeds and inertias are at the OUTPUT, after the reducer, as `IntegratedServo`'s parameters hold them; kt,
 kv and rotor_inertia stay on the rotor. Every name below is a canonical one: sim2real's twin names, the registry's
 keys and the exporter's fields are aliases (a unit never appears in a canonical name), and MuJoCo's arrays are packed
-names. What a deployment sets (gains, current limit) is `deployment`, never a rung's parameter.
+names. What a deployment sets (gains, current limit) is `deployment`, never a model's parameter.
 
-Stepping (PEP 0008): a firmware twin pushes on a joint, torque in and motion out. `model.joint_model()` puts a rung's
+Stepping (PEP 0008): a firmware twin pushes on a joint, torque in and motion out. `model.joint_model()` puts a model's
 resisting torque on its own inertia (`robot_models.actuators.servo.joint_models`); M0.ideal, M1.datasheet,
 M2.coulomb_viscous, M3.stribeck, M3.load, M3.lugre and M4.ripple step. M5.dcmotor cannot step here: it is MuJoCo's own
 electrics with no reference physics, so it runs as a joint of a `robot_models.mujoco_world.MujocoWorld`.
@@ -302,7 +302,7 @@ RUNGS = (
         equation=("MuJoCo's own: mjDYN_DCMOTOR (electrical dynamics), mjGAIN_DCMOTOR (K or K/R), mjBIAS_DCMOTOR "
                   "(back-EMF, cogging, LuGre friction)"),
         references=(references.KRAUSE_2013, references.MUJOCO_DCMOTOR),
-        note=("robotparts' rung: its terms are MuJoCo's arrays (the packed names); motorconst and resistance "
+        note=("robotparts' model: its terms are MuJoCo's arrays (the packed names); motorconst and resistance "
               "required, the rest optional, as its model.json marks them."),
     ),
     Rung(

@@ -3,7 +3,7 @@
 The ladder climbs from an ideal belt (the drum's turns become belt travel, a rigid mass moves under a force) through
 friction on the belt, the belt's stretch between drum and load (where the moving mass splits into the drive side's and
 the load side's), and friction that grows with the belt's distance, to a grey-box residual and a black-box network. Its
-rungs are numbered by the actuator's layers (sim2real's decision, the same M2 and M3 friction rungs, here as forces on
+models are numbered by the actuator's layers (sim2real's decision, the same M2 and M3 friction models, here as forces on
 the belt); there is no M1 because the type has no Datasheet class yet.
 
 Spec: PEP 0004 §5.12 and §6.11.

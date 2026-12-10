@@ -1,0 +1,30 @@
+{#-
+  Copied from mkdocs-material 9.8.2's partials/toc.html; the one change is the collapse rule below.
+  WHY (Zach 2026-12-10: "lead essential with what the stock dataclass looks like"): stock Material folds the TOC into
+  the FIRST H1's children, so a type page whose sections are H1s (Parameters, Models, Outside, Generic) listed only
+  Parameters' headings. Here the fold happens only when the page has a single H1 (every ordinary page, unchanged) and
+  is skipped when it has several, or when its front matter sets `toc_all_h1: true`.
+-#}
+{% set title = lang.t("toc") %}
+{% if config.mdx_configs.toc and config.mdx_configs.toc.title %}
+  {% set title = config.mdx_configs.toc.title %}
+{% endif %}
+<nav class="md-nav md-nav--secondary" aria-label="{{ title | e }}">
+  {% set toc = page.toc %}
+  {% set first = toc | first %}
+  {% set all_h1 = (page.meta and page.meta.toc_all_h1) or (toc | selectattr("level", "equalto", 1) | list | length) > 1 %}
+  {% if first and first.level == 1 and not all_h1 %}
+    {% set toc = first.children %}
+  {% endif %}
+  {% if toc %}
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      {{ title }}
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      {% for toc_item in toc %}
+        {% include "partials/toc-item.html" %}
+      {% endfor %}
+    </ul>
+  {% endif %}
+</nav>

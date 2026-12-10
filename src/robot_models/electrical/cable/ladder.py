@@ -1,14 +1,14 @@
 """The ladder of a cable: one or more insulated conductors, as power, motor phases or a signal pair.
 
     from robot_models.electrical.cable.ladder import LADDER
-    LADDER.parameters("M2.heat")   # what the conductor-heating rung needs, M1's names included
+    LADDER.parameters("M2.heat")   # what the conductor-heating model needs, M1's names included
 
-Rungs: M0 an ideal conductor, M1 its resistance and how it rises with temperature (the voltage drop at a current),
+Models: M0 an ideal conductor, M1 its resistance and how it rises with temperature (the voltage drop at a current),
 M2.inductance a pair's loop inductance (the L·di/dt spike on a long supply run), M2.heat the conductor's temperature
 under I²R heating against its insulation and the free air around it. How the cable is routed (its ambient, how many
-current-carrying conductors run beside it) is not on a rung: see `deployment`.
+current-carrying conductors run beside it) is not a model's parameter: see `deployment`.
 
-The numbers (the gauge table, the cited limits) and the code that runs these rungs are `cable.py`, `gauge.py` and
+The numbers (the gauge table, the cited limits) and the code that runs these models are `cable.py`, `gauge.py` and
 `signal_limits.py` beside this file; robot_thermal_performance's `wire_thermal` integrates M2.heat over a current
 profile. Spec: PEP 0004 (one ladder per part type).
 """

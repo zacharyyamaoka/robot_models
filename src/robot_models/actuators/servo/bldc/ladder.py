@@ -1,9 +1,9 @@
 """A brushless motor alone, at its shaft: its ladder of models (PEP 0004).
 
-Rung M1 states every `BldcMotor` field; the fitted rungs above it are sim2real's `motor` card, moved here, with a
-Stribeck rung (M3: breakaway falling to Coulomb with shaft speed) between its bearing friction (M2) and its cogging
-(M4). A bare motor has no reducer, so the output the ladder speaks of is the rotor itself, its shaft, and robotparts'
-actuator rungs (M0 to M5) read as 1:1 actuators on it.
+Model M1.datasheet states every `BldcMotor` field; the fitted models above it are sim2real's `motor` card, moved
+here, with a Stribeck model (M3: breakaway falling to Coulomb with shaft speed) between its bearing friction (M2) and its
+cogging (M4). A bare motor has no reducer, so the output the ladder speaks of is the rotor itself, its shaft, and robotparts'
+actuator models (M0 to M5) read as 1:1 actuators on it.
 
 Spec: PEP 0004 §5.3 and §6.2.
 """
@@ -116,7 +116,7 @@ RUNGS = (
         adds=M2_NEEDS,
         equation="τ_r = coulomb_friction·sign(ω) + viscous_friction·ω",
         references=(references.ARMSTRONG_1994, references.OLSSON_1998),
-        note=("the actuator's M2 on a bare motor: robotparts' actuator rungs cover its category, and its coverage "
+        note=("the actuator's M2 on a bare motor: robotparts' actuator models cover its category, and its coverage "
               "ruler asks a BLDC motor's M2 for both."),
     ),
     # WHY an M3 the motor card does not have (PEP 0004 amendment 1): robotparts' coverage ruler asks a BLDC motor's M3

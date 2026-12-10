@@ -2,13 +2,14 @@
 the q-axis current in a motor's windings.
 
     from robot_models.actuators.servo.foc_controller.ladder import LADDER
-    LADDER.parameters("M2.ceiling_heat")   # what the voltage-ceiling and heating rung needs, M1's names included
+    LADDER.parameters("M2.ceiling_heat")   # what the voltage-ceiling and heating model needs, M1's names included
 
-Rungs: M0 the commanded current as is, M1 the transport delay and first-order current loop, M2 the voltage ceiling and
+Models: M0 the commanded current as is, M1 the transport delay and first-order current loop, M2 the voltage ceiling and
 the board's heating (and M2.wear, the board's cooling ageing with hours), M6 the grey-box residual, M7 the learned net.
-A deployment's own settings (torque cap, host loop rate, modulation-limit setting) are not on a rung: see `deployment`.
+A deployment's own settings (torque cap, host loop rate, modulation-limit setting) are not a model's parameters: see
+`deployment`.
 
-Spec: PEP 0004 §5.5 and §6.4. Sources: sim2real's `driver` card (its rungs, parameters and equations).
+Spec: PEP 0004 §5.5 and §6.4. Sources: sim2real's `driver` card (its models, parameters and equations).
 """
 
 from robot_models import references

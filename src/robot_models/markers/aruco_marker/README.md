@@ -4,7 +4,7 @@
 
 A printed sheet carrying one or more ArUco markers rigidly.
 
-**4 rungs** · 8 parameters · 3 aliases · 0 packed names · 0 deployment-only names · folder `markers/aruco_marker/`.
+**4 models** on 4 rungs · 8 parameters across its models · 3 aliases · 0 packed names · 0 deployment-only names · folder `markers/aruco_marker/`.
 
 In code: `ladders()["aruco_marker"]` from [`robot_models.ladder`](../../ladder.py). Every type: [docs/TYPES.md](../../../../docs/TYPES.md). Spec: [PEP 0004](../../../../docs/peps/0004-model-ladders-by-type.md).
 
@@ -32,22 +32,22 @@ flowchart BT
   class M0_nominal,M1_as_built,M2_print_scale,M3_curl physics
 ```
 
-Read it bottom up: each solid arrow runs from a rung's base to the rung that extends it, and a rung needs everything below it on its own chain (its fallback). Blue box: a physics rung.
+Read it bottom up: each solid arrow runs from a model's base to the model that extends it, and a model needs everything below it on its own chain (its fallback). Models on the same rung (the same M number) are variants of each other. Blue box: a physics model.
 
-## Rungs
+## Models
 
-Bottom up. *Needs* is what the rung's model cannot run without, new over its base; *reads when stated* is what it uses when a source states it. A rung needs everything its base needs.
+Bottom up, one row per model; models on the same rung are variants of each other. *Parameters* is how many named parameters the model reads, everything its base reads included. *Needs* is what the model cannot run without, new over its base; *reads when stated* is what it uses when a source states it. A model needs everything its base needs.
 
-| rung | title | base | needs (adds) | reads when stated (optional) | code | equation | references |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| <a id="rung-m0-nominal"></a>`M0.nominal` | The sheet as designed, where CAD put it | — | `dictionary`, `marker_ids`, `marker_length`, `layout`, `pose_on_link` | — | — | `X_corner = FK(q) · pose_on_link · layout_corner` | [ZHANG_2000](#ref-zhang_2000), [GARRIDO_2014](#ref-garrido_2014) |
-| <a id="rung-m1-as_built"></a>`M1.as_built` | How the sheet was actually stuck down | [`M0.nominal`](#rung-m0-nominal) | `as_built_offset` | — | — | `X_corner = FK(q) · pose_on_link · as_built_offset · layout_corner` | [TRIGGS_2000](#ref-triggs_2000) |
-| <a id="rung-m2-print_scale"></a>`M2.print_scale` | Print scale | [`M1.as_built`](#rung-m1-as_built) | `print_scale` | — | — | `X_corner = FK(q) · pose_on_link · as_built_offset · (print_scale · layout_corner)` | [STROBL_2011](#ref-strobl_2011) |
-| <a id="rung-m3-curl"></a>`M3.curl` | A sheet that is not flat | [`M2.print_scale`](#rung-m2-print_scale) | `flatness` | — | — | `layout_corner z = flatness·(2x/L)² (a bow across the sheet's length L)` | [STROBL_2011](#ref-strobl_2011) |
+| model | title | parameters | base | needs (adds) | reads when stated (optional) | code | equation | references |
+| --- | --- | ---: | --- | --- | --- | --- | --- | --- |
+| <a id="rung-m0-nominal"></a>`M0.nominal` | The sheet as designed, where CAD put it | 5 | — | `dictionary`, `marker_ids`, `marker_length`, `layout`, `pose_on_link` | — | — | `X_corner = FK(q) · pose_on_link · layout_corner` | [ZHANG_2000](#ref-zhang_2000), [GARRIDO_2014](#ref-garrido_2014) |
+| <a id="rung-m1-as_built"></a>`M1.as_built` | How the sheet was actually stuck down | 6 | [`M0.nominal`](#rung-m0-nominal) | `as_built_offset` | — | — | `X_corner = FK(q) · pose_on_link · as_built_offset · layout_corner` | [TRIGGS_2000](#ref-triggs_2000) |
+| <a id="rung-m2-print_scale"></a>`M2.print_scale` | Print scale | 7 | [`M1.as_built`](#rung-m1-as_built) | `print_scale` | — | — | `X_corner = FK(q) · pose_on_link · as_built_offset · (print_scale · layout_corner)` | [STROBL_2011](#ref-strobl_2011) |
+| <a id="rung-m3-curl"></a>`M3.curl` | A sheet that is not flat | 8 | [`M2.print_scale`](#rung-m2-print_scale) | `flatness` | — | — | `layout_corner z = flatness·(2x/L)² (a bow across the sheet's length L)` | [STROBL_2011](#ref-strobl_2011) |
 
 ## Vocabulary
 
-Every parameter the ladder holds, by the rung that first reads it. — as a unit: dimensionless (a ratio or a count).
+Every parameter the ladder holds, by the model that first reads it. — as a unit: dimensionless (a ratio or a count).
 
 | parameter | SI unit | shape | definition | first read on |
 | --- | --- | --- | --- | --- |
@@ -84,9 +84,9 @@ None.
 
 ## References
 
-The works the rungs cite, by their names in [`robot_models.references`](../../references.py).
+The works the models cite, by their names in [`robot_models.references`](../../references.py).
 
-- <a id="ref-garrido_2014"></a>**GARRIDO_2014**: Garrido-Jurado, Muñoz-Salinas, Madrid-Cuevas, Marín-Jiménez (2014). Automatic generation and detection of highly reliable fiducial markers under occlusion. Pattern Recognition 47(6):2280-2292. no stable URL or DOI. What the rung uses: the ArUco dictionaries, their ids and the detector OpenCV ships. Cited by [`M0.nominal`](#rung-m0-nominal).
-- <a id="ref-strobl_2011"></a>**STROBL_2011**: Strobl, Hirzinger (2011). More accurate pinhole camera calibration with imperfect planar target. IEEE International Conference on Computer Vision Workshops. no stable URL or DOI. What the rung uses: a target's own geometry (scale, flatness) fitted with the camera. Cited by [`M2.print_scale`](#rung-m2-print_scale), [`M3.curl`](#rung-m3-curl).
-- <a id="ref-triggs_2000"></a>**TRIGGS_2000**: Triggs, McLauchlan, Hartley, Fitzgibbon (2000). Bundle adjustment: a modern synthesis. Vision Algorithms: Theory and Practice, LNCS 1883, Springer. no stable URL or DOI (chapter). What the rung uses: robust bundle adjustment, priors and the gauge (one sticker held at CAD). Cited by [`M1.as_built`](#rung-m1-as_built).
-- <a id="ref-zhang_2000"></a>**ZHANG_2000**: Zhang (2000). A flexible new technique for camera calibration. IEEE Transactions on Pattern Analysis and Machine Intelligence. [doi:10.1109/34.888718](https://doi.org/10.1109/34.888718). What the rung uses: pinhole intrinsics from a planar target in several poses. Cited by [`M0.nominal`](#rung-m0-nominal).
+- <a id="ref-garrido_2014"></a>**GARRIDO_2014**: Garrido-Jurado, Muñoz-Salinas, Madrid-Cuevas, Marín-Jiménez (2014). Automatic generation and detection of highly reliable fiducial markers under occlusion. Pattern Recognition 47(6):2280-2292. no stable URL or DOI. What the model uses: the ArUco dictionaries, their ids and the detector OpenCV ships. Cited by [`M0.nominal`](#rung-m0-nominal).
+- <a id="ref-strobl_2011"></a>**STROBL_2011**: Strobl, Hirzinger (2011). More accurate pinhole camera calibration with imperfect planar target. IEEE International Conference on Computer Vision Workshops. no stable URL or DOI. What the model uses: a target's own geometry (scale, flatness) fitted with the camera. Cited by [`M2.print_scale`](#rung-m2-print_scale), [`M3.curl`](#rung-m3-curl).
+- <a id="ref-triggs_2000"></a>**TRIGGS_2000**: Triggs, McLauchlan, Hartley, Fitzgibbon (2000). Bundle adjustment: a modern synthesis. Vision Algorithms: Theory and Practice, LNCS 1883, Springer. no stable URL or DOI (chapter). What the model uses: robust bundle adjustment, priors and the gauge (one sticker held at CAD). Cited by [`M1.as_built`](#rung-m1-as_built).
+- <a id="ref-zhang_2000"></a>**ZHANG_2000**: Zhang (2000). A flexible new technique for camera calibration. IEEE Transactions on Pattern Analysis and Machine Intelligence. [doi:10.1109/34.888718](https://doi.org/10.1109/34.888718). What the model uses: pinhole intrinsics from a planar target in several poses. Cited by [`M0.nominal`](#rung-m0-nominal).

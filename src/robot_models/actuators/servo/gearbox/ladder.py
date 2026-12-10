@@ -4,7 +4,7 @@ The ladder climbs from the ideal ratio (M0) through the datasheet's stated value
 friction that grows with the transmitted load (M3) and backlash with torsional stiffness (M4), to backlash that opens
 with use (M4.wear), a grey-box residual (M6) and a black-box network (M7).
 
-Its vocabulary is the `Gearbox` datasheet's typed fields (which M1 states) plus the names a fit adds on the rungs
+Its vocabulary is the `Gearbox` datasheet's typed fields (which M1 states) plus the names a fit adds on the models
 above. A gearbox has no packed names and no deployment-only names: its parameters are all its own.
 
 Spec: PEP 0004 §5.4 and §6.3.
@@ -111,7 +111,7 @@ RUNGS = (
         adds=("coulomb_friction", "viscous_friction"),
         equation="τ_r = coulomb_friction·sign(v) + viscous_friction·v at the output",
         references=(references.ARMSTRONG_1994, references.OLSSON_1998),
-        note=("the actuator's M2 on a reducer, its no-load running torque: robotparts' load rung requires both, and "
+        note=("the actuator's M2 on a reducer, its no-load running torque: robotparts' load model requires both, and "
               "its coverage ruler asks a gearbox's M2 for coulomb_friction."),
     ),
     Rung(

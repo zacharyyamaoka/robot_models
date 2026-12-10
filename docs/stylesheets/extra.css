@@ -85,3 +85,25 @@ p.mkd-glr-script-out {
 /* In the modal, long code cells (equations) wrap at spaces so every column fits the screen; names stay whole. */
 .table-expand-body table:not([class]) code { white-space: normal; word-break: normal; overflow-wrap: normal; }
 .table-expand-body table:not([class]) td { min-width: 8rem; }
+
+/* Mermaid in dark mode. WHY (Zach, 2026-12-10: "Diagrams don't show well on dark mode"): Material draws every diagram
+   in a closed shadow root whose stylesheet sets each label's text to var(--md-mermaid-label-fg-color), which beats a
+   classDef's own `color:`; in slate that is a light grey, so labels vanished on the pale fills every generated diagram
+   uses. Custom properties cross the shadow boundary, so in slate the boxes' text turns dark. Every box (and every
+   "another type" frame) sets its own pale fill in its classDef, so dark text reads in both schemes. Edge labels are
+   drawn in Material's edge colour on its label background (light on dark in slate), so they are left alone. */
+[data-md-color-scheme="slate"] .mermaid {
+  --md-mermaid-label-fg-color: #1a1a1a;
+}
+
+/* Panzoom's reset / full-screen buttons float over the diagram's top-right corner. WHY (verifier 2026-12-10): they hid
+   the read() -> ServoState node of every port diagram and the hero's "Outside" title. A strip of padding above each
+   diagram gives the buttons a row of their own; full screen keeps the plugin's own layout. */
+/* The padding alone was not enough (verifier, 2026-12-10, again): the buttons sit at the plugin's fixed 10px offset in
+   their own font size, so a padding in the diagram's em under-shot and the top-right node stayed covered. Outside full
+   screen the button bar now takes its own row, flowed above the diagram at the right, so nothing can sit under it
+   whatever the font or the diagram's width. Full screen keeps the plugin's floating bar. */
+.panzoom-box:not(.panzoom-fullscreen) { padding-top: 0.3rem; }
+.panzoom-box:not(.panzoom-fullscreen) > .panzoom-nav {
+  position: static; width: max-content; margin: 0 0.4rem 0.3rem auto;
+}
