@@ -3,7 +3,7 @@ type: decision
 id: "0013"
 title: "A contract is a typed function signature; Contract objects are derived from it"
 package: robot_models
-status: proposed
+status: accepted
 date: 2026-12-10
 decided_by:
 supersedes:
