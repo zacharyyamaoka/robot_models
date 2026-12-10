@@ -24,7 +24,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
-from typing import ClassVar, Union
+from typing import ClassVar
 
 import numpy as np
 
@@ -106,7 +106,8 @@ class EccentricityParameters:
         object.__setattr__(self, "eccentricity_harmonics", _normalised_harmonics(self.eccentricity_harmonics))
 
 
-EncoderParameters = Union[QuantiserParameters, NoiseLatencyParameters, EccentricityParameters]
+# WHY a runtime PEP 604 union (not a string annotation): its __args__ are read at runtime.
+EncoderParameters = QuantiserParameters | NoiseLatencyParameters | EccentricityParameters
 
 # --- the rungs as pure functions -------------------------------------------------------------------------------------
 
@@ -132,27 +133,28 @@ def eccentricity_error(harmonics: Iterable[Sequence[float]], angle_rad: np.ndarr
 
 
 def _delayed_angle_and_noise(parameters: NoiseLatencyParameters | EccentricityParameters, angle_at: AngleAt,
-                             time_s: np.ndarray, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
+                             time_s: np.ndarray, random_generator: np.random.Generator
+                             ) -> tuple[np.ndarray, np.ndarray]:
     time_s = np.asarray(time_s, dtype=float)
     delayed = np.asarray(angle_at(time_s - parameters.latency), dtype=float)
     # WHY always draw, even at noise_sigma = 0: M2 must draw the very same noise as M1 for one seed, so a rung that
     # falls back to the one below it is the same model, sample for sample.
-    noise = rng.normal(0.0, parameters.noise_sigma, size=delayed.shape)
+    noise = random_generator.normal(0.0, parameters.noise_sigma, size=delayed.shape)
     return delayed, noise
 
 
 def read_noise_latency(parameters: NoiseLatencyParameters | EccentricityParameters, angle_at: AngleAt,
-                       time_s: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+                       time_s: np.ndarray, random_generator: np.random.Generator) -> np.ndarray:
     """M1.noise_latency: round((q(t − latency) + n)/lsb)·lsb, n ~ N(0, noise_sigma²), at each ``time_s``."""
-    delayed, noise = _delayed_angle_and_noise(parameters, angle_at, time_s, rng)
+    delayed, noise = _delayed_angle_and_noise(parameters, angle_at, time_s, random_generator)
     lsb = resolution_rad(parameters.counts_per_rev)
     return np.round((delayed + noise) / lsb) * lsb
 
 
 def read_eccentricity(parameters: EccentricityParameters, angle_at: AngleAt, time_s: np.ndarray,
-                      rng: np.random.Generator) -> np.ndarray:
+                      random_generator: np.random.Generator) -> np.ndarray:
     """M2.eccentricity: round((qd + e(qd) + n)/lsb)·lsb with qd = q(t − latency): the error rides the delayed angle."""
-    delayed, noise = _delayed_angle_and_noise(parameters, angle_at, time_s, rng)
+    delayed, noise = _delayed_angle_and_noise(parameters, angle_at, time_s, random_generator)
     lsb = resolution_rad(parameters.counts_per_rev)
     distorted = delayed + eccentricity_error(parameters.eccentricity_harmonics, delayed)
     return np.round((distorted + noise) / lsb) * lsb
@@ -254,8 +256,9 @@ def _fit_latency_and_harmonics(time_s: np.ndarray, angle_rad: np.ndarray, report
 
 
 def _noise_sigma_from_residual(residual: np.ndarray, counts_per_rev: int) -> float:
-    # WHY subtract lsb²/12: with noise of an lsb or more the quantiser is dithered, so its error is uniform and
-    # independent of the noise (Widrow): the residual's variance is noise_sigma² + lsb²/12.
+    # WHY subtract lsb²/12: the quantiser's error is uniform on ±lsb/2 and independent of the noise whenever the input
+    # is uniform modulo lsb (Widrow) - dithered by noise of an lsb or more, or by a moving shaft sweeping many lsb even
+    # at sub-lsb noise - so the residual's variance is noise_sigma² + lsb²/12. Pinned by test_models_encoder_guards.py.
     variance = float(np.var(residual)) - resolution_rad(counts_per_rev) ** 2 / 12.0
     return math.sqrt(max(variance, 0.0))
 
