@@ -36,6 +36,17 @@ def _tightest(value: float | None, *limits: float | None, keep=min) -> float | N
     return keep([value, *stated])
 
 
+def _shared_limit(*limits: float | None, keep=min) -> float | None:
+    """The limit every part accepts: the tightest of the STATED limits (`keep=min` for a ceiling, `max` for a floor),
+    None only when no part states one.
+
+    WHY not `_tightest`: a supply range or a current rating is a limit on every side, not a value narrowed by caps.
+    A motor that states no supply range still runs only inside its drive's, so the drive's range is the servo's
+    (found composing a joint whose motor states no range and whose drive states 10-44 V: the servo had none).
+    """
+    stated = [limit for limit in limits if limit is not None]
+    return keep(stated) if stated else None
+
 def _times(*factors: float | None) -> float | None:
     """The product of the factors, or None when any is None."""
     product = 1.0
@@ -118,6 +129,8 @@ def compose_servo(motor: BldcMotor, gearbox: Gearbox, drive: FocController | Non
     - nominal_voltage: the motor's. voltage_min = max(motor's, drive's); voltage_max = min(motor's, drive's).
     - max_phase_current = min(motor's, drive.max_phase_current);
       rated_phase_current = min(motor's, drive.continuous_phase_current).
+      Each over the parts that state it: the drive's alone when the motor states none, and the reverse
+      (`_shared_limit`).
     - mass = motor.mass + gearbox.mass (+ drive.mass with a drive); None when any is unstated.
     - None: coulomb_friction, viscous_friction, torque_ripple (WHY: the reducer's own losses are unstated, and the
       motor's reflected alone would understate the servo's), and the housing dimensions (outer_diameter,
@@ -154,10 +167,10 @@ def compose_servo(motor: BldcMotor, gearbox: Gearbox, drive: FocController | Non
         encoder_bits=motor.encoder_bits,
         # supply and currents: the range both the motor and the drive accept
         nominal_voltage=motor.nominal_voltage,
-        voltage_min=_tightest(motor.voltage_min, with_drive.voltage_min, keep=max),
-        voltage_max=_tightest(motor.voltage_max, with_drive.voltage_max),
-        max_phase_current=_tightest(motor.max_phase_current, with_drive.max_phase_current),
-        rated_phase_current=_tightest(motor.rated_phase_current, with_drive.continuous_phase_current),
+        voltage_min=_shared_limit(motor.voltage_min, with_drive.voltage_min, keep=max),
+        voltage_max=_shared_limit(motor.voltage_max, with_drive.voltage_max),
+        max_phase_current=_shared_limit(motor.max_phase_current, with_drive.max_phase_current),
+        rated_phase_current=_shared_limit(motor.rated_phase_current, with_drive.continuous_phase_current),
         mass=_sum(motor.mass, gearbox.mass, *((drive.mass,) if drive is not None else ())),
     )
 

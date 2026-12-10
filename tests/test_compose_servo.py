@@ -84,6 +84,23 @@ def test_the_composed_servo_feeds_the_families_m1_rung():
 
 # --- the CAN 11 pendulum: JMC 60ASM200 + StepperOnline AD60 1:10 from robotparts ------------------------------------
 
+def test_a_motor_with_no_supply_or_current_limits_takes_the_drives():
+    # Found composing the CAN 11 pendulum: the JMC states no supply range, the moteus states 10-44 V, and the
+    # composed servo came back with no range at all. A limit is the tightest of the limits that ARE stated.
+    motor = BldcMotor(peak_torque=1.28, kt=0.1)
+    drive = FocController(voltage_min=10.0, voltage_max=44.0, max_phase_current=100.0, continuous_phase_current=20.0)
+    servo = compose_servo(motor, Gearbox(gear_ratio=10.0), drive)
+    assert servo.voltage_min == 10.0 and servo.voltage_max == 44.0
+    assert servo.max_phase_current == 100.0 and servo.rated_phase_current == 20.0
+    # and the other way round: a motor's limits stand alone when the drive states none
+    alone = compose_servo(MOTOR, GEARBOX, FocController())
+    assert alone.voltage_min == 12.0 and alone.voltage_max == 48.0
+    assert alone.max_phase_current == 20.0 and alone.rated_phase_current == 5.0
+    # nobody states one: unknown, never invented
+    neither = compose_servo(motor, Gearbox(gear_ratio=10.0))
+    assert neither.voltage_min is None and neither.voltage_max is None and neither.max_phase_current is None
+
+
 ROBOTPARTS = pathlib.Path("/home/bam/robotparts")
 REPO = pathlib.Path(__file__).resolve().parents[1]
 PENDULUM = """
@@ -92,9 +109,14 @@ sys.path.insert(0, '/home/bam/robotparts')
 import user
 from robot_models.actuators.servo import BldcMotor, Gearbox
 from robot_models.actuators.servo.compose import compose_servo
+from robot_models.actuators.servo.foc_controller.foc_controller import FocController
 motor = BldcMotor.from_part(user.datasheet('jmc-60asm200-5-1024c'))
 gearbox = Gearbox.from_part(user.datasheet('stepperonline-ad60-g10-d14'))
 servo = compose_servo(motor, gearbox)
+drive = FocController.from_part(user.datasheet('mjbots-moteus-r4-11'), mapping={'max_phase_current': 'peak_phase_current'})
+with_drive = compose_servo(motor, gearbox, drive)
+assert (with_drive.voltage_min, with_drive.voltage_max) == (drive.voltage_min, drive.voltage_max) == (10.0, 44.0), \
+    (with_drive.voltage_min, with_drive.voltage_max)
 assert servo.gear_ratio == 10, servo.gear_ratio
 assert servo.output_inertia > 0, servo.output_inertia
 print(servo.output_inertia, servo.peak_torque, servo.rated_torque, servo.max_output_speed)
