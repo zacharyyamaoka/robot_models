@@ -219,7 +219,7 @@ None: a sensor takes settings, never a command.
 | `position` | `Array` | required |
 | `velocity` | <code>Array &#124; None</code> | `None` |
 | `effort` | <code>Array &#124; None</code> | `None` |
-| `header` | `Header` | `Header()` |
+| `header` | `Header` | `default_header()` |
 
 ### `Header`, inside it
 

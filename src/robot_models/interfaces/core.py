@@ -105,7 +105,8 @@ class Contract:
     """One part type's outside as data, for the conformance suite and a wrapper (a like_keras component) to read:
     its protocol, settings dataclass, `read()` message type, `command()` message type (None for a sensor), the calls
     it answers, the standard utilities it must offer, and its `page` (an `interfaces.page.Page`: what a viewer shows for
-    every part of this type, described as data; docs/peps/0007-page-described-as-data.md)."""
+    every part of this type, described as data; docs/peps/0007-page-described-as-data.md). An inner contract also keeps
+    the typed function `signature` it was derived from (docs/peps/0013): its ports, clock and settings, by name."""
 
     part_type: str
     protocol: type
@@ -115,6 +116,7 @@ class Contract:
     utilities: tuple[str, ...]
     kind: str = ""
     page: Any = None
+    signature: Any = None
 
     @property
     def key(self) -> str:

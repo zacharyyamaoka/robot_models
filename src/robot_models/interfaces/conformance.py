@@ -27,6 +27,7 @@ utilities, `command`, `configure`), so the suite cannot be pointed at a real par
 
 from __future__ import annotations
 
+import inspect
 import math
 import threading
 from collections.abc import Callable, Iterator
@@ -35,7 +36,7 @@ from typing import Any
 
 import numpy as np
 from robot_msgs.control import GripperCommand, JointCommand, ServoCommand, ServoState
-from robot_msgs.sensor import CameraCommand, CameraInfo, CameraSettings, Image, JointState
+from robot_msgs.sensor import CameraInfo, CameraSettings, Image, JointState
 from robot_msgs.std import DiagnosticRecord
 from robot_msgs.std.diagnostic_record import MODES
 
@@ -615,7 +616,7 @@ def _camera_model_command(part: Any) -> None:
     """Exposure moves the pixels, never the depth: twice the exposure, brighter (the scene must show something)."""
     frames = []
     for exposure_s in (0.0005, 0.001):
-        part.command(CameraCommand(settings=CameraSettings(exposure_time=exposure_s)))
+        part.command(CameraSettings(exposure_time=exposure_s), None)
         frames.append(part.read())
     dim, bright = (float(np.mean(f.color.data)) for f in frames)
     assert bright > dim, f"doubling the exposure did not brighten the frame (mean {dim:.4g} -> {bright:.4g})"
@@ -682,4 +683,111 @@ def run_case(case: Case) -> Iterator[Outcome]:
             yield Outcome(case.name, check.name, "pass")
 
 
-__all__ = ["Case", "Check", "NotApplicable", "Outcome", "checks", "run_case"]
+# ---------------------------------------------------------------------------------- inner models, by their signature
+
+
+@dataclass(frozen=True)
+class ModelCase:
+    """One inner model under test by its typed function signature (docs/peps/0013): `signature` is
+    `signatures.joint_model` or `signatures.camera_model`, `make` a factory for a fresh model, stepped (a callable
+    `model(*ports, dt_s=...)`) or free-running (`write(*ports)` / `read()`); `dt_s` the clock a stepped one is driven at.
+    A part behind JOINT_MODEL / CAMERA_MODEL goes through `Case` and the suite above instead."""
+
+    name: str
+    signature: Callable[..., Any]
+    make: Callable[[], Any]
+    dt_s: float = 0.001
+
+
+class _SteppedAsPart:
+    """The command rules above, run on a stepped model: `command(*ports)` is one `dt_s` tick, `read()` the latest."""
+
+    def __init__(self, model: Any, dt_s: float) -> None:
+        from robot_models.interfaces.signatures import InnerModel  # noqa: PLC0415  WHY lazy: signatures imports core
+
+        self.inner, self.dt_s = InnerModel.of(model), dt_s
+        self.name = self.inner.name
+
+    def command(self, *ports: Any) -> None:
+        self.inner.push(*ports, dt_s=self.dt_s)
+
+    def read(self) -> Any:
+        return self.inner.read()
+
+    def settings(self) -> Any:
+        return self.inner.settings()
+
+
+def _sample_ports(case: ModelCase, name: str) -> tuple[Any, ...]:
+    if case.signature.__name__ == "joint_model":
+        return (JointCommand(joint=name, mode="effort", feedforward_effort=0.0),)
+    if case.signature.__name__ == "camera_model":
+        return (CameraSettings(exposure_time=0.004), None)
+    raise NotApplicable(f"no sample ports for {case.signature.__name__}")
+
+
+def _free_running(model: Any) -> bool:
+    return callable(getattr(model, "write", None)) and callable(getattr(model, "read", None))
+
+
+def check_model_signature(case: ModelCase) -> None:
+    """Stepped: `conforms` to the signature (ports, clock, settings, output). Free-running: offers `write` and `read`."""
+    from robot_models.interfaces.signatures import conforms  # noqa: PLC0415
+
+    model = case.make()
+    if _free_running(model):
+        return
+    shape = model if inspect.isfunction(model) else type(model)
+    assert conforms(shape, case.signature), (
+        f"{shape.__name__} does not conform to {case.signature.__name__}: ports, dt_s clock, settings and output")
+
+
+def check_model_output(case: ModelCase) -> None:
+    """One push gives the signature's output type; a free-running model reads None (no tick yet) or that type."""
+    from robot_models.interfaces.signatures import block_of_signature  # noqa: PLC0415
+
+    wanted = block_of_signature(case.signature).outputs[0].type
+    model = case.make()
+    name = getattr(model, "name", "model")
+    if _free_running(model):
+        model.write(*_sample_ports(case, name))
+        latest = model.read()
+        assert latest is None or isinstance(latest, wanted), f"read() gave {type(latest).__name__}, not {wanted}"
+        return
+    output = model(*_sample_ports(case, name), dt_s=case.dt_s)
+    assert isinstance(output, wanted), f"a call returned {type(output).__name__}, the signature returns {wanted}"
+
+
+def check_model_physics(case: ModelCase) -> None:
+    """Stepped: the part's command rule (effort turns the joint and a servoing mode is refused; exposure brightens and
+    never moves the depth), one `dt_s` tick per command. Free-running: n/a (its clock, not ours, moves it)."""
+    model = case.make()
+    if _free_running(model):
+        raise NotApplicable("a free-running model runs on its own clock: the suite cannot tick it")
+    part = _SteppedAsPart(model, case.dt_s)
+    part.command(*_sample_ports(case, part.name))  # a first state to compare against
+    _COMMAND_RULES[case.signature.__name__](part)
+
+
+_MODEL_CHECKS: tuple[Check, ...] = tuple(
+    Check(fn.__name__.removeprefix("check_"), (fn.__doc__ or "").strip(), fn)
+    for fn in (check_model_signature, check_model_output, check_model_physics)
+)
+
+
+def run_model_case(case: ModelCase) -> Iterator[Outcome]:
+    """Each inner-model check on `case`, as an Outcome (the same verdicts as `run_case`)."""
+    for check in _MODEL_CHECKS:
+        try:
+            check.fn(case)
+        except NotApplicable as why:
+            yield Outcome(case.name, check.name, "n/a", str(why))
+        except AssertionError as why:
+            yield Outcome(case.name, check.name, "fail", str(why))
+        except Exception as error:  # noqa: BLE001  WHY: a model that raises is failing that check
+            yield Outcome(case.name, check.name, "fail", f"{type(error).__name__}: {error}")
+        else:
+            yield Outcome(case.name, check.name, "pass")
+
+
+__all__ = ["Case", "Check", "ModelCase", "NotApplicable", "Outcome", "checks", "run_case", "run_model_case"]

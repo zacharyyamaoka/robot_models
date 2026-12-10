@@ -45,7 +45,7 @@ from typing import Any, ClassVar
 import numpy as np
 from robot_msgs.control import JointCommand, ServoCommand, ServoState
 from robot_msgs.geometry import Pose
-from robot_msgs.sensor import CameraCommand, CameraInfo, CameraSettings, Image, RgbdFrame
+from robot_msgs.sensor import CameraInfo, CameraSettings, Image, RgbdFrame
 from robot_msgs.std import DiagnosticRecord, Header
 
 from robot_models.interfaces import camera as _camera
@@ -53,6 +53,7 @@ from robot_models.interfaces import servo as _servo
 from robot_models.interfaces.base import ActuatorBase, PartBase, wiggle
 from robot_models.interfaces.camera import CAMERA_FRAMES
 from robot_models.interfaces.servo import ServoSettings
+from robot_models.interfaces.signatures import InnerModel
 
 # WHY these defaults (an M0 joint of 0.01 kg.m^2, rigid's and the servo ladder's default inertia): kp = J w^2 and
 # kd = 2 J w at w = 50 rad/s, critically damped, stable at a 1-2 ms board period; a heavier joint is slower, not unstable.
@@ -118,6 +119,13 @@ class FirmwareState:
 
 
 # ---------------------------------------------------------------------------------------------- servo firmware: pure core
+
+
+def _joint_now(joint: Any) -> tuple[float, float]:
+    """(position, velocity) of the model's latest JointState; at rest at 0 before it has computed one (None)."""
+    if joint is None:
+        return 0.0, 0.0
+    return _first(joint.position, 0.0), _first(joint.velocity, 0.0)
 
 
 def _first(values: Any, default: float) -> float:
@@ -237,9 +245,10 @@ def _within(owner: str, name: str, value: float, high: float) -> None:
         raise ValueError(f"{owner}: {name}={value} is above its limit {high}")
 
 
-def _period_of(model: Any, period_s: float | None) -> tuple[float, int]:
-    """(board period, model ticks per board period). The board's loop runs once per model tick."""
-    model_period = getattr(model, "period_s", None)
+def _period_of(model: InnerModel, period_s: float | None) -> tuple[float, int]:
+    """(board period, model ticks per board period). The board's loop runs once per model tick; a stepped or
+    free-running model has no tick of its own, so the loop runs once per board period."""
+    model_period = model.period_s
     if period_s is None:
         period_s = float(model_period) if model_period is not None else DEFAULT_PERIOD_S
     period_s = float(period_s)
@@ -259,9 +268,12 @@ def _period_of(model: Any, period_s: float | None) -> tuple[float, int]:
 class GenericServo(_TakesMappings, ActuatorBase):
     """SERVO on the outside, JOINT_MODEL underneath: a textbook firmware pushing on `model` through effort commands.
 
-    `model` is any part answering JOINT_MODEL (`joint_model_part(...)`: rigid, a servo ladder rung, one joint of a
-    MuJoCo world). Each `command()` or `tick()` advances one `period_s` (default: the model's tick), the firmware running
-    once per model tick. `loop` is `PdLoop()` by default, `IdealLoop(inertia)` for the ideal drive. `max_effort` /
+    `model` is anything with the `joint_model` signature (docs/peps/0013): a part answering JOINT_MODEL
+    (`joint_model_part(...)`: rigid, a servo ladder rung, one joint of a MuJoCo world), a stepped callable
+    (`SteppedRigidJoint`, a plain function: pushed as `model(command, dt_s=...)`) or a free-running model
+    (`FreeRunning`, a live sim: `write(command)` / `read()`). Each `command()` or `tick()` advances one `period_s`
+    (default: the model's tick, else 1 ms), the firmware running once per model tick. Before the model has computed
+    anything (a stepped or free-running one, before its first tick) the firmware senses the joint at rest at 0. `loop` is `PdLoop()` by default, `IdealLoop(inertia)` for the ideal drive. `max_effort` /
     `max_velocity` are the live settings, refused above `effort_limit` / `velocity_limit`; `watchdog_timeout` None
     gives a board without a watchdog (the setting then reads as unsupported)."""
 
@@ -275,7 +287,8 @@ class GenericServo(_TakesMappings, ActuatorBase):
                  velocity_limit: float = math.inf) -> None:
         super().__init__(name)
         self.model = model
-        self.period_s, self.model_ticks = _period_of(model, period_s)
+        self.inner = InnerModel.of(model)  # WHY one adapter chosen by what the model is (PEP 0013 step 2)
+        self.period_s, self.model_ticks = _period_of(self.inner, period_s)
         self.effort_limit, self.velocity_limit = float(effort_limit), float(velocity_limit)
         self.loop = loop if loop is not None else PdLoop()
         self._stored = FirmwareSettings(float(max_effort), float(max_velocity),
@@ -284,18 +297,16 @@ class GenericServo(_TakesMappings, ActuatorBase):
         self.firmware = self._power_up()
 
     def _power_up(self) -> FirmwareState:
-        joint = self.model.read()
-        return sense(FirmwareState(settings=self._stored, loop=self.loop), _first(joint.position, 0.0),
-                     _first(joint.velocity, 0.0))
+        position, velocity = _joint_now(self.inner.read())
+        return sense(FirmwareState(settings=self._stored, loop=self.loop), position, velocity)
 
     # ---- the board's loop: sense, step, push (only through the inner contract)
     def _run(self, command: ServoCommand | None) -> None:
         dt = self.period_s / self.model_ticks
         for tick in range(self.model_ticks):
-            joint = self.model.read()
-            state = sense(self.firmware, _first(joint.position, 0.0), _first(joint.velocity, 0.0))
+            state = sense(self.firmware, *_joint_now(self.inner.read()))
             self.firmware, effort = step(state, command if tick == 0 else None, dt)
-            self.model.command(JointCommand(joint=self.model.name, mode="effort", feedforward_effort=effort))
+            self.inner.push(JointCommand(joint=self.inner.name, mode="effort", feedforward_effort=effort), dt_s=dt)
         self._t += self.period_s
 
     def _command(self, command: ServoCommand) -> None:
@@ -308,11 +319,12 @@ class GenericServo(_TakesMappings, ActuatorBase):
         self._run(None)
 
     def _read(self) -> ServoState:
-        joint = self.model.read()
-        effort = joint.effort if joint.effort is not None else np.array([self.firmware.effort_nm])
-        return ServoState(name=(self.name,), position=np.array([_first(joint.position, 0.0)]),
-                          velocity=np.array([_first(joint.velocity, 0.0)]), effort=np.array([_first(effort, 0.0)]),
-                          header=Header(stamp=self._t))
+        joint = self.inner.read()
+        position, velocity = _joint_now(joint)
+        effort = getattr(joint, "effort", None)
+        effort = effort if effort is not None else np.array([self.firmware.effort_nm])
+        return ServoState(name=(self.name,), position=np.array([position]), velocity=np.array([velocity]),
+                          effort=np.array([_first(effort, 0.0)]), header=Header(stamp=self._t))
 
     # ---- the watchdog, as data
     def diagnostics(self) -> DiagnosticRecord:
@@ -337,7 +349,7 @@ class GenericServo(_TakesMappings, ActuatorBase):
         self.firmware = configure(self.firmware, changes)
 
     def _reset(self) -> None:
-        result = self.model.run("reset")
+        result = self.inner.reset()
         if not result.ok:
             raise RuntimeError(f"{self.name!r}: the model did not reset: {result.message}")
         self._t = 0.0
@@ -357,7 +369,9 @@ def develop_rgb8(color: np.ndarray) -> np.ndarray:
 
 class GenericCamera(_TakesMappings, PartBase):
     """CAMERA_RGB / CAMERA_RGBD on the outside, CAMERA_MODEL underneath: each `read()` commands one frame from `model`
-    at the live exposure and gain (and `pose`, None = the scene's own camera), and develops it.
+    at the live exposure and gain (and `pose`, None = the scene's own camera), and develops it. `model` is anything
+    with the `camera_model` signature (docs/peps/0013): a part (`camera_model_part`), a stepped callable
+    (`SteppedCamera`: `model(settings, pose, dt_s=one frame period)`) or a free-running one (`write` / `read`).
 
     The firmware's settings table: exposure_time (s, up to `max_exposure_time`), gain (dB, 0 to `max_gain`), frame_rate
     fixed (a change is refused). A frame is stamped `frames / frame_rate + latency_s`, in `<name>_optical`. Exposure
@@ -374,6 +388,7 @@ class GenericCamera(_TakesMappings, PartBase):
         if kind not in CAMERA_FRAMES or kind not in self.KINDS:
             raise ValueError(f"camera kind {kind!r}: {type(self).__name__} makes {list(self.KINDS)}")
         self.kind, self.model, self.pose = kind, model, pose
+        self.inner = InnerModel.of(model)  # WHY one adapter chosen by what the model is (PEP 0013 step 2)
         self.period_s, self.latency_s = 1.0 / float(frame_rate), float(latency_s)
         self._limits = {"exposure_time": float(max_exposure_time), "gain": float(max_gain)}
         self._stored = {"exposure_time": float(exposure_time), "gain": float(gain)}
@@ -383,8 +398,10 @@ class GenericCamera(_TakesMappings, PartBase):
     def _read(self) -> Any:
         self._frames += 1
         exposure = CameraSettings(**self._live)
-        self.model.command(CameraCommand(settings=exposure, pose=self.pose))
-        physical = self.model.read()
+        self.inner.push(exposure, self.pose, dt_s=self.period_s)
+        physical = self.inner.read()
+        if physical is None:
+            raise RuntimeError(f"{self.name!r}: the camera model has no frame yet (a free-running one before its tick)")
         header = Header(stamp=self._frames * self.period_s + self.latency_s, frame_id=f"{self.name}_optical")
         return self._develop(physical, header)
 
@@ -397,7 +414,7 @@ class GenericCamera(_TakesMappings, PartBase):
         return RgbdFrame(color=color, depth=depth, header=header)
 
     def camera_info(self) -> CameraInfo:
-        info = self.model.settings()
+        info = self.inner.settings()
         frame_id = f"{self.name}_optical"
         if info.header.frame_id == frame_id:
             return info

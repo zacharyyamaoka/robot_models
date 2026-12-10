@@ -20,7 +20,7 @@ flowchart TB
   vendor["3 · a vendor driver<br/>driver_moteus · driver_realsense · driver_obsbot<br/>the generic driver with the vendor's firmware copied in"]
   real["4 · the real device<br/>its physics is the actual world"]
   twin["4 · its firmware twin<br/>a copy of the device's software"]
-  inner["5 · INNER contract (robot_models, PEP 0011)<br/>JOINT_MODEL: JointCommand (effort) in, JointState out<br/>CAMERA_MODEL: CameraCommand in, RgbdFrame out"]
+  inner["5 · INNER contract (robot_models, PEP 0011)<br/>JOINT_MODEL: JointCommand (effort) in, JointState out<br/>CAMERA_MODEL: CameraSettings + Pose in, RgbdFrame out"]
   model["6 · a robot_models model<br/>RigidJointModel · servo models · a MuJoCo world<br/>PinholeCameraModel + IdealScene or MujocoScene"]
   code --> outside
   outside --> generic
@@ -243,8 +243,8 @@ model sits behind a robot_msgs `Contract`, as a part's outside does ([PEP 0011](
 | | outside (`SERVO`, `CAMERA_RGBD`) | inside (`JOINT_MODEL`, `CAMERA_MODEL`) |
 |---|---|---|
 | joint read / command | `ServoState` / `ServoCommand` | `JointState` / `JointCommand`, mode `"effort"` only |
-| joint settings | `ServoSettings` (the board's) | `JointModelSettings` (inertia, damping, Coulomb, gravity, armature) |
-| camera read / command | `RgbdFrame` / none | `RgbdFrame` (float colour, metric depth) / `CameraCommand` (exposure + pose) |
+| joint settings | `ServoSettings` (the board's) | robot_msgs `JointPhysics` (inertia, damping, Coulomb, gravity, armature) |
+| camera read / command | `RgbdFrame` / none | `RgbdFrame` (float colour, metric depth) / `CameraSettings` + `Pose` (two ports) |
 | camera settings | `CameraSettings` | `CameraInfo` (the optics) |
 
 ```python
@@ -269,6 +269,33 @@ or velocity loop is firmware, so another mode is refused. In a twin's tick loop 
 `JointCommand` + `JointState` (tools/bench_inner_seam.py), so drivers step the float path and read the message where
 they record. A driver declares its inner seam with `DriverSpec(..., inner=lambda: joint_model_part(...))`, and
 `DriverRulers` runs the conformance suite there too.
+
+**0.9.0: an inner contract is a typed function signature** ([PEP 0013](docs/peps/0013-a-contract-is-a-typed-function-signature-contract.md),
+step 2). `JOINT_MODEL` and `CAMERA_MODEL` are now read off `signatures.joint_model` and `signatures.camera_model`; the
+joint's physics settings are robot_msgs `JointPhysics` (`JointModelSettings` is a deprecated alias); the camera model is
+commanded with two ports, `part.command(CameraSettings(...), pose)` (a `CameraCommand` bundle still works, with a
+`DeprecationWarning`). A generic driver pushes on any model with the signature: a part, a stepped callable or a
+free-running one, one adapter (`InnerModel.of`) picked by what the model is:
+
+```python
+import numpy as np
+from robot_msgs.control import JointPhysics, ServoCommand
+
+from robot_models.interfaces.generic import GenericServo
+from robot_models.interfaces.signatures import SteppedRigidJoint
+
+joint = SteppedRigidJoint(physics=JointPhysics(inertia_kg_m2=0.01), name="hinge")
+servo = GenericServo("hinge", model=joint)
+
+for _ in range(2000):
+    servo.command(ServoCommand(name=("hinge",), position=np.array([0.5])))
+
+print(round(float(servo.read().position[0]), 3))   # 0.5
+```
+
+`FreeRunning(joint, dt_s=0.001)` gives the same joint on its own clock (`write` / `read`); `SteppedCamera(optics=...,
+scene=...)` is the camera's stepped model. `conformance.ModelCase` + `run_model_case` check a stepped model with
+`conforms` and its physics, and a free-running one by `write` / `read`.
 
 ## Runnable models by type
 

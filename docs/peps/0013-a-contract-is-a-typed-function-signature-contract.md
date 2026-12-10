@@ -15,7 +15,8 @@ tags: [decision]
 # 0013 · A contract is a typed function signature; Contract objects are derived from it
 
 - **Status:** proposed, 2026-12-10. Built as step 1 on branch `lane/contract-signatures`, so that picking it costs one
-  merge and changes nothing for any consumer.
+  merge and changes nothing for any consumer. Accepted by Zach the same day; step 2's robot_models half is done (see
+  the end).
 - **Scope:** the INNER contracts only (a firmware twin -> its physics model, [[0011-the-inner-seam-between-a-firmware-twin-and]]):
   `joint_model` and `camera_model`. The outside contracts are not signatures (see Decision).
 - **Report:** [Part contract styles (2026-12-10)](https://github.com/zacharyyamaoka/robot_models/blob/main/reports/contract-styles-2026-12-10.html), Proposal 4 (scored
@@ -102,3 +103,22 @@ sequence). No consumer changes; nothing imports the new module except its test.
   remote backend offers the same `write`/`read` but is not in this step.
 - `protocol`, `part_type`, `kind` and `page` are passed in, not derived: they are names, not types.
 - Undo: delete `interfaces/signatures.py` and its test; nothing else references them.
+
+## Step 2 done (2026-12-10, robot_models 0.9.0)
+
+The robot_models half of step 2, on robot_msgs 0.34.0 (`JointPhysics`; `CameraCommand` deprecated there). Ruler:
+`tests/test_pep0013_step2.py`, frozen before the build; the builder's own tests are `tests/test_inner_model_adapter.py`.
+
+- `joint_model`'s `physics` takes robot_msgs `JointPhysics`. `JointModelSettings` is a deprecated alias of it (a
+  `DeprecationWarning` on import from `robot_models.interfaces` or `.joint_model`).
+- `JOINT_MODEL` and `CAMERA_MODEL` are `contract_from_signature(...)`, not hand-written; a `Contract` keeps its
+  `signature`. `CAMERA_MODEL.command_type` is `CameraSettings` and the pose travels beside it (`command_port`):
+  `part.command(settings, pose)`. A `CameraCommand` bundle is still taken, with a `DeprecationWarning`.
+- `SteppedCamera(optics=CameraInfo, scene=...)` beside `SteppedRigidJoint`: the pinhole render, stepped.
+- `InnerModel.of(model)`: one adapter, picked by what the model is (a part, a stepped callable, a free-running
+  `write` / `read`). `GenericServo` and `GenericCamera` push through it; IdealServo / IdealCamera numbers unchanged.
+- Rulers: `conformance.ModelCase` + `run_model_case` check `conforms` and the physics on a stepped model, and `write` /
+  `read` on a free-running one.
+- Not here: driver_obsbot's `GimbalJoints` (its own lane), and moving each firmware twin onto the signature (each
+  driver's lane; its `GenericServo` / `GenericCamera` already takes any of the three model kinds).
+

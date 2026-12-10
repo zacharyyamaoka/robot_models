@@ -88,8 +88,8 @@ physics model. That allows us to just switch in and out the model and the driver
 | | outside (`SERVO`, `CAMERA_RGBD`) | inner (`JOINT_MODEL`, `CAMERA_MODEL`) |
 | --- | --- | --- |
 | joint read / command | `ServoState` / `ServoCommand` | `JointState` / `JointCommand`, mode `"effort"` only |
-| joint settings | `ServoSettings` (the board's) | `JointModelSettings` (inertia, damping, Coulomb, gravity, armature) |
-| camera read / command | `RgbdFrame` / none | `RgbdFrame` (float colour, metric depth) / `CameraCommand` (exposure + pose) |
+| joint settings | `ServoSettings` (the board's) | robot_msgs `JointPhysics` (inertia, damping, Coulomb, gravity, armature) |
+| camera read / command | `RgbdFrame` / none | `RgbdFrame` (float colour, metric depth) / `CameraSettings` + `Pose` (two ports) |
 | camera settings | `CameraSettings` | `CameraInfo` (the optics) |
 
 - `robot_models.interfaces.joint_model.joint_model_part(model, name=..., period_s=...)` puts any joint model behind

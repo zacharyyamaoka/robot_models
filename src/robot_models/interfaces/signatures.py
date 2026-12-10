@@ -1,6 +1,6 @@
-"""An inner contract is a typed function signature; today's JOINT_MODEL and CAMERA_MODEL records are derived from it.
+"""An inner contract is a typed function signature; the JOINT_MODEL and CAMERA_MODEL records are derived from it.
 
-Decision: docs/peps/0013-a-contract-is-a-typed-function-signature-contract.md (proposed).
+Decision: docs/peps/0013-a-contract-is-a-typed-function-signature-contract.md (accepted 2026-12-10; step 2 built).
 
 An inner contract (a firmware twin -> its physics model, docs/peps/0011) is a `def` with no body. Its positional
 parameters are the input ports, the keyword-only `dt_s` is the clock, the other keyword-only parameters are settings,
@@ -12,18 +12,17 @@ Just something going in and something coming out". It runs in one of two modes:
 - **free-running**: the sim (or a remote like_keras component) runs on its own clock; we `write(command)` and
   `read()` the latest state, no `dt_s`. `FreeRunning` turns any stepped model into one.
 
-    from robot_msgs.control import JointCommand
-    from robot_models.interfaces import JointModelSettings
+    from robot_msgs.control import JointCommand, JointPhysics
     from robot_models.interfaces.signatures import FreeRunning, SteppedRigidJoint, block_of_signature, joint_model
 
     block_of_signature(joint_model)        # command in, returns out, physics setting, dt_s clock
-    joint = SteppedRigidJoint(physics=JointModelSettings(inertia_kg_m2=0.01), name="hinge")
+    joint = SteppedRigidJoint(physics=JointPhysics(inertia_kg_m2=0.01), name="hinge")
     state = joint(JointCommand(joint="hinge", mode="effort", feedforward_effort=0.3), dt_s=0.001)
 
-Step 1 (this module): the two inner signatures, the `Contract` records derived from them (equal to today's
-hand-written JOINT_MODEL and CAMERA_MODEL), the stepped rigid joint and the free-running adapter. No consumer reads from
-here yet. The OUTSIDE contracts (SERVO, CAMERA_RGBD, ...) are not signatures: they become like_keras components per part
-type (Zach, 2026-12-10), a like_keras lane.
+A firmware twin pushes on whatever model it is given through `InnerModel.of(model)`: a stepped callable, a
+free-running model, or a part behind the record (`joint_model_part`, `camera_model_part`). One adapter, chosen by what
+the model is (`GenericServo`, `GenericCamera`). The OUTSIDE contracts (SERVO, CAMERA_RGBD, ...) are not signatures:
+they become like_keras components per part type (Zach, 2026-12-10), a like_keras lane.
 """
 
 from __future__ import annotations
@@ -37,26 +36,42 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from robot_msgs.control import JointCommand
+import numpy as np
+from robot_msgs.control import JointCommand, JointPhysics
 from robot_msgs.geometry import Pose
-from robot_msgs.sensor import CameraCommand, CameraInfo, CameraSettings, JointState, RgbdFrame
+from robot_msgs.sensor import CameraInfo, CameraSettings, Image, JointState, RgbdFrame
+from robot_msgs.std import Header
 
-from robot_models.interfaces.camera_model import UTILITIES as CAMERA_MODEL_UTILITIES
-from robot_models.interfaces.camera_model import CameraModelPart
-from robot_models.interfaces.core import Contract
-from robot_models.interfaces.joint_model import UTILITIES as JOINT_MODEL_UTILITIES
-from robot_models.interfaces.joint_model import JointModelPart, JointModelSettings
+from robot_models.interfaces.core import Contract, Utility, UtilityResult, settings_changes
 from robot_models.joint_model import RigidJointModel
+from robot_models.sensors.camera_model import PinholeCameraModel, Scene
+
+# WHY this module imports neither interfaces.joint_model nor interfaces.camera_model: those build their JOINT_MODEL /
+# CAMERA_MODEL records from the signatures here, so the import runs one way only (DERIVED_CONTRACTS is read lazily).
 
 CLOCK = "dt_s"
 """The keyword-only parameter that is the stepped mode's clock: how far one call advances the model, in s."""
 
+# ----------------------------------------------------------------------------------- the inner seams' utilities
+
+JOINT_MODEL_UTILITIES = (
+    Utility("check_comms", "Check communication", "read the model once and report the joint that answered", "query"),
+    Utility("reset", "Reset…", "put the joint back where it was built (position, velocity, internal state) at its "
+            "built parameters; the clock keeps running", "interrupts"),
+)
+CAMERA_MODEL_UTILITIES = (
+    Utility("check_comms", "Check communication", "read the latest frame and report its size", "query"),
+    Utility("reset", "Reset…", "back to the optics, exposure and pose it was built with; the next read renders anew",
+            "interrupts"),
+)
+
 # -------------------------------------------------------------------------------------------- inner contracts
 
 
-# WHY JointModelSettings, not JointPhysics: step 1 changes no consumer, and robot_msgs has no JointPhysics yet. Step 2
-# moves it there under that name (same fields, same None rule).
-def joint_model(command: JointCommand, /, *, dt_s: float, physics: JointModelSettings) -> JointState:
+# WHY JointPhysics (robot_msgs 0.34, PEP 0013 step 2): the joint's physical parameters are a message like every other
+# port, so a remote model (a like_keras component) is configured over the same wire. Same fields as the old
+# robot_models JointModelSettings, same None rule.
+def joint_model(command: JointCommand, /, *, dt_s: float, physics: JointPhysics) -> JointState:
     """The physics under a joint twin: one effort command in, the joint `dt_s` later out."""
 
 
@@ -69,6 +84,9 @@ def camera_model(settings: CameraSettings, pose: Pose | None, /, *, dt_s: float,
 
 
 camera_model.utilities = CAMERA_MODEL_UTILITIES  # check_comms, reset
+
+SIGNATURES: dict[str, Callable[..., Any]] = {"joint_model": joint_model, "camera_model": camera_model}
+"""The inner signatures by name."""
 
 # ---------------------------------------------------------------------------------- reading a signature
 
@@ -123,15 +141,17 @@ def conforms(implementation, signature) -> bool:
 
 
 def contract_from_signature(signature, *, protocol: type, part_type: str | None = None, kind: str = "",
-                            page: Any = None, command_bundle: type | None = None) -> Contract:
-    """Today's `Contract` record, read off a signature.
+                            page: Any = None, command_bundle: type | None = None,
+                            command_port: str | None = None) -> Contract:
+    """The `Contract` record, read off a signature.
 
     - `settings_type`: the one keyword-only setting that is a dataclass.
     - `read_type`: the return.
-    - `command_type`: the one input port, or `command_bundle` with several: the message whose fields are exactly those
-      ports, since `Contract` has one command slot (camera_model's settings + pose travel as CameraCommand until
-      step 2).
-    - `utilities`: the names of the signature's `.utilities`.
+    - `command_type`: the one input port; with several, the port named `command_port` (the others travel beside it
+      as further positional arguments: camera_model's `command(settings, pose)`), or `command_bundle`, a message
+      whose fields are exactly those ports.
+    - `utilities`: the names of the signature's `.utilities`; `signature`: the signature itself, so every port is
+      one `block_of_signature(contract.signature)` away.
 
     `protocol`, `part_type` (default: the signature's name), `kind` and `page` are names, not types: passed in.
     """
@@ -140,21 +160,27 @@ def contract_from_signature(signature, *, protocol: type, part_type: str | None 
     if len(data_settings) != 1:
         raise TypeError(f"{block.title}: a contract's settings are ONE dataclass setting, found {data_settings}")
     return Contract(part_type or block.title, protocol, data_settings[0].type, block.outputs[0].type,
-                    _command_type(block, command_bundle), block.utilities, kind=kind, page=page)
+                    _command_type(block, command_bundle, command_port), block.utilities, kind=kind, page=page,
+                    signature=signature)
 
 
-def _command_type(block: Block, bundle: type | None) -> type | None:
+def _command_type(block: Block, bundle: type | None, port_name: str | None) -> type | None:
     if not block.inputs:
         return None
     if len(block.inputs) == 1 and bundle is None:
         return block.inputs[0].type
+    if port_name is not None and bundle is None:
+        named = [port for port in block.inputs if port.name == port_name]
+        if not named:
+            raise TypeError(f"{block.title}: no input port {port_name!r} in {block.inputs}")
+        return named[0].type
     bundle_ports = None
     if bundle is not None and dataclasses.is_dataclass(bundle):
         hints = typing.get_type_hints(bundle)
         bundle_ports = tuple(Port(f.name, hints[f.name]) for f in dataclasses.fields(bundle) if f.name != "header")
     if bundle_ports != block.inputs:
         raise TypeError(f"{block.title}: ports {block.inputs} travel in one command bundle whose fields are exactly "
-                        f"those ports; {bundle!r} is not it")
+                        f"those ports, or name the command_port the others travel beside; {bundle!r} is not it")
     return bundle
 
 
@@ -163,21 +189,56 @@ def _command_type(block: Block, bundle: type | None) -> type | None:
 
 class SteppedRigidJoint:
     """`joint_model` in stepped mode over the rigid joint (`step_rigid_joint`): the settings go to `__init__`, the
-    command and the clock to `__call__` (a Keras layer). Same physics as today's JOINT_MODEL part over
-    `RigidJointModel`."""
+    command and the clock to `__call__` (a Keras layer). Same physics as the JOINT_MODEL part over `RigidJointModel`:
+    effort mode only (a position or velocity loop is firmware, docs/peps/0011), clamped to the command's max_effort."""
 
-    def __init__(self, *, physics: JointModelSettings, name: str = "joint"):
+    def __init__(self, *, physics: JointPhysics, name: str = "joint"):
         self.physics, self.name = physics, name
         # WHY armature dropped: the rigid joint has no reflected-inertia term; the JOINT_MODEL part reads it as None.
-        values = {key: value for key, value in dataclasses.asdict(physics).items()
-                  if value is not None and key != "armature_kg_m2"}
+        values = {key: value for key, value in settings_changes(physics).items() if key != "armature_kg_m2"}
+        self._values = values
         self.model = RigidJointModel(**values)
 
     def __call__(self, command: JointCommand, /, *, dt_s: float) -> JointState:
+        if command.mode != "effort":
+            raise ValueError(f"{self.name!r} is a physics model: it takes mode 'effort' (feedforward_effort = torque), "
+                             f"not {command.mode!r}; a position or velocity loop belongs to the firmware twin")
         torque_nm = command.feedforward_effort
+        if command.max_effort is not None:
+            torque_nm = min(max(torque_nm, -command.max_effort), command.max_effort)
         self.model.step(torque_nm, dt_s)
         return JointState(name=(self.name,), position=[self.model.position_rad],
                           velocity=[self.model.velocity_rad_s], effort=[torque_nm])
+
+    def reset(self) -> None:
+        """Back where it was built: at rest, at its built physics."""
+        self.model = RigidJointModel(**self._values)
+
+
+class SteppedCamera:
+    """`camera_model` in stepped mode over the pinhole camera: the optics (robot_msgs CameraInfo) and what is in front
+    of the lens (`scene`, an `IdealScene` or a `MujocoScene`) go to `__init__`; one exposure and one pose to
+    `__call__`, which renders the frame `dt_s` later: linear float colour (32FC3, [0, 1]) and z-depth (32FC1, m).
+    Same rendering as the CAMERA_MODEL part over `PinholeCameraModel.from_camera_info(optics)`."""
+
+    def __init__(self, *, optics: CameraInfo, scene: Scene, name: str = "camera"):
+        if not isinstance(scene, Scene):
+            raise TypeError(f"a camera model looks at a robot_models Scene, got {type(scene).__name__}")
+        self.optics, self.scene, self.name = optics, scene, name
+        self.model = PinholeCameraModel.from_camera_info(optics)
+        self.time_s = 0.0
+
+    def __call__(self, settings: CameraSettings, pose: Pose | None, /, *, dt_s: float) -> RgbdFrame:
+        self.time_s += dt_s
+        render = self.model.render(self.scene, settings, pose)
+        header = Header(stamp=self.time_s, frame_id=self.optics.header.frame_id or f"{self.name}_optical")
+        color = Image(data=render.pixels.astype(np.float32), encoding="32FC3", header=header)
+        depth = Image(data=np.asarray(render.depth_m, dtype=np.float32), encoding="32FC1", header=header)
+        return RgbdFrame(color=color, depth=depth, header=header)
+
+    def reset(self) -> None:
+        """Back to its clock's start; the optics and the scene are as built."""
+        self.time_s = 0.0
 
 
 class FreeRunning:
@@ -198,6 +259,10 @@ class FreeRunning:
         self._ports: tuple[Any, ...] | None = None
         self._latest: Any = None
 
+    @property
+    def name(self) -> str:
+        return getattr(self.stepped, "name", "model")
+
     def write(self, *ports: Any) -> None:
         self._catch_up()
         self._ports = ports
@@ -206,6 +271,13 @@ class FreeRunning:
         """The latest output, None before the first tick under a written command."""
         self._catch_up()
         return self._latest
+
+    def reset(self) -> None:
+        """The stepped model's own reset (when it has one); nothing written, nothing read, the clock starts again."""
+        reset = getattr(self.stepped, "reset", None)
+        if callable(reset):
+            reset()
+        self.start_s, self.ticks, self._ports, self._latest = self.clock(), 0, None, None
 
     def _catch_up(self) -> None:
         # WHY count ticks from the start, not add dt_s per tick: a float sum drifts; whole ticks since start do not.
@@ -218,15 +290,138 @@ class FreeRunning:
             self.ticks += 1
 
 
+# ------------------------------------------------------------------------- one adapter, whatever the model is
+
+
+class InnerModel:
+    """How a firmware twin pushes on its model, whatever the model is: `push(*ports, dt_s=...)` once per tick, then
+    `read()` the latest output (None before anything was computed), `settings()` and `reset()`. Build it with `of`:
+
+    - a **free-running** model (`write` + `read`): `push` writes the ports; `dt_s` is ignored (its own clock runs);
+    - a **part** behind JOINT_MODEL / CAMERA_MODEL (`command` + `read`): `push` is `command(*ports)`, one model period;
+    - a **stepped** callable (a function or a `SteppedRigidJoint`): `push` is `model(*ports, dt_s=dt_s)`.
+
+    WHY one adapter chosen by what the model is (PEP 0013 step 2): the generic driver's firmware is written once, and
+    swapping a part for a plain function or a free-running sim is one argument, never a second driver."""
+
+    mode = ""
+
+    def __init__(self, model: Any) -> None:
+        self.model = model
+        self.name = getattr(model, "name", "model")
+
+    @staticmethod
+    def of(model: Any) -> InnerModel:
+        if isinstance(model, InnerModel):
+            return model
+        if callable(getattr(model, "write", None)) and callable(getattr(model, "read", None)):
+            return _FreeRunningModel(model)
+        if callable(getattr(model, "command", None)) and callable(getattr(model, "read", None)):
+            return _PartModel(model)
+        if callable(model):
+            return _SteppedModel(model)
+        raise TypeError(f"{type(model).__name__} is no inner model: give a stepped callable (model(*ports, dt_s=...)), "
+                        f"a free-running one (write / read) or a part (command / read)")
+
+    @property
+    def period_s(self) -> float | None:
+        """The model's own tick when it has one (a part); None: the twin's period is the model's step."""
+        return None
+
+    def push(self, *ports: Any, dt_s: float) -> None:
+        raise NotImplementedError
+
+    def read(self) -> Any:
+        raise NotImplementedError
+
+    def settings(self) -> Any:
+        """The model's one settings dataclass, as it holds it (a part: `settings()`; a callable: the attribute named
+        like the setting, `physics` or `optics`)."""
+        settings = getattr(self.model, "settings", None)
+        if callable(settings):
+            return settings()
+        held = getattr(self.model, "stepped", self.model)
+        for name in ("physics", "optics"):
+            if hasattr(held, name):
+                return getattr(held, name)
+        return None
+
+    def reset(self) -> UtilityResult:
+        run = getattr(self.model, "run", None)
+        if callable(run):
+            return run("reset")
+        reset = getattr(self.model, "reset", None)
+        if not callable(reset):
+            return UtilityResult("reset", False, f"{type(self.model).__name__} has no reset")
+        reset()
+        self._forget()
+        return UtilityResult("reset", True, "Reset…: done")
+
+    def _forget(self) -> None:
+        pass
+
+
+class _PartModel(InnerModel):
+    mode = "part"
+
+    @property
+    def period_s(self) -> float | None:
+        return getattr(self.model, "period_s", None)
+
+    def push(self, *ports: Any, dt_s: float) -> None:
+        del dt_s  # WHY: a part advances its own period per command (one clock per seam)
+        self.model.command(*ports)
+
+    def read(self) -> Any:
+        return self.model.read()
+
+
+class _SteppedModel(InnerModel):
+    mode = "stepped"
+
+    def __init__(self, model: Any) -> None:
+        super().__init__(model)
+        self._latest: Any = None
+
+    def push(self, *ports: Any, dt_s: float) -> None:
+        self._latest = self.model(*ports, dt_s=dt_s)
+
+    def read(self) -> Any:
+        return self._latest
+
+    def _forget(self) -> None:
+        self._latest = None
+
+
+class _FreeRunningModel(InnerModel):
+    mode = "free_running"
+
+    def push(self, *ports: Any, dt_s: float) -> None:
+        del dt_s  # WHY: a free-running model runs on its own clock; we only write the ports
+        self.model.write(*ports)
+
+    def read(self) -> Any:
+        return self.model.read()
+
+
 # ------------------------------------------------------------------------------------- the derived records
 
-DERIVED_CONTRACTS: dict[str, Contract] = {c.key: c for c in (
-    contract_from_signature(joint_model, protocol=JointModelPart),
-    contract_from_signature(camera_model, protocol=CameraModelPart, command_bundle=CameraCommand),
-)}
-"""Today's JOINT_MODEL and CAMERA_MODEL, derived from the two signatures (tests prove equality field for field)."""
+
+def __getattr__(name: str) -> Any:
+    # WHY lazy (PEP 562): interfaces.joint_model / camera_model build JOINT_MODEL / CAMERA_MODEL from the signatures
+    # above, so this module cannot import them while it loads.
+    if name == "DERIVED_CONTRACTS":
+        from robot_models.interfaces.camera_model import CAMERA_MODEL  # noqa: PLC0415
+        from robot_models.interfaces.joint_model import JOINT_MODEL  # noqa: PLC0415
+
+        derived = {c.key: c for c in (JOINT_MODEL, CAMERA_MODEL)}
+        globals()["DERIVED_CONTRACTS"] = derived
+        return derived
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 __all__ = [
-    "CLOCK", "DERIVED_CONTRACTS", "Block", "FreeRunning", "Port", "SteppedRigidJoint", "block_of_signature",
+    "CAMERA_MODEL_UTILITIES", "CLOCK", "DERIVED_CONTRACTS", "Block", "FreeRunning", "InnerModel",
+    "JOINT_MODEL_UTILITIES", "Port", "SIGNATURES", "SteppedCamera", "SteppedRigidJoint", "block_of_signature",
     "camera_model", "conforms", "contract_from_signature", "joint_model",
 ]

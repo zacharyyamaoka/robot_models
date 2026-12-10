@@ -1,24 +1,25 @@
 """The INNER seam of a joint: the contract between a driver's firmware twin and the physics model it pushes on.
 
-    from robot_msgs.control import JointCommand
-    from robot_models.interfaces.joint_model import JOINT_MODEL, JointModelSettings, joint_model_part
+    from robot_msgs.control import JointCommand, JointPhysics
+    from robot_models.interfaces.joint_model import JOINT_MODEL, joint_model_part
     from robot_models.joint_model import RigidJointModel
 
     part = joint_model_part(RigidJointModel(), name="hinge", period_s=0.001)
     part.command(JointCommand(joint="hinge", mode="effort", feedforward_effort=0.3))  # one period later
     state = part.read()                                       # robot_msgs JointState: position, velocity, effort
-    part.configure(JointModelSettings(damping_nm_s_rad=0.05))  # the model's physical parameters
+    part.configure(JointPhysics(damping_nm_s_rad=0.05))        # the model's physical parameters
     part.run("reset")                                         # back to where it was built, at its built parameters
 
 Zach, 2026-12-10: "just like there is the contract between the outside world and the model there is a contract between
 the driver and the physics model. That allows us to just switch in and out the model and the driver doesn't care". So
-the inner seam is a `Contract` like the outsides (PEP 0005), one level down (docs/peps/0011):
+the inner seam is a `Contract` like the outsides (PEP 0005), one level down (docs/peps/0011), derived from the typed
+function `signatures.joint_model` (docs/peps/0013):
 
 | | outside (SERVO) | inside (JOINT_MODEL) |
 |---|---|---|
 | read() | ServoState | robot_msgs JointState (position rad, velocity rad/s, effort N.m applied) |
 | command() | ServoCommand (position loop) | robot_msgs JointCommand, mode "effort" only: feedforward_effort is the torque |
-| settings | ServoSettings (the board's) | JointModelSettings (the model's physics) |
+| settings | ServoSettings (the board's) | robot_msgs JointPhysics (the model's physics) |
 | utilities | check_comms, reset, identify | check_comms, reset |
 
 One command advances the model one `period_s`; a read never advances it. Any other mode is refused (ValueError, nothing
@@ -35,53 +36,38 @@ from __future__ import annotations
 
 import copy
 import math
-from dataclasses import dataclass, fields, replace
+import warnings
+from dataclasses import replace
 from typing import Any, ClassVar, Protocol, runtime_checkable
 
 import numpy as np
-from robot_msgs.control import JointCommand
+from robot_msgs.control import JointCommand, JointPhysics
 from robot_msgs.sensor import JointState
 from robot_msgs.std import Header
 
 from robot_models.interfaces.base import ActuatorBase
-from robot_models.interfaces.core import Contract, Part, Utility, finite_or_none
+from robot_models.interfaces.core import Part, Utility
+from robot_models.interfaces.signatures import JOINT_MODEL_UTILITIES, contract_from_signature, joint_model
 from robot_models.joint_model import JointModel, RigidJointModel, restore_joint, snapshot_joint
 
 # WHY 1 ms (a model that has no clock of its own): moteus' position loop and driver_moteus' twin tick at 1 kHz or faster.
 DEFAULT_PERIOD_S = 0.001
 
 
-@dataclass(frozen=True)
-class JointModelSettings:
-    """A joint model's physical parameters (SI, at the output). None: not supported by this model (read) / leave as is
-    (configure), PEP 0005's rule.
-
-    WHY not `RigidJoint` itself (the existing parameter type): its fields all have defaults and a value, so a blank one
-    cannot say "change nothing" or "not supported", and a servo rung or a MuJoCo joint supports only some of them. The
-    field names are `RigidJoint`'s, so `RigidJoint(**settings_changes(settings))` reads one back; `armature_kg_m2` is
-    MuJoCo's rotor inertia added to the joint (`dof_armature`)."""
-
-    inertia_kg_m2: float | None = None
-    damping_nm_s_rad: float | None = None
-    coulomb_nm: float | None = None
-    gravity_nm: float | None = None
-    gravity_bottom_rad: float | None = None
-    armature_kg_m2: float | None = None
-
-    def __post_init__(self) -> None:
-        for spec in fields(self):
-            value = finite_or_none("JointModelSettings", spec.name, getattr(self, spec.name),
-                                   positive=spec.name == "inertia_kg_m2")
-            if value is not None and spec.name not in ("gravity_bottom_rad", "inertia_kg_m2") and value < 0.0:
-                raise ValueError(f"JointModelSettings.{spec.name} must be >= 0, got {value}")
-            object.__setattr__(self, spec.name, value)
+def __getattr__(name: str) -> Any:
+    # WHY a deprecated alias, not a removal (PEP 0013 step 2): driver twins outside this repo still import it.
+    if name == "JointModelSettings":
+        warnings.warn("robot_models JointModelSettings is deprecated (0.9.0): use robot_msgs.control.JointPhysics "
+                      "(same fields, same None rule; docs/peps/0013)", DeprecationWarning, stacklevel=2)
+        return JointPhysics
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 # ---------------------------------------------------------------------------------------------- each model's physics
 
 
 class _Physics:
-    """How one kind of model reads and sets its JointModelSettings fields. A model this does not know: none supported."""
+    """How one kind of model reads and sets its JointPhysics fields. A model this does not know: none supported."""
 
     def __init__(self, model: Any) -> None:
         self.model = model
@@ -180,25 +166,22 @@ class JointModelPart(Part, Protocol):
 
     def command(self, command: JointCommand) -> None: ...
 
-    def settings(self) -> JointModelSettings: ...
+    def settings(self) -> JointPhysics: ...
 
-    def configure(self, changes: JointModelSettings) -> JointModelSettings: ...
+    def configure(self, changes: JointPhysics) -> JointPhysics: ...
 
 
-CHECK_COMMS = Utility("check_comms", "Check communication", "read the model once and report the joint that answered",
-                      "query")
-RESET = Utility("reset", "Reset…", "put the joint back where it was built (position, velocity, internal state) at its "
-                "built parameters; the clock keeps running", "interrupts")
-UTILITIES = (CHECK_COMMS, RESET)
+CHECK_COMMS, RESET = JOINT_MODEL_UTILITIES
+UTILITIES = JOINT_MODEL_UTILITIES
 
-JOINT_MODEL = Contract("joint_model", JointModelPart, JointModelSettings, JointState, JointCommand,
-                       ("check_comms", "reset"))
+# WHY derived, not hand-written (PEP 0013 step 2): the signature is the one declaration; the record is read off it.
+JOINT_MODEL = contract_from_signature(joint_model, protocol=JointModelPart)
 
 
 class JointModelBehindContract(ActuatorBase):
     """A float `JointModel` behind JOINT_MODEL (build it with `joint_model_part`). `model` is the float model it holds."""
 
-    settings_type = JointModelSettings
+    settings_type = JointPhysics
     command_type = JointCommand
     UTILITIES: ClassVar[tuple[Utility, ...]] = UTILITIES
 
@@ -281,8 +264,8 @@ class JointModelBehindContract(ActuatorBase):
             torque = min(max(torque, -command.max_effort), command.max_effort)
         self._push(torque)
 
-    def _settings(self) -> JointModelSettings:
-        return JointModelSettings(**self._physics.values())
+    def _settings(self) -> JointPhysics:
+        return JointPhysics(**self._physics.values())
 
     def _apply(self, changes: dict[str, Any]) -> None:
         self._physics.apply(changes)
@@ -306,5 +289,5 @@ def joint_model_part(model: JointModel, *, name: str = "joint", period_s: float 
     return JointModelBehindContract(model, name=name, period_s=period_s)
 
 
-__all__ = ["DEFAULT_PERIOD_S", "JOINT_MODEL", "JointModelBehindContract", "JointModelPart", "JointModelSettings",
-           "UTILITIES", "joint_model_part"]
+__all__ = ["DEFAULT_PERIOD_S", "JOINT_MODEL", "JointModelBehindContract", "JointModelPart", "JointPhysics", "UTILITIES",
+           "joint_model_part"]

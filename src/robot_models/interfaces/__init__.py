@@ -109,11 +109,23 @@ from robot_models.interfaces.triggered_camera import TaggedFrame, TriggeredCamer
 # isort: split
 # WHY apart from CONTRACTS (docs/peps/0011): these are the INNER seams, twin -> physics model, not part outsides.
 from robot_models.interfaces.camera_model import CAMERA_MODEL, camera_model_part
-from robot_models.interfaces.joint_model import JOINT_MODEL, JointModelSettings, joint_model_part
+from robot_models.interfaces.joint_model import JOINT_MODEL, JointPhysics, joint_model_part
 
 INNER_CONTRACTS: dict[str, Contract] = {c.key: c for c in (JOINT_MODEL, CAMERA_MODEL)}
-"""The inner seams by key: ``joint_model`` (JointCommand effort in, JointState out) and ``camera_model`` (CameraCommand
-in, RgbdFrame out, CameraInfo optics). A driver's firmware twin pushes on a model through one of these."""
+"""The inner seams by key: ``joint_model`` (JointCommand effort in, JointState out, JointPhysics settings) and
+``camera_model`` (CameraSettings + Pose in, RgbdFrame out, CameraInfo optics). A driver's firmware twin pushes on a model
+through one of these; both are derived from typed function signatures (``interfaces.signatures``, docs/peps/0013)."""
+
+
+def __getattr__(name: str):
+    # WHY a deprecated alias (PEP 0013 step 2): the joint's physics settings moved to robot_msgs as JointPhysics.
+    if name == "JointModelSettings":
+        import warnings  # noqa: PLC0415
+
+        warnings.warn("robot_models JointModelSettings is deprecated (0.9.0): use robot_msgs.control.JointPhysics "
+                      "(same fields, same None rule; docs/peps/0013)", DeprecationWarning, stacklevel=2)
+        return JointPhysics
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 __all__ = [
     "ActuatorBase", "BacklashTransmission", "CAMERA_FRAMES", "CAMERA_HYPERSPECTRAL", "CAMERA_RGB", "CAMERA_RGBD", "CONTRACTS", "CONVEYOR", "Camera",
@@ -128,5 +140,5 @@ __all__ = [
     "COMPUTER_PARTS", "CPU", "MEMORY", "GPU", "FAN", "DISK", "NETWORK_INTERFACE",
     "IdealCpu", "IdealMemory", "IdealGpu", "IdealFan", "IdealDisk", "IdealNetworkInterface",
     "GenericCamera", "GenericServo",
-    "CAMERA_MODEL", "INNER_CONTRACTS", "JOINT_MODEL", "JointModelSettings", "camera_model_part", "joint_model_part",
+    "CAMERA_MODEL", "INNER_CONTRACTS", "JOINT_MODEL", "JointPhysics", "camera_model_part", "joint_model_part",
 ]

@@ -273,7 +273,7 @@ Settings in effect for the frames stamped from `header.stamp` on, `header.frame_
 | `auto_white_balance` | <code>bool &#124; None</code> | `None` |
 | `focus` | <code>float &#124; None</code> | `None` |
 | `frame_rate` | <code>float &#124; None</code> | `None` |
-| `header` | `Header` | `Header()` |
+| `header` | `Header` | `default_header()` |
 
 ## Camera info (out)
 
@@ -294,7 +294,7 @@ Image size, camera matrix `k`, distortion `d`, rectification `r`, projection `p`
 | `distortion_model` | `str` | `'plumb_bob'` |
 | `r` | `Array` | `<lambda>()` |
 | `p` | <code>Array &#124; None</code> | `None` |
-| `header` | `Header` | `Header()` |
+| `header` | `Header` | `default_header()` |
 
 ## Status (out)
 

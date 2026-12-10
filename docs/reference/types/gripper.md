@@ -273,7 +273,7 @@ Block until the gripper applies the requested aperture (m) and effort cap (N).
 | `position` | `Array` | required |
 | `velocity` | <code>Array &#124; None</code> | `None` |
 | `effort` | <code>Array &#124; None</code> | `None` |
-| `header` | `Header` | `Header()` |
+| `header` | `Header` | `default_header()` |
 
 ### `Header`, inside it
 

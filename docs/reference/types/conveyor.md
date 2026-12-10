@@ -333,7 +333,7 @@ Targets for servo `name[i]`, in SI.
 | `max_effort` | <code>Array &#124; None</code> | `None` |
 | `state_stamp` | <code>float &#124; None</code> | `None` |
 | `state_seq` | <code>int &#124; None</code> | `None` |
-| `header` | `Header` | `Header()` |
+| `header` | `Header` | `default_header()` |
 | `mode` | <code>tuple[str, ...] &#124; None</code> | `None` |
 | `d_axis_current` | <code>Array &#124; None</code> | `None` |
 
@@ -363,7 +363,7 @@ Targets for servo `name[i]`, in SI.
 | `position` | `Array` | required |
 | `velocity` | <code>Array &#124; None</code> | `None` |
 | `effort` | <code>Array &#124; None</code> | `None` |
-| `header` | `Header` | `Header()` |
+| `header` | `Header` | `default_header()` |
 
 ## Settings (in and out)
 
