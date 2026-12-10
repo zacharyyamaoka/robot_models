@@ -7,6 +7,20 @@
 What they are for: the reference every conformance row is read against, a stand-in part for a wrapper (a like_keras
 component lane) or a skill test, and proof that each contract can be met in a few dozen lines. They are each type's
 ladder rung M0 (ideal) with time added: an actuator advances one `period_s` per `command()`, a sensor per `read()`.
+
+Each one steps through its type's rung code (docs/peps/0009): M0 by default, a higher rung when given that rung's
+parameters (the rung's own dataclass or Model), so the twin reads exactly what the rung function computes:
+
+    from robot_models import IntegratedServo
+    from robot_models.interfaces import IdealEncoder, IdealServo
+    from robot_models.sensors.encoder.models import NoiseLatencyParameters
+    lossy = IdealServo("hinge", rung="M2.coulomb_viscous", parameters=IntegratedServo.m2.coulomb_viscous(
+        output_inertia=0.01, gear_ratio=1.0, coulomb_friction=0.1, viscous_friction=0.03))
+    noisy = IdealEncoder("shaft", parameters=NoiseLatencyParameters(counts_per_rev=4096, noise_sigma=0.002,
+                                                                    latency=0.003), seed=7)
+
+`rung` is optional when `parameters` are given (they name their rung); a rung above M0 without its parameters, or a
+rung that disagrees with them, raises ValueError.
 """
 
 from __future__ import annotations
@@ -17,9 +31,13 @@ from typing import Any
 
 import numpy as np
 from robot_msgs.control import GripperCommand, ServoCommand, ServoState
+from robot_msgs.geometry import Pose
 from robot_msgs.sensor import CameraInfo, CameraSettings, Image, JointState
 from robot_msgs.std import Header
 
+from robot_models.actuators.servo.joint_models import STEPPABLE, ServoJoint, joint_model_of, step_servo_joint
+from robot_models.conveyors.conveyor import models as _conveyor_rungs
+from robot_models.end_effectors.gripper import models as _gripper_rungs
 from robot_models.interfaces import camera as _camera
 from robot_models.interfaces import compute as _compute
 from robot_models.interfaces import conveyor as _conveyor
@@ -47,7 +65,10 @@ from robot_models.interfaces.conveyor import ConveyorSettings
 from robot_models.interfaces.encoder import EncoderSettings
 from robot_models.interfaces.gripper import GripperSettings
 from robot_models.interfaces.servo import ServoSettings
+from robot_models.joint_model import JointMotion
+from robot_models.sensors.camera import models as _camera_rungs
 from robot_models.sensors.camera_model import IdealScene, PinholeCameraModel
+from robot_models.sensors.encoder import models as _encoder_rungs
 
 
 def _within(owner: str, name: str, value: float, high: float) -> None:
@@ -59,42 +80,75 @@ def _mode(command: ServoCommand) -> str:
     return command.mode[0] if command.mode is not None else "position"
 
 
+def _rung_of(owner: str, rung: str | None, parameters: Any, named: str | None, bottom: str) -> str:
+    """The rung a twin runs: the one its `parameters` name (`named`), checked against an asked `rung`; M0 (`bottom`)
+    when neither is given. WHY refuse a bare higher rung: its parameters have no honest default (a made-up friction or
+    noise would read as measured), so the caller states them."""
+    if parameters is None:
+        if rung not in (None, bottom):
+            raise ValueError(f"{owner}: rung {rung!r} needs its parameters (that rung's dataclass); only {bottom} has defaults")
+        return bottom
+    if named is None:
+        raise ValueError(f"{owner}: {type(parameters).__name__} is not the parameters of a rung this twin steps")
+    if rung is not None and rung != named:
+        raise ValueError(f"{owner}: rung {rung!r} was asked but the parameters are {named}'s")
+    return named
+
+
 def _first(values: Any, default: float = math.nan) -> float:
     return default if values is None else float(np.asarray(values, dtype=float)[0])
 
 
 class IdealServo(ActuatorBase):
-    """Perfect tracking at most `max_velocity` per period; no load, so effort reads 0. `max_effort` is kept (an ideal
-    servo never needs it) and capped at `effort_limit`; it has no watchdog."""
+    """Perfect tracking at most `max_velocity` per period, stepped through the servo ladder's joint
+    (actuators/servo/joint_models.py): each `command()` the ideal drive applies the torque that puts the rung's inertia
+    on the rate-limited target velocity in one period, and `step_servo_joint` moves the joint. At M0.ideal (the default,
+    `output_inertia` 0.01 kg.m^2) nothing resists, so the joint lands on the target; at a higher rung (`parameters` an
+    `IntegratedServo.mN.<rung>(...)` Model) the rung's friction takes its share. Effort reads that applied torque (N.m).
+    `max_effort` is kept (an ideal drive never needs it) and capped at `effort_limit`; it has no watchdog."""
 
     settings_type = ServoSettings
     command_type = ServoCommand
     UTILITIES = _servo.UTILITIES
 
     def __init__(self, name: str, *, initial_rad: float = 0.0, period_s: float = 0.01, max_effort: float = 4.0,
-                 max_velocity: float = 2.0, effort_limit: float = 10.0) -> None:
+                 max_velocity: float = 2.0, effort_limit: float = 10.0, rung: str | None = None,
+                 parameters: Any = None) -> None:
         super().__init__(name)
         self.period_s, self.effort_limit = float(period_s), float(effort_limit)
-        self._q0 = self._q = float(initial_rad)
-        self._qd = self._t = 0.0
+        named = getattr(parameters, "key", None) if parameters is not None else None
+        self.rung = _rung_of(name, rung, parameters, named if named in STEPPABLE else None, "M0.ideal")
+        if parameters is None:
+            from robot_models import IntegratedServo  # noqa: PLC0415  WHY lazy: model families load on first use
+
+            parameters = IntegratedServo.m0.ideal(output_inertia=0.01, gear_ratio=1.0)
+        self.parameters = parameters
+        self.joint: ServoJoint = joint_model_of(parameters).joint
+        self._q0 = float(initial_rad)
+        self._motion, self._friction, self._torque, self._t = JointMotion(self._q0, 0.0), {}, 0.0, 0.0
         self._stored = {"max_effort": float(max_effort), "max_velocity": float(max_velocity)}
         self._live = dict(self._stored)
 
     def _read(self) -> ServoState:
-        return ServoState(name=(self.name,), position=np.array([self._q]), velocity=np.array([self._qd]),
-                          effort=np.zeros(1), header=Header(stamp=self._t))
+        return ServoState(name=(self.name,), position=np.array([self._motion.position_rad]),
+                          velocity=np.array([self._motion.velocity_rad_s]), effort=np.array([self._torque]),
+                          header=Header(stamp=self._t))
 
     def _command(self, command: ServoCommand) -> None:
         limit = self._live["max_velocity"] * self.period_s
+        q, v = self._motion.position_rad, self._motion.velocity_rad_s
         target = _first(command.position)
         if _mode(command) != "position":
             step = 0.0
         elif math.isfinite(target):
-            step = float(np.clip(target - self._q, -limit, limit))
+            step = float(np.clip(target - q, -limit, limit))
         else:
             step = float(np.clip(_first(command.velocity, 0.0) * self.period_s, -limit, limit))
-        self._q += step
-        self._qd = step / self.period_s
+        # WHY the M0 inverse dynamics and no friction feed-forward: the ideal drive knows only the inertia, so a higher
+        # rung's friction shows in the motion instead of being cancelled (the rung is what differs, not the drive).
+        self._torque = self.joint.inertia_kg_m2 * (step / self.period_s - v) / self.period_s
+        self._motion, self._friction = step_servo_joint(self.joint, self._motion, self._torque, self.period_s,
+                                                        self._friction)
         self._t += self.period_s
 
     def _settings(self) -> ServoSettings:
@@ -106,23 +160,33 @@ class IdealServo(ActuatorBase):
         self._live.update(changes)
 
     def _reset(self) -> None:
-        self._q, self._qd, self._t = self._q0, 0.0, 0.0
+        self._motion, self._friction, self._torque, self._t = JointMotion(self._q0, 0.0), {}, 0.0, 0.0
         self._live = dict(self._stored)
 
     def _identify(self) -> dict[str, Any]:
         return wiggle(self, amplitude_rad=math.radians(5.0), cycles=3, hz=1.0, period_s=self.period_s)
 
 
+_CAMERA_RUNGS = {_camera_rungs.PinholeParameters: "M0.pinhole", _camera_rungs.DistortionParameters: "M1.distortion",
+                 _camera_rungs.ExposureLatencyParameters: "M2.exposure_latency"}
+
+
 class IdealCamera(PartBase):
     """A pinhole camera of any `kind` ("rgb", "rgbd", "hyperspectral") looking at a fixed test pattern: brightness scales
-    with exposure_time x 10^(gain/20); depth is a flat plane at `depth_m`; a hyperspectral cube has `bands` bands."""
+    with exposure_time x 10^(gain/20); depth is a flat plane at `depth_m`; a hyperspectral cube has `bands` bands.
+
+    Its lens is the camera ladder's (sensors/camera/models.py): M0.pinhole by default (fx = fy = width, the principal
+    point at the centre, at the card's home pose); `parameters` a `DistortionParameters` (M1) adds Brown-Conrady
+    distortion, an `ExposureLatencyParameters` (M2) also the sensor's `exposure_response` and the frame's `latency`
+    (each stamp is the exposure's time plus it). The rung's `extrinsics` are where the camera looks at the card from."""
 
     settings_type = CameraSettings
     UTILITIES = _camera.UTILITIES
 
     def __init__(self, name: str, kind: str, *, width: int = 64, height: int = 48, bands: int = 8,
                  frame_rate: float = 30.0, exposure_time: float = 0.004, gain: float = 0.0, depth_m: float = 0.5,
-                 max_exposure_time: float = 0.1, max_gain: float = 24.0) -> None:
+                 max_exposure_time: float = 0.1, max_gain: float = 24.0, rung: str | None = None,
+                 parameters: Any = None) -> None:
         super().__init__(name)
         if kind not in CAMERA_FRAMES:
             raise ValueError(f"camera kind {kind!r} is not one of {sorted(CAMERA_FRAMES)}")
@@ -132,15 +196,37 @@ class IdealCamera(PartBase):
         self._stored = {"exposure_time": float(exposure_time), "gain": float(gain)}
         self._live = dict(self._stored)
         self._frames = 0
+        self.rung = _rung_of(name, rung, parameters, _CAMERA_RUNGS.get(type(parameters)), "M0.pinhole")
         # WHY the camera model + scene (docs/peps/0008): the ideal camera is the pinhole model rendering the test card,
         # the same physics a camera's firmware twin renders through; this part only adds time and the colour mapping.
         self.model = PinholeCameraModel.ideal(self.width, self.height)
         self.scene = IdealScene(depth_m=self.depth_m)
+        self.latency_s, self._pose = 0.0, None
+        if parameters is None:
+            parameters = _camera_rungs.PinholeParameters(fx_fy=(self.model.fx, self.model.fy),
+                                                         cx_cy=(self.model.cx, self.model.cy),
+                                                         extrinsics=((0.0, 0.0, 0.0), (0.0, 0.0, 0.0)))
+        else:
+            (fx, fy), (cx, cy) = parameters.fx_fy, parameters.cx_cy
+            response = getattr(parameters, "exposure_response", self.model.exposure_response)
+            self.model = PinholeCameraModel(width=self.width, height=self.height, fx=fx, fy=fy, cx=cx, cy=cy,
+                                            distortion=getattr(parameters, "distortion", _camera_rungs.NO_DISTORTION),
+                                            exposure_response=response)
+            self.latency_s = float(getattr(parameters, "latency", 0.0))
+            self._pose = _optical_pose(parameters.extrinsics)
+        self.parameters = parameters
+
+    def pixels(self, points_world: np.ndarray) -> np.ndarray:
+        """Where world points (N, 3) land on this camera's sensor (N, 2): the rung's own projection function."""
+        if isinstance(self.parameters, _camera_rungs.DistortionParameters | _camera_rungs.ExposureLatencyParameters):
+            return _camera_rungs.distortion_pixels(self.parameters, points_world)  # M2's pixels are M1's
+        return _camera_rungs.pinhole_pixels(self.parameters, points_world)
 
     def _read(self) -> Any:
         self._frames += 1
-        header = Header(stamp=self._frames * self.period_s, frame_id=f"{self.name}_optical")
-        rendered = self.model.render(self.scene, CameraSettings(**self._live))
+        # WHY + latency: M2.exposure_latency's frame arrives `latency` after its exposure (0 below M2)
+        header = Header(stamp=self._frames * self.period_s + self.latency_s, frame_id=f"{self.name}_optical")
+        rendered = self.model.render(self.scene, CameraSettings(**self._live), self._pose)
         level = rendered.pixels[..., 0]
         if self.kind == "hyperspectral":
             response = np.linspace(0.5, 1.0, self.bands)
@@ -176,33 +262,72 @@ class IdealCamera(PartBase):
         return {"kind": self.kind, "stamp": float(frame.header.stamp), "width": self.width, "height": self.height}
 
 
+def _optical_pose(extrinsics: Any) -> Pose | None:
+    """A rung's ((x, y, z), (roll, pitch, yaw)) as the optical frame's pose in the card's world; None at the home pose.
+
+    WHY None at home: the card's home view is its byte-pinned path (camera_model.IdealScene), so an M1/M2 camera at the
+    default extrinsics renders exactly as M0 does, through the same code."""
+    translation, (roll, pitch, yaw) = extrinsics
+    if not any(translation) and not any((roll, pitch, yaw)):
+        return None
+    matrix = np.eye(4)
+    matrix[:3, :3] = _camera_rungs.rotation_from_rpy(roll, pitch, yaw)
+    matrix[:3, 3] = translation
+    return Pose.from_matrix(matrix)
+
+
+_GRIPPER_RUNGS = {_gripper_rungs.TcpParameters: "M0.tcp", _gripper_rungs.WidthMapParameters: "M1.width_map",
+                  _gripper_rungs.ContactParameters: "M2.contact"}
+
+
 class IdealGripper(ActuatorBase):
     """Parallel jaws from `open_width` (m) shut to 0 at `speed`; an item of `item_width` stops them there and the grip
-    force is then the smaller of the command's and the setting's max_effort (N)."""
+    force is then the smaller of the command's and the setting's max_effort (N).
+
+    The gripper ladder's rungs (end_effectors/gripper/models.py): M0.tcp (the default, a zero `tcp_offset`) gives
+    `tool_pose`; `parameters` a `WidthMapParameters` (M1) sends the jaws to `finger_width(command width)` instead of the
+    commanded width; a `ContactParameters` (M2) also grips with `pad_force(command width, width)`, still capped by the
+    command's and the setting's max_effort."""
 
     settings_type = GripperSettings
     command_type = GripperCommand
     UTILITIES = _gripper.UTILITIES
 
     def __init__(self, name: str, *, open_width: float = 0.08, item_width: float | None = None, period_s: float = 0.01,
-                 speed: float = 0.05, max_effort: float = 40.0, limit_n: float = 100.0) -> None:
+                 speed: float = 0.05, max_effort: float = 40.0, limit_n: float = 100.0, rung: str | None = None,
+                 parameters: Any = None) -> None:
         super().__init__(name)
         self.open_width, self.item_width, self.period_s, self.limit_n = float(open_width), item_width, float(period_s), limit_n
+        self.rung = _rung_of(name, rung, parameters, _GRIPPER_RUNGS.get(type(parameters)), "M0.tcp")
+        self.parameters = parameters if parameters is not None else _gripper_rungs.TcpParameters(
+            tcp_offset=((0.0, 0.0, 0.0), (0.0, 0.0, 0.0)))
         self._width, self._force, self._t = self.open_width, 0.0, 0.0
         self._stored = {"max_effort": float(max_effort), "speed": float(speed)}
         self._live = dict(self._stored)
+
+    def tool_pose(self, flange_pose: np.ndarray) -> np.ndarray:
+        """M0.tcp at every rung: the tool centre point's 4 x 4 pose for a flange pose (each rung extends M0's)."""
+        return _gripper_rungs.tool_pose(self.parameters, flange_pose)
 
     def _read(self) -> JointState:
         return JointState(name=(self.name,), position=np.array([self._width]), velocity=np.zeros(1),
                           effort=np.array([self._force]), header=Header(stamp=self._t))
 
     def _command(self, command: GripperCommand) -> None:
-        target = min(max(command.width, 0.0), self.open_width)
+        asked = min(max(command.width, 0.0), self.open_width)
+        mapped = isinstance(self.parameters, _gripper_rungs.WidthMapParameters)
+        # WHY the map reads the width command (m) as its command: the contract's command is a width, and M1 is the
+        # opening the fingers actually reach for it (ladder M1.width_map: "width = finger_width_map(command)")
+        target = min(max(_gripper_rungs.finger_width(self.parameters, asked), 0.0), self.open_width) if mapped else asked
         floor = self.item_width if self.item_width is not None and target < self.item_width else target
         step = self._live["speed"] * self.period_s
         self._width = float(np.clip(floor, self._width - step, self._width + step))
         squeezing = self.item_width is not None and target < self.item_width and self._width <= self.item_width
-        self._force = min(command.max_effort, self._live["max_effort"]) if squeezing else 0.0
+        cap = min(command.max_effort, self._live["max_effort"])
+        if squeezing and isinstance(self.parameters, _gripper_rungs.ContactParameters):
+            self._force = min(_gripper_rungs.pad_force(self.parameters, asked, width=self._width), cap)
+        else:
+            self._force = cap if squeezing else 0.0
         self._t += self.period_s
 
     def _settings(self) -> GripperSettings:
@@ -226,31 +351,45 @@ class IdealGripper(ActuatorBase):
         return {"start_m": start, "twitch_m": twitch, "end_m": self._width}
 
 
+_CONVEYOR_RUNGS = {_conveyor_rungs.IdealConveyor: "M0.ideal", _conveyor_rungs.CoulombViscousConveyor: "M2.coulomb_viscous"}
+
+
 class IdealConveyor(ActuatorBase):
-    """A belt whose speed follows the command at `acceleration`, never above `max_speed` (m/s); travel integrates."""
+    """A belt whose speed follows the command at `acceleration`, never above `max_speed` (m/s); travel integrates.
+
+    Stepped through the conveyor ladder (conveyors/conveyor/models.py `step_conveyor`): each `command()` the ideal drive
+    applies the force that puts the rung's moving mass on the acceleration-limited speed in one period. M0.ideal by
+    default (20 kg on a 50 mm drum, 10:1); `parameters` a `CoulombViscousConveyor` (M2) adds its belt friction, which the
+    drive does not cancel. `drive_force_n` is the last force applied (N)."""
 
     settings_type = ConveyorSettings
     command_type = ServoCommand
     UTILITIES = _conveyor.UTILITIES
 
     def __init__(self, name: str, *, period_s: float = 0.01, max_speed: float = 0.5, acceleration: float = 1.0,
-                 speed_limit: float = 2.0) -> None:
+                 speed_limit: float = 2.0, rung: str | None = None, parameters: Any = None) -> None:
         super().__init__(name)
         self.period_s, self.speed_limit = float(period_s), float(speed_limit)
-        self._x = self._v = self._t = 0.0
+        self.rung = _rung_of(name, rung, parameters, _CONVEYOR_RUNGS.get(type(parameters)), "M0.ideal")
+        self.parameters = parameters if parameters is not None else _conveyor_rungs.IdealConveyor(
+            drum_radius=0.05, gear_ratio=10.0, moving_mass=20.0)
+        self._belt, self._t, self.drive_force_n = _conveyor_rungs.BeltState(), 0.0, 0.0
         self._stored = {"max_speed": float(max_speed), "acceleration": float(acceleration)}
         self._live = dict(self._stored)
 
     def _read(self) -> JointState:
-        return JointState(name=(self.name,), position=np.array([self._x]), velocity=np.array([self._v]),
-                          header=Header(stamp=self._t))
+        return JointState(name=(self.name,), position=np.array([self._belt.position_m]),
+                          velocity=np.array([self._belt.velocity_m_s]), header=Header(stamp=self._t))
 
     def _command(self, command: ServoCommand) -> None:
         cap = self._live["max_speed"]
         goal = 0.0 if _mode(command) != "position" else float(np.clip(_first(command.velocity, 0.0), -cap, cap))
         dv = self._live["acceleration"] * self.period_s
-        self._v = float(np.clip(goal, self._v - dv, self._v + dv))
-        self._x += self._v * self.period_s
+        speed = self._belt.velocity_m_s
+        wanted = float(np.clip(goal, speed - dv, speed + dv))
+        # WHY M0's inverse dynamics only: a higher rung's friction shows in the belt, not cancelled by the drive
+        self.drive_force_n = self.parameters.moving_mass * (wanted - speed) / self.period_s
+        self._belt = _conveyor_rungs.step_conveyor(self.parameters, self._belt, self.drive_force_n, self.period_s)
         self._t += self.period_s
 
     def _settings(self) -> ConveyorSettings:
@@ -262,47 +401,69 @@ class IdealConveyor(ActuatorBase):
         self._live.update(changes)
 
     def _reset(self) -> None:
-        self._v = 0.0
+        self._belt, self.drive_force_n = _conveyor_rungs.BeltState(self._belt.position_m, 0.0), 0.0  # travel is kept
         self._live = dict(self._stored)
 
     def _identify(self) -> dict[str, Any]:
-        start = self._x
+        start = self._belt.position_m
         jog = ServoCommand(name=(self.name,), position=np.array([math.nan]), velocity=np.array([0.02]))
         for _ in range(int(round(1.0 / self.period_s))):
             self.command(jog)
         stop = ServoCommand(name=(self.name,), position=np.array([math.nan]), mode=("stop",))
         for _ in range(int(round(0.5 / self.period_s))):
             self.command(stop)
-        return {"travel_m": round(self._x - start, 6)}
+        return {"travel_m": round(self._belt.position_m - start, 6)}
+
+
+_ENCODER_RUNGS = {_encoder_rungs.QuantiserParameters: "M0.quantiser", _encoder_rungs.NoiseLatencyParameters: "M1.noise_latency",
+                  _encoder_rungs.EccentricityParameters: "M2.eccentricity"}
 
 
 class IdealEncoder(PartBase):
     """A shaft at `angle_rad` (a constant, or a function of time s), quantised to `counts_per_rev`; the reading is the
-    quantised angle minus zero_offset, its velocity a first-order low-pass at filter_bandwidth."""
+    quantised angle minus zero_offset, its velocity a first-order low-pass at filter_bandwidth.
+
+    The reported angle is the encoder ladder's (sensors/encoder/models.py): M0.quantiser by default; `parameters` a
+    `NoiseLatencyParameters` (M1) or `EccentricityParameters` (M2) reads through that rung's function, its noise drawn
+    from a generator seeded with `seed` (reset re-seeds, so a run repeats). Their `counts_per_rev` replaces the keyword."""
 
     settings_type = EncoderSettings
     UTILITIES = _encoder.UTILITIES
 
     def __init__(self, name: str, *, angle_rad: float | Callable[[float], float] = 0.3, counts_per_rev: int = 2**14,
-                 period_s: float = 0.001, zero_offset: float = 0.0, filter_bandwidth: float = 100.0) -> None:
+                 period_s: float = 0.001, zero_offset: float = 0.0, filter_bandwidth: float = 100.0,
+                 rung: str | None = None, parameters: Any = None, seed: int = 0) -> None:
         super().__init__(name)
         self._angle = angle_rad if callable(angle_rad) else (lambda _t, a=float(angle_rad): a)
-        self.counts_per_rev, self.period_s = int(counts_per_rev), float(period_s)
+        self.rung = _rung_of(name, rung, parameters, _ENCODER_RUNGS.get(type(parameters)), "M0.quantiser")
+        self.parameters = parameters if parameters is not None else _encoder_rungs.QuantiserParameters(int(counts_per_rev))
+        self.counts_per_rev, self.period_s, self.seed = self.parameters.counts_per_rev, float(period_s), int(seed)
         self._stored = {"zero_offset": float(zero_offset), "filter_bandwidth": float(filter_bandwidth)}
         self._apply_stored()
 
     def _apply_stored(self) -> None:
         self._live = dict(self._stored)
         self._t, self._last, self._velocity = 0.0, None, 0.0
+        self._random = np.random.default_rng(self.seed)
 
     @property
     def _zero_offset(self) -> float:
         return self._live["zero_offset"]
 
+    def _angles_at(self, times: np.ndarray) -> np.ndarray:
+        """The shaft angle at each time: the rung functions read a vector of times (a delayed one at M1/M2)."""
+        return np.array([self._angle(float(t)) for t in np.atleast_1d(times)], dtype=float)
+
+    def _reported(self) -> float:
+        if isinstance(self.parameters, _encoder_rungs.EccentricityParameters):
+            return float(_encoder_rungs.read_eccentricity(self.parameters, self._angles_at, np.array([self._t]), self._random)[0])
+        if isinstance(self.parameters, _encoder_rungs.NoiseLatencyParameters):
+            return float(_encoder_rungs.read_noise_latency(self.parameters, self._angles_at, np.array([self._t]), self._random)[0])
+        return float(_encoder_rungs.quantise(self.parameters, self._angles_at(np.array([self._t])))[0])
+
     def _read(self) -> JointState:
         self._t += self.period_s
-        count = round(self._angle(self._t) / (2 * math.pi) * self.counts_per_rev)
-        angle = count * 2 * math.pi / self.counts_per_rev
+        angle = self._reported()
         if self._last is not None:
             alpha = 1.0 - math.exp(-2 * math.pi * self._live["filter_bandwidth"] * self.period_s)
             self._velocity += alpha * ((angle - self._last) / self.period_s - self._velocity)
@@ -463,3 +624,4 @@ __all__ = [
     "IdealCamera", "IdealComputer", "IdealConveyor", "IdealCpu", "IdealDisk", "IdealEncoder", "IdealFan", "IdealGpu", "IdealGripper",
     "IdealMemory", "IdealNetworkInterface", "IdealServo",
 ]
+
