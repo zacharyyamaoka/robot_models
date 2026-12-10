@@ -209,12 +209,12 @@ print(round(fitted.noise_sigma, 4), round(fitted.latency * 1e3, 2), "ms")   # 0.
   five metrics ([PEP 0001](peps/0001-homing-stop-core.md), [PEP 0002](peps/0002-homing-bench.md)).
   numpy + robot_msgs only; exact mesh contact (`homing.contact`, `homing.cad_bundle`) is the `contact` extra.
 - `robot_models.interfaces`: one outside per part type (servo, camera rgb/rgbd/hyperspectral, gripper, conveyor,
-  encoder, compute — the host computer, read only, its state a tree of CPU, memory, GPUs, fans, disks, network, clock
-  and USB buses): `read()`, `command()` for actuators, `status()` / `diagnostics()`, a typed settings dataclass through
+  encoder, compute — the host computer itself, read only — and the computer's own parts, each a part type of its own:
+  cpu, memory, gpu, fan, disk, network_interface in `interfaces.computer_parts`): `read()`, `command()` for actuators, `status()` / `diagnostics()`, a typed settings dataclass through
   `settings()` / `configure()`, and RobotDx's utilities (`check_comms`, `reset`, `identify`), with a conformance suite
   per type ([PEP 0005](peps/0005-part-outsides.md)). numpy + robot_msgs only, pure and synchronous.
   Each contract also carries its page as data (`SERVO.page`; vocabulary in `interfaces.page`, the pages in
-  `interfaces.pages`): sections of panels (values, plots, image streams, sub-devices, a link to the joint, settings and
+  `interfaces.pages`): sections of panels (values, plots, image streams, a link to the joint, settings and
   command forms) naming the contract's message fields, which `page_problems(contract)` checks exist. Viewers (RobotDx,
   a Rerun blueprint, Foxglove) each render that one description ([PEP 0007](peps/0007-page-described-as-data.md)).
 - The ladder core (`robot_models.ladder`) and the citable works (`robot_models.references`) are stdlib only.
@@ -266,6 +266,8 @@ uv run --isolated --no-sources --extra test python -m pytest -q --ignore=tests/t
   approximates physics: steppable joint models, one shared MuJoCo world, camera model + scene, DriverSpec rulers
 - [0009](peps/0009-which-types-have-an-outside.md): a type gets an outside only where a driver talks to it;
   1.0 = runnable M0-M2 + a hidden-truth ruler for each of them
+- [0010](peps/0010-a-computer-s-sub-parts-are-parts.md): a computer's sub-parts are parts, each with its own contract
+  and page; COMPUTE keeps only the machine itself; the `Children` panel is gone (supersedes 0007 §6-7)
 
 ## License
 
