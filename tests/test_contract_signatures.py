@@ -33,6 +33,11 @@ from robot_models.interfaces.signatures import (
     servo,
 )
 
+class OtherServoOutputs(NamedTuple):  # WHY module level: string annotations resolve against module globals
+    read: ServoState
+    settings: ServoSettings
+
+
 TODAY = {"servo": SERVO, "camera/rgbd": CAMERA_RGBD, "joint_model": JOINT_MODEL, "camera_model": CAMERA_MODEL}
 
 
@@ -55,11 +60,7 @@ def test_every_derived_contract_is_keyed_like_today():
 def test_contract_from_signature_reads_the_types_off_the_signature():
     """The types come from the signature; only the names and the page (not types) are passed in."""
 
-    class Outputs(NamedTuple):
-        read: ServoState
-        settings: ServoSettings
-
-    def other_servo(command: ServoCommand | None, /, *, settings: ServoSettings) -> Outputs: ...
+    def other_servo(command: ServoCommand | None, /, *, settings: ServoSettings) -> OtherServoOutputs: ...
 
     other_servo.utilities = ()
     contract = contract_from_signature(other_servo, protocol=object)
