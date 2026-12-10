@@ -55,6 +55,7 @@ from robot_models.interfaces import (
 from robot_models.interfaces.computer_parts import CPU, COMPUTER_PARTS, DISK, FAN, GPU, MEMORY, NETWORK_INTERFACE
 from robot_models.interfaces.ideal import IdealCpu, IdealDisk, IdealFan, IdealGpu, IdealMemory, IdealNetworkInterface
 from robot_models.interfaces.conformance import Case, checks, run_case
+from robot_models.interfaces.can_bus import CAN_BUS, CanBusSettings, IdealCanBus
 
 # ---------------------------------------------------------------------------------------------------- a robot_msgs loopback
 # WHY a loopback here (robot_msgs' own test backend, tests/test_hardware_interface_channels.py, rebuilt: robot_msgs ships
@@ -126,17 +127,19 @@ CASES = [
     Case("ideal gpu", GPU, lambda: IdealGpu(), refused=GPU.settings_type(sample_period=1e6)),
     Case("ideal fan", FAN, lambda: IdealFan(), refused=FAN.settings_type(sample_period=1e6)),
     Case("ideal disk", DISK, lambda: IdealDisk(), refused=DISK.settings_type(sample_period=1e6)),
+    Case("ideal can bus", CAN_BUS, lambda: IdealCanBus("can0"), refused=CanBusSettings(nominal_bitrate=2e6)),
     Case("ideal network interface", NETWORK_INTERFACE, lambda: IdealNetworkInterface(), refused=NETWORK_INTERFACE.settings_type(sample_period=1e6)),
 ]
 _READ_ONLY = {"compute", *COMPUTER_PARTS}
 # WHY these and only these are n/a: an encoder has no harmless way to show itself (RobotDx: no identify) and takes no
 # command; a sensor or actuator has no camera_info / zero offset unless it is a camera / an encoder. A computer is read
-# only, as an encoder: no command, no identify; so is each of its parts.
+# only, as an encoder: no command, no identify; so is each of its parts. A CAN bus is a sensor that identifies itself by
+# its address (a query), so only identify applies of the three.
 NOT_APPLICABLE = {
-    "camera_info": {"servo", "gripper", "conveyor", "encoder", *_READ_ONLY},
-    "command": {"camera", "encoder", *_READ_ONLY},
+    "camera_info": {"servo", "gripper", "conveyor", "encoder", "can_bus", *_READ_ONLY},
+    "command": {"camera", "encoder", "can_bus", *_READ_ONLY},
     "identify": {"encoder", *_READ_ONLY},
-    "encoder_zero": {"servo", "camera", "gripper", "conveyor", *_READ_ONLY},
+    "encoder_zero": {"servo", "camera", "gripper", "conveyor", "can_bus", *_READ_ONLY},
 }
 
 

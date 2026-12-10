@@ -26,6 +26,7 @@
 | fan | FanState (rpm, duty, alarm) | none | FanSettings | check_comms, reset |
 | disk | DiskState (model, capacity, temperature, read/write rate, mountpoints) | none | DiskSettings | check_comms, reset |
 | network_interface | NetworkInterfaceState (up, link speed, receive/send rate) | none | NetworkInterfaceSettings | check_comms, reset |
+| can_bus | robot_msgs CanBusStatus (state, frame/error counts, bitrates, adapter) | none | robot_msgs CanBusSettings | check_comms, reset, identify (address) |
 
 Every contract also carries its `page`, the page a viewer shows for that type, as data (`interfaces.page`).
 
@@ -63,6 +64,7 @@ from robot_models.interfaces.camera import (
     RgbdFrame,
     SpectralFrame,
 )
+from robot_models.interfaces.can_bus import CAN_BUS
 from robot_models.interfaces.compute import COMPUTE, Computer, ComputerSettings, ComputerState, ReaderSettings
 from robot_models.interfaces.computer_parts import COMPUTER_PARTS, CPU, DISK, FAN, GPU, MEMORY, NETWORK_INTERFACE
 from robot_models.interfaces.conveyor import CONVEYOR, Conveyor, ConveyorSettings
@@ -70,10 +72,10 @@ from robot_models.interfaces.encoder import ENCODER, Encoder, EncoderSettings
 from robot_models.interfaces.gripper import GRIPPER, Gripper, GripperSettings
 from robot_models.interfaces.servo import SERVO, Servo, ServoSettings
 
-CONTRACTS: dict[str, Contract] = {c.key: c for c in (SERVO, CAMERA_RGB, CAMERA_RGBD, CAMERA_HYPERSPECTRAL, GRIPPER, CONVEYOR, ENCODER, COMPUTE, CPU, MEMORY, GPU, FAN, DISK, NETWORK_INTERFACE)}
+CONTRACTS: dict[str, Contract] = {c.key: c for c in (SERVO, CAMERA_RGB, CAMERA_RGBD, CAMERA_HYPERSPECTRAL, GRIPPER, CONVEYOR, ENCODER, COMPUTE, CPU, MEMORY, GPU, FAN, DISK, NETWORK_INTERFACE, CAN_BUS)}
 """Every part outside by key: ``servo``, ``camera/rgb``, ``camera/rgbd``, ``camera/hyperspectral``, ``gripper``,
 ``conveyor``, ``encoder``, ``compute`` and the computer's own parts ``cpu``, ``memory``, ``gpu``, ``fan``, ``disk``,
-``network_interface``."""
+``network_interface``; ``can_bus``, a CAN adapter's bus."""
 
 # isort: split
 # WHY after the contracts: the base, the ideal parts and the adapters implement them.
@@ -110,6 +112,7 @@ __all__ = [
     "RgbdCamera", "RgbdFrame", "SERVO", "SIDE_EFFECTS", "STANDARD_TITLES", "Servo", "ServoConveyor", "ServoEncoder",
     "ServoGripper", "ServoSettings", "SpectralFrame", "TaggedFrame", "TriggeredCamera", "Utility", "UtilityResult",
     "same_value", "settings_changes", "settings_values",
+    "CAN_BUS",
     "COMPUTE", "Computer", "ComputerSettings", "ComputerState", "IdealComputer", "ReaderSettings",
     "COMPUTER_PARTS", "CPU", "MEMORY", "GPU", "FAN", "DISK", "NETWORK_INTERFACE",
     "IdealCpu", "IdealMemory", "IdealGpu", "IdealFan", "IdealDisk", "IdealNetworkInterface",

@@ -176,7 +176,27 @@ NETWORK_INTERFACE_PAGE = Page("Network interface", (
     _READER,
 ))
 
+# ---------------------------------------------------------------------------------------------------- the CAN bus
+# WHY no command section: the bus takes no command (its frames are the servos'); its page is the health of the link
+# every board hangs off, so a bus going passive is seen here and not as servos that stopped answering.
+
+CAN_BUS_PAGE = Page("CAN bus", (
+    Section("Bus", (
+        Values(title="Now", fields=(
+            Field("state"), Field("nominal_bitrate", "bit/s", "nominal bitrate"), Field("data_bitrate", "bit/s", "data bitrate"),
+            Field("tx_frame_count", "", "frames sent"), Field("rx_frame_count", "", "frames received"),
+            Field("tx_error_count", "", "transmit errors (TEC)"), Field("rx_error_count", "", "receive errors (REC)"),
+            Field("adapter"), Field("header.stamp", "s", "stamp"),
+        )),
+        Plot(title="Error counters", fields=(Field("tx_error_count", "1", "transmit (TEC)"),
+                                             Field("rx_error_count", "1", "receive (REC)"))),
+        Plot(title="Traffic", fields=(Field("tx_frame_count", "1", "frames sent"),
+                                      Field("rx_frame_count", "1", "frames received"))),
+    )),
+    Section("Settings", (SettingsForm(title="Bus settings"),)),
+))
+
 __all__ = [
-    "CAMERA_HYPERSPECTRAL_PAGE", "CAMERA_RGBD_PAGE", "CAMERA_RGB_PAGE", "COMPUTE_PAGE", "CPU_PAGE", "DISK_PAGE", "FAN_PAGE",
+    "CAMERA_HYPERSPECTRAL_PAGE", "CAN_BUS_PAGE", "CAMERA_RGBD_PAGE", "CAMERA_RGB_PAGE", "COMPUTE_PAGE", "CPU_PAGE", "DISK_PAGE", "FAN_PAGE",
     "GPU_PAGE", "MEMORY_PAGE", "NETWORK_INTERFACE_PAGE", "SERVO_PAGE",
 ]

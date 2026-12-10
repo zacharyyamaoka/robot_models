@@ -447,6 +447,15 @@ def _network_interface_read(part: Any, state: Any) -> None:
     _rates("network", state.receive_rate, state.send_rate)
 
 
+def _can_bus_read(part: Any, status: Any) -> None:
+    from robot_msgs.control import CAN_BUS_STATES  # noqa: PLC0415
+
+    assert status.state in CAN_BUS_STATES, f"bus state {status.state!r} is not one of {CAN_BUS_STATES}"
+    if status.nominal_bitrate is not None and status.data_bitrate is not None:
+        assert status.data_bitrate >= status.nominal_bitrate, (
+            f"data phase {status.data_bitrate} bit/s is slower than arbitration {status.nominal_bitrate} bit/s")
+
+
 _READ_RULES: dict[str, Callable[[Any, Any], None]] = {
     "servo": _servo_read,
     "camera/rgb": _rgb_read,
@@ -462,6 +471,7 @@ _READ_RULES: dict[str, Callable[[Any, Any], None]] = {
     "fan": _fan_read,
     "disk": _disk_read,
     "network_interface": _network_interface_read,
+    "can_bus": _can_bus_read,
 }
 
 

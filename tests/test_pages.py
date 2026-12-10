@@ -25,6 +25,7 @@ from robot_models.interfaces import (
     IdealComputer,
 )
 from robot_models.interfaces.compute import ReaderSettings
+from robot_models.interfaces.can_bus import CAN_BUS
 from robot_models.interfaces.computer_parts import (
     COMPUTER_PARTS,
     CPU,
@@ -53,7 +54,7 @@ from robot_models.interfaces.page import (
     resolve,
 )
 
-PAGED = [SERVO, CAMERA_RGB, CAMERA_RGBD, CAMERA_HYPERSPECTRAL, COMPUTE, CPU, MEMORY, GPU, FAN, DISK, NETWORK_INTERFACE]
+PAGED = [SERVO, CAMERA_RGB, CAMERA_RGBD, CAMERA_HYPERSPECTRAL, COMPUTE, CPU, MEMORY, GPU, FAN, DISK, NETWORK_INTERFACE, CAN_BUS]
 
 
 @pytest.mark.parametrize("contract", PAGED, ids=lambda c: c.key)
