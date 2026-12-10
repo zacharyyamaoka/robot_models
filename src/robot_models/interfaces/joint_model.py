@@ -33,6 +33,7 @@ measures it). Both paths are the same tick: same model, same clock, same effort 
 
 from __future__ import annotations
 
+import copy
 import math
 from dataclasses import dataclass, fields, replace
 from typing import Any, ClassVar, Protocol, runtime_checkable
@@ -213,6 +214,18 @@ class JointModelBehindContract(ActuatorBase):
         self._ticks = 0
         self._effort = 0.0
         self._state: JointState | None = None
+
+    def __copy__(self) -> JointModelBehindContract:
+        """An independent part over `copy.copy(model)`: the same instant, clock, effort and reset point.
+        WHY: a twin whose core is pure functions forks its state with `copy.copy` (driver_moteus' FirmwareState), as
+        it did the bare model; a shallow copy would push the original's model. A joint of a shared MujocoWorld copies
+        to a second handle on the same world, as the bare model does."""
+        fork = object.__new__(type(self))
+        fork.__dict__.update(self.__dict__)
+        fork.model = copy.copy(self.model)
+        fork._physics = _physics_of(fork.model)
+        fork._built = dict(self._built)
+        return fork
 
     # ---- the float fast path: the same tick as an effort command, without the messages
     @property

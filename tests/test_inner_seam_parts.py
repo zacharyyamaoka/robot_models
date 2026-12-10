@@ -144,6 +144,29 @@ def test_the_part_is_also_the_float_fast_path_on_the_same_clock():
         by_float.step(0.7, 0.002)
 
 
+def test_a_copy_of_the_part_is_an_independent_part_over_a_copy_of_its_model():
+    """A firmware twin whose core is pure functions forks its state with ``copy.copy`` (driver_moteus' FirmwareState):
+    the fork must push its own copy of the model, keep the clock, the effort and where reset goes, and leave the
+    original untouched, as ``copy.copy`` of the bare model already does."""
+    import copy
+
+    original = joint_model_part(RigidJointModel(), name="hinge", period_s=0.001)
+    for _ in range(10):
+        original.command(effort(original, 0.7))
+    before = original.read()
+
+    fork = copy.copy(original)
+    assert fork.model is not original.model and fork.read() == before, "same instant, its own model"
+    for _ in range(10):
+        fork.step(0.7, 0.001)
+    fork.configure(JointModelSettings(damping_nm_s_rad=0.5))
+    assert original.read() == before and original.settings().damping_nm_s_rad == 0.0, "the original never moves"
+    assert fork.read().header.stamp == pytest.approx(0.02), "the fork keeps the clock"
+
+    fork.run("reset")
+    assert fork.position_rad == 0.0 and fork.settings().damping_nm_s_rad == 0.0, "reset goes where the original's goes"
+
+
 def test_a_twin_that_ignores_its_commands_fails_the_inner_seams_command_check():
     case = conformance.Case("joint_model[ignoring]", JOINT_MODEL,
                             lambda: IgnoringCommands(joint_model_part(RigidJointModel())))
