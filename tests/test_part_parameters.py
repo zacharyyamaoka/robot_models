@@ -2,9 +2,12 @@
 parameters in SI (robotparts PEP 0012, Zach 2026-12-10: "you can optionally pass in a mapping between spec and the
 values").
 
-robot_models never imports robotparts, so the datasheet here is a stand-in with the same duck type: a field is None
-or a value with `.value`, `.si`; the real parts are robotparts' user/acceptance. Held red: a mapping naming no field
-refuses, and a field the datasheet does not state stays None rather than a guessed number.
+robot_models never imports robotparts, so the datasheet here is a stand-in with the same duck type: robotparts'
+free-form `Datasheet` is anything with `.specs`, {part key: Stated} (PEP 0012, revised 2026-12-10), and a Stated is a
+`.value` in a `.unit`; the real parts are robotparts' user/acceptance. from_part is the first and only place a model
+type meets a part, so each field's unit, kind and sign are checked HERE. Held red: a mapping naming no field refuses, a
+value in a unit the field does not take, of the wrong kind or ≤ 0 refuses, and a field the datasheet does not state
+stays None rather than a guessed number.
 """
 
 from __future__ import annotations
@@ -76,3 +79,54 @@ def test_the_servo_extends_the_motor_and_m1_binds_the_same_way():
     assert m1.params["gear_ratio"].value == 10 and math.isclose(m1.params["output_inertia"].value, 0.32e-4)
     bound = ServoFamily.m1.datasheet.from_part(servo, mapping={"output_inertia": "rotor_inertia"})
     assert bound.params["peak_torque"].value == 1.28  # already bound: SI as is
+
+
+# --- a free-form datasheet: `.specs`, or a plain mapping (robotparts PEP 0012, revised 2026-12-10) -------------------
+
+@dataclass(frozen=True)
+class FreeForm:
+    """What robotparts' free-form Datasheet looks like to robot_models: its specs, {part key: Stated}."""
+
+    specs: dict
+
+
+FREE = FreeForm({"rated_torque": Said(0.64, "N·m"), "peak_torque": Said(1.28, "N·m"), "kv": Said(129, "rpm/V"),
+                 "pole_pairs": Said(5), "rotor_inertia": Said(0.32, "kg·cm²"), "gear_ratio": Said(10, ":1"),
+                 "momentary_torque": Said(2.0, "N·m"), "ip_rating": Said("IP54"),
+                 "nominal_votlage": Said(36, "V")})
+
+
+def test_from_part_reads_a_free_form_datasheets_specs_or_a_plain_mapping():
+    for datasheet in (FREE, FREE.specs):
+        motor = BldcMotor.from_part(datasheet)
+        assert motor.peak_torque == 1.28 and math.isclose(motor.kv, 129 * 2 * math.pi / 60)
+        assert math.isclose(motor.rotor_inertia, 0.32e-4) and motor.pole_pairs == 5
+        assert isinstance(motor.pole_pairs, int) and motor.mass is None
+    assert Gearbox.from_part(FREE, mapping={"peak_torque": "momentary_torque"}).peak_torque == 2.0
+    servo_m1 = ServoFamily.m1.datasheet.from_part(FREE, mapping={"output_inertia": "rotor_inertia"})
+    assert servo_m1.params["gear_ratio"].value == 10
+
+
+@pytest.mark.parametrize("key, said, message", [
+    ("peak_torque", Said(1.28, "N.M"), r"BldcMotor\.peak_torque: unit 'N\.M' is not one this field takes \('N·m'"),
+    ("rotor_inertia", Said(0.32, "kg·m"), r"BldcMotor\.rotor_inertia: unit 'kg·m'"),
+    ("mass", Said(-140, "g"), r"BldcMotor\.mass is -140: it must be > 0"),
+    ("pole_pairs", Said(14.5), r"BldcMotor\.pole_pairs is 14\.5: a whole number"),
+    ("rated_torque", Said("1.05", "N·m"), r"BldcMotor\.rated_torque is '1\.05': a number"),
+    ("peak_torque", Said({"A": 3.82, "B": 3.47}, "N·m"), r"BldcMotor\.peak_torque is stated per column"),
+])
+def test_a_value_that_does_not_fit_the_field_refuses_naming_it(key, said, message):
+    with pytest.raises((ValueError, TypeError), match=message):
+        BldcMotor.from_part({**FREE.specs, key: said})
+    with pytest.raises((ValueError, TypeError), match=r"\(part key momentary_torque\)"):
+        BldcMotor.from_part({"momentary_torque": Said(2.0, "V")}, mapping={"peak_torque": "momentary_torque"})
+
+
+def test_missing_counts_the_fields_a_part_states_none_of_and_near_misses_catch_a_typo():
+    missing = BldcMotor.missing(FREE)
+    assert "mass" in missing and "nominal_voltage" in missing and "peak_torque" not in missing
+    assert len(BldcMotor.typed_fields()) - len(missing) == 5  # peak, rated, kv, pole_pairs, rotor_inertia
+    assert "peak_torque" in Gearbox.missing({}) and Gearbox.missing(FREE, mapping={"peak_torque": "momentary_torque"}) \
+        .count("peak_torque") == 0
+    # a free-form datasheet takes any key, so a typo is caught here, beside the field it was meant for
+    assert BldcMotor.near_misses(FREE) == {"nominal_votlage": "nominal_voltage"}

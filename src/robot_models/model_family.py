@@ -242,14 +242,19 @@ class Model(metaclass=_ModelType):
 
     @classmethod
     def from_part(cls, datasheet: Any, mapping: Mapping[str, str] | None = None) -> Any:
-        """Every parameter of this model a part's datasheet states, in SI: a robotparts datasheet's Stated values, or a
-        type's parameters already bound (`IntegratedServo.from_part(...)`). `mapping={parameter: part field}` reads a
-        parameter from a differently named part field (robotparts PEP 0012); duck-typed, robotparts is never imported."""
+        """Every parameter of this model a part's datasheet states, in SI: a robotparts datasheet's specs (Stated values),
+        or a type's parameters already bound (`IntegratedServo.from_part(...)`). `mapping={parameter: part field}` reads a
+        parameter from a differently named part field (robotparts PEP 0012); duck-typed, robotparts is never imported.
+        A parameter the rung's datasheet class declares is checked and converted with that class's units (its unit,
+        kind and sign), exactly as `<Type>.from_part` does."""
         mapping = dict(mapping or {})
         kinds = {"integer": "integer", "text": "text"}
+        fields = cls._datasheet.typed_fields() if getattr(cls, "_datasheet", None) is not None else {}
         values = {}
         for name, parameter in cls.parameters.items():
-            value = part_value(datasheet, mapping.get(name, name), kinds.get(parameter.shape, "number"))
+            key = mapping.get(name, name)
+            value = part_value(datasheet, key, kinds.get(parameter.shape, "number"), fields.get(name),
+                               f"{cls.key}.{name}" + (f" (part key {key})" if key != name else ""))
             if value is not None:
                 values[name] = value
         return cls(**values)
