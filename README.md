@@ -158,6 +158,41 @@ print(joint.position_rad)                      # 0.3
   fills one record and inherits the shared rulers (twin conformance, recorded sessions replay identically, a doctored
   recording fails, a twin that ignores commands fails).
 
+## Runnable models by type
+
+Every type a driver talks to ([PEP 0009](docs/peps/0009-which-types-have-an-outside.md)) runs its rungs M0 to M2:
+a frozen parameters dataclass per rung, a pure forward function, and a fit that recovers the parameters. Each fit is
+held by a hidden-truth ruler: draw parameters from `generic("<type>")`, simulate, fit, compare
+(`tests/test_models_<type>.py`).
+
+- `integrated_servo`: `robot_models.actuators.servo.joint_models` (M0 to M4.ripple, steppable joints)
+- `camera`: `robot_models.sensors.camera.models` (M0.pinhole, M1.distortion, M2.exposure_latency)
+- `depth_camera`: `robot_models.sensors.rgbd.models` (M0.stereo, M1.disparity_noise, M2.depth_bias)
+- `hyperspectral_camera`: `robot_models.sensors.hyperspectral_camera.models` (M0.bands, M1.band_widths,
+  M2.smile_keystone)
+- `encoder`: `robot_models.sensors.encoder.models` (M0.quantiser, M1.noise_latency, M2.eccentricity)
+- `gripper`: `robot_models.end_effectors.gripper.models` (M0.tcp, M1.width_map, M2.contact)
+- `conveyor`: `robot_models.conveyors.conveyor.models` (M0.ideal, M2.coulomb_viscous, M3.stribeck; its ladder has
+  no M1)
+- `robot_models.parity`: one command tape through two backends (analytical vs mujoco) on their highest shared rung,
+  within a tolerance
+
+```python
+import numpy as np
+from robot_models.sensors.encoder.models import NoiseLatencyParameters, fit_noise_latency, read_noise_latency
+
+
+def true_angle(time_s):
+    return 6.0 * time_s + 0.3 * np.sin(20.0 * time_s)
+
+
+sensor = NoiseLatencyParameters(counts_per_rev=4096, noise_sigma=0.003, latency=0.001)
+time_s = np.arange(40_000) * 1e-4
+reported = read_noise_latency(sensor, true_angle, time_s, np.random.default_rng(0))
+fitted = fit_noise_latency(time_s, true_angle(time_s), reported)
+print(round(fitted.noise_sigma, 4), round(fitted.latency * 1e3, 2), "ms")   # 0.003 1.0 ms
+```
+
 ## Other modules
 
 - `robot_models.actuators.servo`: the servo type tree (`IntegratedServo`, `BldcMotor`, `Gearbox`), each type's
@@ -227,6 +262,8 @@ uv run --isolated --no-sources --extra test python -m pytest -q --ignore=tests/t
   host computer gets a read-only COMPUTE contract
 - [0008](docs/peps/0008-a-twin-copies-software-a-model-approximates-physics.md): a twin copies software, a model
   approximates physics: steppable joint models, one shared MuJoCo world, camera model + scene, DriverSpec rulers
+- [0009](docs/peps/0009-which-types-have-an-outside.md): a type gets an outside only where a driver talks to it;
+  1.0 = runnable M0-M2 + a hidden-truth ruler for each of them
 
 ## License
 

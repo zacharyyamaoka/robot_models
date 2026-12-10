@@ -127,16 +127,73 @@ joint.step(0.5, 0.001)                         # past breakaway: it moves
 print(round(joint.velocity_rad_s, 4))          # 0.0125
 ```
 
+A part resets its joint in place, without copying it:
+
+```python
+from robot_models.joint_model import RigidJointModel
+
+joint = RigidJointModel(inertia_kg_m2=0.02, position_rad=0.3)
+start = joint.snapshot()                       # a JointSnapshot: position, velocity, internal state
+
+joint.step(0.4, 0.01)
+print(round(joint.position_rad, 4))            # 0.302
+
+joint.restore(start)
+print(joint.position_rad)                      # 0.3
+```
+
 - `robot_models.joint_model`: the `JointModel` protocol (`position_rad`, `velocity_rad_s`, `step(torque_nm, dt_s)`)
-  and `RigidJointModel` (`robot_models.joint_plant.RigidJointPlant` is its deprecated old name).
+  and `RigidJointModel` (`robot_models.joint_plant.RigidJointPlant` is its deprecated old name). Every model here is
+  a `ResettableJointModel` (`snapshot()`, `restore(snapshot)`); `snapshot_joint(model)` / `restore_joint(model, s)`
+  also take a bare `JointModel` (position and velocity only).
 - `robot_models.actuators.servo.joint_models`: every servo rung with reference physics steps (M0 to M4.ripple).
-- `robot_models.mujoco_world` (the `mujoco` extra): one arm is one `MujocoWorld`; `world.joint("elbow")` is a
-  `JointModel`, and the world steps once per tick, after every joint has applied its torque.
+- `robot_models.mujoco_world` (the `mujoco` extra, mujoco 3.11 or later): one arm is one `MujocoWorld`;
+  `world.joint("elbow")` is a `JointModel`, and the world steps once per tick, after every joint has applied its
+  torque. A joint is shared by reference (`copy.deepcopy` returns the same handle) and `restore` moves only its own dof.
 - `robot_models.sensors.camera_model`: `PinholeCameraModel.render(scene, settings)` gives ideal pixels and depth;
-  the scene is `IdealScene` (a test card) or `mujoco_world.MujocoScene(world, camera_name)` (the same world, ray cast).
+  `model.scaled_to(width, height)` is the same lens at another readout size. The scene is `IdealScene` (a test card
+  fixed in the world: turning the camera moves the picture, the home pose gives the classic ramp) or
+  `mujoco_world.MujocoScene(world, camera_name)` (the same world, always current after a step). `MujocoScene` draws
+  with OpenGL when it can (`MUJOCO_GL=egl`; 640 x 480 in ~2.6 ms on a GPU) and ray casts otherwise (~11 ms, no GL);
+  `backend="raycast"` / `"opengl"` forces one, `scene.last_backend` says which ran.
 - `robot_models.interfaces.driver_spec.DriverSpec` + `robot_models.interfaces.driver_rulers.DriverRulers`: a driver
   fills one record and inherits the shared rulers (twin conformance, recorded sessions replay identically, a doctored
   recording fails, a twin that ignores commands fails).
+
+## Runnable models by type
+
+Every type a driver talks to ([PEP 0009](peps/0009-which-types-have-an-outside.md)) runs its rungs M0 to M2:
+a frozen parameters dataclass per rung, a pure forward function, and a fit that recovers the parameters. Each fit is
+held by a hidden-truth ruler: draw parameters from `generic("<type>")`, simulate, fit, compare
+(`tests/test_models_<type>.py`).
+
+- `integrated_servo`: `robot_models.actuators.servo.joint_models` (M0 to M4.ripple, steppable joints)
+- `camera`: `robot_models.sensors.camera.models` (M0.pinhole, M1.distortion, M2.exposure_latency)
+- `depth_camera`: `robot_models.sensors.rgbd.models` (M0.stereo, M1.disparity_noise, M2.depth_bias)
+- `hyperspectral_camera`: `robot_models.sensors.hyperspectral_camera.models` (M0.bands, M1.band_widths,
+  M2.smile_keystone)
+- `encoder`: `robot_models.sensors.encoder.models` (M0.quantiser, M1.noise_latency, M2.eccentricity)
+- `gripper`: `robot_models.end_effectors.gripper.models` (M0.tcp, M1.width_map, M2.contact)
+- `conveyor`: `robot_models.conveyors.conveyor.models` (M0.ideal, M2.coulomb_viscous, M3.stribeck; its ladder has
+  no M1)
+- `robot_models.parity`: one command tape through two backends (analytical vs mujoco) on their highest shared rung,
+  within a tolerance
+
+```python
+import numpy as np
+from robot_models.sensors.encoder.models import NoiseLatencyParameters, fit_noise_latency, read_noise_latency
+
+
+def true_angle(time_s):
+    return 6.0 * time_s + 0.3 * np.sin(20.0 * time_s)
+
+
+sensor = NoiseLatencyParameters(counts_per_rev=4096, noise_sigma=0.003, latency=0.001)
+time_s = np.arange(40_000) * 1e-4
+reported = read_noise_latency(sensor, true_angle, time_s, np.random.default_rng(0))
+fitted = fit_noise_latency(time_s, true_angle(time_s), reported)
+print(round(fitted.noise_sigma, 4), round(fitted.latency * 1e3, 2), "ms")   # 0.003 1.0 ms
+```
 
 ## Other modules
 
@@ -187,6 +244,9 @@ uv run --isolated --no-sources --extra test python -m pytest -q --ignore=tests/t
 - `tests/test_fit_ruler.py` and `tests/test_stop_ruler.py` read CAD bundles from a local, unpublished cache
   (`ROBOT_MODELS_CAD_BUNDLES`, default `~/.cache/cad2robot-build/bundles`); with that cache, drop the two `--ignore`s.
 - `PYTHONDONTWRITEBYTECODE=1` keeps `__pycache__/` out of the rung folders, which robotparts vendors byte for byte.
+- The test extra takes the newest mujoco (the lock holds 4.1.0), so an API change upstream shows up here first; the
+  floor is checked with `--with mujoco==3.11.0`. The OpenGL tests skip without a GL context; `MUJOCO_GL=egl` runs them
+  (on Mesa's software EGL where there is no GPU). Frame times: `uv run --extra test python tools/bench_mujoco_scene.py`.
 
 ## Design records
 
@@ -204,6 +264,8 @@ uv run --isolated --no-sources --extra test python -m pytest -q --ignore=tests/t
   host computer gets a read-only COMPUTE contract
 - [0008](peps/0008-a-twin-copies-software-a-model-approximates-physics.md): a twin copies software, a model
   approximates physics: steppable joint models, one shared MuJoCo world, camera model + scene, DriverSpec rulers
+- [0009](peps/0009-which-types-have-an-outside.md): a type gets an outside only where a driver talks to it;
+  1.0 = runnable M0-M2 + a hidden-truth ruler for each of them
 
 ## License
 

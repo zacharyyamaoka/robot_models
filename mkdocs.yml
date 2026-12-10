@@ -49,6 +49,7 @@ nav:
       - "0006 Generic parts": peps/0006-generic-parts.md
       - "0007 Page described as data": peps/0007-page-described-as-data.md
       - "0008 A twin copies software, a model approximates physics": peps/0008-a-twin-copies-software-a-model-approximates-physics.md
+      - "0009 Which types have an outside": peps/0009-which-types-have-an-outside.md
 extra_css:
   - stylesheets/extra.css
 markdown_extensions:

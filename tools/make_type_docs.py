@@ -26,6 +26,7 @@ it means something (rungs bottom up, the vocabulary by the rung that first reads
 from __future__ import annotations
 
 import argparse
+import ast
 import importlib
 import inspect
 import posixpath
@@ -751,27 +752,56 @@ CONTRACT_OF = {
 }
 
 
-def _runnable() -> dict[str, dict[str, tuple[str, str]]]:
+_RUNG_KEY = re.compile(r"\bM\d+\.[a-z_]+")
+
+
+def _models_module_rungs(item: Found) -> dict[str, tuple[str, str]]:
+    """{rung key: (where, note)} read from `<type folder>/models.py`: the rungs it runs, and the public names that run
+    them.
+
+    WHY the first line of a public docstring: each models.py opens every public function and class with the rung key it
+    runs ("M1.noise_latency: ..."), the docstring rule of the 1.0 lanes; a key named further down is a cross reference
+    ("M2.wear is not here", "the drive term M4.stretch writes"), not a claim that the rung runs. Read with `ast`, so the
+    docs build imports nothing it documents.
+    """
+    path = PACKAGE_OUT / item.folder / "models.py"
+    if not (ROOT / path).is_file():
+        return {}
+    keys = {rung.key for rung in item.ladder.rungs}
+    names_of: dict[str, list[str]] = {}
+    for node in ast.parse((ROOT / path).read_text(encoding="utf-8")).body:
+        if not isinstance(node, (ast.FunctionDef, ast.ClassDef)) or node.name.startswith("_"):
+            continue
+        first_line = (ast.get_docstring(node) or "").split("\n", 1)[0]
+        for key in dict.fromkeys(_RUNG_KEY.findall(first_line)):
+            if key in keys:
+                names_of.setdefault(key, []).append(node.name)
+    where = f"{item.folder}/models.py"
+    return {key: (where, "the forward model and its fit: " + ", ".join(f"`{name}`" for name in names_of[key]))
+            for key in (rung.key for rung in item.ladder.rungs) if key in names_of}
+
+
+def _runnable(found: dict[str, Found]) -> dict[str, dict[str, tuple[str, str]]]:
     """{type: {rung key: (where, note)}}: the rungs robot_models has code that runs, the code's file, and a note.
 
-    WHY a small explicit map and not detection: a rung's `code` field names a folder of robotparts' rung definitions,
-    which hold the equation but are run by joint_models.py for the servo only; the gearbox, camera and cable run their
-    rungs in plain modules that no ladder names. The servo's list is read from the code (joint_models.STEPPABLE);
-    the rest is written here, and `site_files` fails if a key or a file named here stops existing.
+    WHY a small explicit map plus detection: a rung's `code` field names a folder of robotparts' rung definitions,
+    which hold the equation but are run by joint_models.py for the servo only; the gearbox, camera renderer and cable run
+    their rungs in plain modules that no ladder names. The servo's list is read from the code (joint_models.STEPPABLE)
+    and each type's `models.py` (the 1.0 forward models + hidden-truth fits, docs/peps/0009) is read by
+    `_models_module_rungs`; the rest is written here, and `site_files` fails if a key or a file named here stops
+    existing. An explicit entry wins over a detected one (the camera's M0/M1 point at the renderer they share).
     """
     from robot_models.actuators.servo.joint_models import STEPPABLE  # noqa: PLC0415  WHY: only the site needs it
 
     servo = {key: ("actuators/servo/joint_models.py", "a steppable joint (`model.joint_model()`)") for key in STEPPABLE}
     servo["M5.dcmotor"] = ("mujoco_world.py", "MuJoCo's own DC motor, as a joint of a `MujocoWorld` (the mujoco extra)")
-    return {
+    explicit = {
         "integrated_servo": servo,
         "gearbox": {"M4.drivetrain": ("actuators/servo/gearbox/backlash.py",
                                       "the backlash and compliance model, forward and inverse")},
         "camera": {
             "M0.pinhole": ("sensors/camera_model.py", "`PinholeCameraModel.render`"),
             "M1.distortion": ("sensors/camera_model.py", "Brown-Conrady distortion in `render`"),
-            "M2.exposure_latency": ("sensors/camera_model.py",
-                                    "partly: the exposure and gain response; latency is the twin's"),
         },
         "cable": {
             "M1.resistance": ("electrical/cable/cable.py", "`Cable.voltage_drop`, `Cable.ampacity`"),
@@ -780,6 +810,14 @@ def _runnable() -> dict[str, dict[str, tuple[str, str]]]:
                         "partly: the inputs; the heating runs in robot_thermal_performance.wire_thermal"),
         },
     }
+    runnable: dict[str, dict[str, tuple[str, str]]] = {}
+    for name, item in sorted(found.items()):
+        rungs = {**_models_module_rungs(item), **explicit.get(name, {})}
+        if rungs:
+            runnable[name] = rungs
+    for name, rungs in explicit.items():
+        runnable.setdefault(name, rungs)
+    return runnable
 
 
 def github(path: PurePosixPath, fragment: str = "") -> str:
@@ -1106,7 +1144,7 @@ def site_files(found: dict[str, Found], readme_of: dict[str, PurePosixPath]) -> 
     page_of = {readme_of[name]: SITE_TYPES / f"{name}.md" for name in found}
     page_of[INDEX] = SITE_INDEX
     page_of[README] = SITE_OVERVIEW
-    runnable = _runnable()
+    runnable = _runnable(found)
     unknown = sorted(set(runnable) - set(found))
     if unknown:
         raise KeyError(f"runnable code named for types that do not exist: {unknown}")
