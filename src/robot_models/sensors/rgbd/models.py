@@ -16,8 +16,10 @@ observations.
                             depth_to_color=((0.0, 0.0, 0.0), (0.0, 0.0, 0.0)))
     units = noisy_depth(camera, np.array([0.5, 1.0, 2.0]), np.random.default_rng(0))
 
-Runtime: numpy + stdlib only. ``depth_to_color`` is carried for the colour stream (``sensors/camera``) and is not read
-by these rungs: they model the depth image in the depth frame.
+Runtime: this module imports numpy and the standard library only; the package it ships in (robot-models-lib) also
+depends on robot_msgs, where the RGBD frame message (``robot_msgs.sensor.RgbdFrame``) lives. ``depth_to_color`` is
+carried for the colour stream (``sensors/camera``) and is not read by these rungs: they model the depth image in the
+depth frame.
 """
 
 from __future__ import annotations

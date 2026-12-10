@@ -344,25 +344,48 @@ def _residual(vector: np.ndarray, points_world: np.ndarray, pixels: np.ndarray) 
     return np.concatenate([predicted[:, 0] - pixels[:, 0], predicted[:, 1] - pixels[:, 1]])
 
 
+def _jacobian(vector: np.ndarray, points_world: np.ndarray, pixels: np.ndarray) -> np.ndarray:
+    """d(reprojection error)/d(parameters) (2N, P) at a feasible ``vector`` (finite residual), by central differences.
+
+    WHY a one-sided difference when one probe is infeasible: at fx or fy within a step of 0 the probe behind lands
+    on fx <= 0, where ``_residual`` is +inf, and the central difference would be inf (or inf - inf = nan), poisoning
+    the whole normal matrix; the probe that stays feasible plus the point itself still give the slope."""
+    error = _residual(vector, points_world, pixels)
+    steps = 1e-6 * np.maximum(np.abs(vector), 1e-2)
+    jacobian = np.empty((len(error), len(vector)))
+    for index, step in enumerate(steps):
+        ahead, behind = vector.copy(), vector.copy()
+        ahead[index] += step
+        behind[index] -= step
+        error_ahead = _residual(ahead, points_world, pixels)
+        error_behind = _residual(behind, points_world, pixels)
+        ahead_ok, behind_ok = bool(np.all(np.isfinite(error_ahead))), bool(np.all(np.isfinite(error_behind)))
+        if ahead_ok and behind_ok:
+            jacobian[:, index] = (error_ahead - error_behind) / (2.0 * step)
+        elif ahead_ok:
+            jacobian[:, index] = (error_ahead - error) / step
+        elif behind_ok:
+            jacobian[:, index] = (error - error_behind) / step
+        else:
+            # WHY zero: a parameter no probe can move without leaving the feasible set carries no slope to follow;
+            # LM then leaves it where it is rather than stepping on nan.
+            jacobian[:, index] = 0.0
+    return jacobian
+
+
 def _levenberg_marquardt(vector: np.ndarray, points_world: np.ndarray, pixels: np.ndarray,
                          iterations: int = 200) -> np.ndarray:
     """Minimise the reprojection error from ``vector`` (Marquardt's diagonal damping, central-difference Jacobian).
 
     WHY central differences and not an analytic Jacobian: Gauss-Newton converges to the same zero-residual point
-    whatever the Jacobian's small error, and the residual is cheap; one formula to keep right instead of two."""
+    whatever the Jacobian's small error, and the residual is cheap; one formula to keep right instead of two.
+    A trial step to fx or fy <= 0 costs +inf and is rejected (the damping rises), so the fit never leaves fx, fy > 0."""
     current = vector.astype(float).copy()
     error = _residual(current, points_world, pixels)
     cost = float(error @ error)
     damping = 1e-3
     for _ in range(iterations):
-        steps = 1e-6 * np.maximum(np.abs(current), 1e-2)
-        jacobian = np.empty((len(error), len(current)))
-        for index, step in enumerate(steps):
-            ahead, behind = current.copy(), current.copy()
-            ahead[index] += step
-            behind[index] -= step
-            jacobian[:, index] = (_residual(ahead, points_world, pixels)
-                                  - _residual(behind, points_world, pixels)) / (2.0 * step)
+        jacobian = _jacobian(current, points_world, pixels)
         normal = jacobian.T @ jacobian
         gradient = jacobian.T @ error
         improved = False

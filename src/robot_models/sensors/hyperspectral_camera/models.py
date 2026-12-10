@@ -102,15 +102,44 @@ Parameters = Union[Bands, BandWidths, SmileKeystone]
 
 # --- shared numerics -------------------------------------------------------------------------------------------------
 
-def _sample_at(spectra: np.ndarray, grid_m: np.ndarray, centres_m: np.ndarray) -> np.ndarray:
-    """Linear interpolation of each row of ``spectra`` (N, W) at its own wavelength ``centres_m`` (N,), clamped at
-    the grid ends like ``np.interp``."""
+def _bracket(grid_m: np.ndarray, centres_m: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """M0.bands: for each centre (N,), the grid samples either side of it (``lower``, ``upper``, indices) and how far
+    along it sits (``fraction``, 0 at lower, 1 at upper); clamped at the grid ends like ``np.interp``."""
     centres = np.clip(np.asarray(centres_m, dtype=float), grid_m[0], grid_m[-1])
     upper = np.clip(np.searchsorted(grid_m, centres, side="right"), 1, grid_m.size - 1)
     lower = upper - 1
     fraction = (centres - grid_m[lower]) / (grid_m[upper] - grid_m[lower])
+    return lower, upper, fraction
+
+
+def _sample_at(spectra: np.ndarray, grid_m: np.ndarray, centres_m: np.ndarray) -> np.ndarray:
+    """Linear interpolation of each row of ``spectra`` (N, W) at its own wavelength ``centres_m`` (N,), clamped at
+    the grid ends like ``np.interp``."""
+    lower, upper, fraction = _bracket(grid_m, centres_m)
     rows = np.arange(spectra.shape[0])
     return (1.0 - fraction) * spectra[rows, lower] + fraction * spectra[rows, upper]
+
+
+def _interpolation_weights(grid_m: np.ndarray, centres_m: np.ndarray) -> np.ndarray:
+    """M0.bands as a response (N, W): the weights that read a spectrum on ``grid_m`` by linear interpolation at each
+    centre, (1 - fraction) on the sample below and fraction on the one above; exactly 1 on a sample when the centre
+    is one. ``weights @ spectrum`` is ``_sample_at``'s reading."""
+    lower, upper, fraction = _bracket(grid_m, centres_m)
+    weights = np.zeros((lower.size, grid_m.size))
+    rows = np.arange(lower.size)
+    weights[rows, lower] += 1.0 - fraction
+    weights[rows, upper] += fraction
+    return weights
+
+
+def _gaussian(squared_distance_m2: np.ndarray, fwhm_m: np.ndarray | float) -> np.ndarray:
+    """M1.band_widths' one Gaussian, peak 1: exp(-d^2 / (2 s^2)), s = band_fwhm / (2 sqrt(2 ln 2)), so it is
+    exactly 0.5 at d = band_fwhm / 2. ``fwhm_m`` broadcasts against ``squared_distance_m2``; it must be > 0.
+
+    WHY one helper: the response, the forward model's weights and the fit's FFT kernel all used to spell this out;
+    one formula means they cannot drift apart."""
+    sigma = np.asarray(fwhm_m, dtype=float) * FWHM_TO_SIGMA
+    return np.exp(-np.asarray(squared_distance_m2, dtype=float) / (2.0 * sigma * sigma))
 
 
 def _gaussian_weights(grid_m: np.ndarray, centres_m: np.ndarray, fwhm_m: np.ndarray) -> np.ndarray:
@@ -119,10 +148,9 @@ def _gaussian_weights(grid_m: np.ndarray, centres_m: np.ndarray, fwhm_m: np.ndar
     WHY shift the exponent by its smallest value: a band narrower than the grid step would otherwise underflow to all
     zeros; the shift cancels in the normalised mean, so the result is unchanged where it was representable.
     """
-    sigma = np.asarray(fwhm_m, dtype=float)[:, None] * FWHM_TO_SIGMA
     squared_distance = (grid_m[None, :] - np.asarray(centres_m, dtype=float)[:, None]) ** 2
-    exponent = squared_distance - squared_distance.min(axis=1, keepdims=True)
-    return np.exp(-exponent / (2.0 * sigma * sigma))
+    shifted = squared_distance - squared_distance.min(axis=1, keepdims=True)
+    return _gaussian(shifted, np.asarray(fwhm_m, dtype=float)[:, None])
 
 
 def _band_mean(spectra: np.ndarray, grid_m: np.ndarray, centres_m: np.ndarray, fwhm_m: np.ndarray) -> np.ndarray:
@@ -179,19 +207,24 @@ def observe_bands(parameters: Bands, scene: SpectralScene) -> np.ndarray:
 def band_response(parameters: BandWidths, wavelengths_m: Sequence[float] | np.ndarray) -> np.ndarray:
     """M1.band_widths: each band's spectral response on ``wavelengths_m`` (W,) [m], peak-normalised to 1 at its centre:
     exp(-(l - c)^2 / (2 s^2)), s = band_fwhm / (2 sqrt(2 ln 2)), so it is exactly 0.5 at c +- band_fwhm/2.
-    A band_fwhm of 0 is M0.bands' delta: 1 at the centre, 0 elsewhere. Returns (B, W) [unitless].
+    A band_fwhm of 0 is M0.bands: the linear-interpolation weights of the centre on ``wavelengths_m`` (then
+    increasing), 1 on a sample when the centre is one, split between the two neighbours when it falls between
+    (clamped to the end sample past either end, like ``np.interp``). Returns (B, W) [unitless].
 
     WHY peak- not area-normalised: ``observe_band_widths`` divides by the summed weights itself, so the shape is what
     the ladder declares; a peak of 1 makes the half-maximum check read directly off the curve.
+    WHY interpolation weights at width 0, not an exact-equality delta: the M0.bands forward model reads between grid
+    samples linearly, and a delta would be all zeros for an off-grid centre (nan once normalised), so the response
+    would disagree with the model it names.
     """
     wavelengths = np.atleast_1d(np.asarray(wavelengths_m, dtype=float))
     centres = np.asarray(parameters.band_centres, dtype=float)
     fwhm = np.asarray(parameters.band_fwhm, dtype=float)
-    distance = wavelengths[None, :] - centres[:, None]
-    response = (distance == 0.0).astype(float)
+    response = np.empty((centres.size, wavelengths.size))
     wide = fwhm > 0.0
-    sigma = fwhm[wide, None] * FWHM_TO_SIGMA
-    response[wide] = np.exp(-distance[wide] ** 2 / (2.0 * sigma * sigma))
+    response[wide] = _gaussian((wavelengths[None, :] - centres[wide, None]) ** 2, fwhm[wide, None])
+    if not np.all(wide):
+        response[~wide] = _interpolation_weights(wavelengths, centres[~wide])
     return response
 
 
@@ -388,7 +421,7 @@ def _smoothed_on_grid(spectra: np.ndarray, grid_step_m: float, fwhm_m: float) ->
         return spectra
     width = spectra.shape[1]
     offsets = np.arange(-(width - 1), width) * grid_step_m
-    kernel = np.exp(-offsets ** 2 / (2.0 * (fwhm_m * FWHM_TO_SIGMA) ** 2))
+    kernel = _gaussian(offsets ** 2, fwhm_m)
     size = 1 << int(math.ceil(math.log2(3 * width)))
     kernel_spectrum = np.fft.rfft(kernel, size)
     padded = np.concatenate([spectra, np.ones((1, width))])

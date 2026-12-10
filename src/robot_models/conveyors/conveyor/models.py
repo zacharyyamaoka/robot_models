@@ -11,7 +11,8 @@ Each rung is a frozen parameters dataclass (field names = the ladder's canonical
 apply it, and a ``fit_*`` per rung recovers its parameters from a ``ConveyorRecord``. The integrator is the servo
 family's (``actuators/servo/joint_models.step_servo_joint``, PEP 0008), so a conveyor twin and a servo twin agree.
 
-Example: one belt turn of kinematics there and back, the drive force of a motor torque, and the M2 friction:
+Example: 0.1 m of belt travel to a motor angle and back (20 rad at the motor), the drive force of a motor torque,
+and the M2 friction:
 
 >>> from robot_models.conveyors.conveyor.models import (
 ...     CoulombViscousConveyor, IdealConveyor, belt_position, drive_force, friction_force, motor_angle)
