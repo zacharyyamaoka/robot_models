@@ -50,7 +50,11 @@ dependencies = ["robot-msgs>=0.29.0", "numpy>=1.26"]
 # wheels hold numpy at 2.3.5, so sim2real (numpy 2.5.4) could not take this extra without moving its
 # whole lock; 3.0.3 is the same API on numpy 2.5, and sim2real's bench re-checks the ruler's angles on it.
 contact = ["coal>=3.0.2,<3.1", "trimesh>=4.0"]
-test = ["pytest>=8", "coal==3.0.2", "trimesh>=4.0"]
+# WHY an extra (docs/peps/0008): a joint of a shared MuJoCo world (robot_models.mujoco_world) and a camera rendering
+# that world (robot_models.sensors.scene.MujocoScene). The runtime core never imports mujoco; >=3.11 so sim2real's pin
+# (mujoco==3.11.0, the rack twin's) can take this extra without moving its lock. The test extra freezes the same 3.11.0.
+mujoco = ["mujoco>=3.11"]
+test = ["pytest>=8", "coal==3.0.2", "trimesh>=4.0", "mujoco==3.11.0"]
 
 [project.urls]
 Homepage = "https://github.com/zacharyyamaoka/robot_models"
