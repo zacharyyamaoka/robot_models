@@ -7,6 +7,8 @@
 What they are for: the reference every conformance row is read against, a stand-in part for a wrapper (a like_keras
 component lane) or a skill test, and proof that each contract can be met in a few dozen lines. They are each type's
 ladder rung M0 (ideal) with time added: an actuator advances one `period_s` per `command()`, a sensor per `read()`.
+`IdealServo` and `IdealCamera` are the generic driver (interfaces/generic.py, docs/peps/0012) over their M0 models:
+the stock firmware behind the outside, pushing on the model through the inner contract (JOINT_MODEL, CAMERA_MODEL).
 
 Each one steps through its type's rung code (docs/peps/0009): M0 by default, a higher rung when given that rung's
 parameters (the rung's own dataclass or Model), so the twin reads exactly what the rung function computes:
@@ -30,22 +32,21 @@ from collections.abc import Callable
 from typing import Any
 
 import numpy as np
-from robot_msgs.control import GripperCommand, ServoCommand, ServoState
+from robot_msgs.control import GripperCommand, ServoCommand
 from robot_msgs.geometry import Pose
-from robot_msgs.sensor import CameraInfo, CameraSettings, Image, JointState
+from robot_msgs.sensor import Image, JointState
 from robot_msgs.std import Header
 
-from robot_models.actuators.servo.joint_models import STEPPABLE, ServoJoint, joint_model_of, step_servo_joint
+from robot_models.actuators.servo.joint_models import STEPPABLE, ServoJoint, joint_model_of
 from robot_models.conveyors.conveyor import models as _conveyor_rungs
 from robot_models.end_effectors.gripper import models as _gripper_rungs
-from robot_models.interfaces import camera as _camera
 from robot_models.interfaces import compute as _compute
 from robot_models.interfaces import conveyor as _conveyor
 from robot_models.interfaces import encoder as _encoder
 from robot_models.interfaces import gripper as _gripper
-from robot_models.interfaces import servo as _servo
-from robot_models.interfaces.base import ActuatorBase, PartBase, wiggle
+from robot_models.interfaces.base import ActuatorBase, PartBase
 from robot_models.interfaces.camera import CAMERA_FRAMES, RgbdFrame, SpectralFrame
+from robot_models.interfaces.camera_model import camera_model_part
 from robot_models.interfaces.compute import ClockState, ComputerSettings, ComputerState, ReaderSettings
 from robot_models.interfaces.computer_parts import (
     CpuSettings,
@@ -63,9 +64,9 @@ from robot_models.interfaces.computer_parts import (
 )
 from robot_models.interfaces.conveyor import ConveyorSettings
 from robot_models.interfaces.encoder import EncoderSettings
+from robot_models.interfaces.generic import GenericCamera, GenericServo, IdealLoop
 from robot_models.interfaces.gripper import GripperSettings
-from robot_models.interfaces.servo import ServoSettings
-from robot_models.joint_model import JointMotion
+from robot_models.interfaces.joint_model import joint_model_part
 from robot_models.sensors.camera import models as _camera_rungs
 from robot_models.sensors.camera_model import IdealScene, PinholeCameraModel
 from robot_models.sensors.encoder import models as _encoder_rungs
@@ -99,23 +100,21 @@ def _first(values: Any, default: float = math.nan) -> float:
     return default if values is None else float(np.asarray(values, dtype=float)[0])
 
 
-class IdealServo(ActuatorBase):
-    """Perfect tracking at most `max_velocity` per period, stepped through the servo ladder's joint
-    (actuators/servo/joint_models.py): each `command()` the ideal drive applies the torque that puts the rung's inertia
-    on the rate-limited target velocity in one period, and `step_servo_joint` moves the joint. At M0.ideal (the default,
-    `output_inertia` 0.01 kg.m^2) nothing resists, so the joint lands on the target; at a higher rung (`parameters` an
+class IdealServo(GenericServo):
+    """Perfect tracking at most `max_velocity` per period: the generic driver (interfaces/generic.py) with the ideal
+    drive's loop (`IdealLoop`) over the servo ladder's joint (actuators/servo/joint_models.py) behind JOINT_MODEL. Each
+    `command()` the ideal drive applies the torque that puts the rung's inertia on the rate-limited target velocity in
+    one period, and the rung's `step_servo_joint` moves the joint. At M0.ideal (the default, `output_inertia`
+    0.01 kg.m^2) nothing resists, so the joint lands on the target; at a higher rung (`parameters` an
     `IntegratedServo.mN.<rung>(...)` Model) the rung's friction takes its share. Effort reads that applied torque (N.m).
-    `max_effort` is kept (an ideal drive never needs it) and capped at `effort_limit`; it has no watchdog."""
+    `max_effort` is kept (an ideal drive never needs it) and capped at `effort_limit`; it has no watchdog.
 
-    settings_type = ServoSettings
-    command_type = ServoCommand
-    UTILITIES = _servo.UTILITIES
+    WHY the generic driver (Zach, 2026-12-10, docs/peps/0012): one stock driver per type, not an ideal part beside it;
+    the ideal servo is that driver's firmware at its ideal loop, over the M0 model."""
 
     def __init__(self, name: str, *, initial_rad: float = 0.0, period_s: float = 0.01, max_effort: float = 4.0,
                  max_velocity: float = 2.0, effort_limit: float = 10.0, rung: str | None = None,
                  parameters: Any = None) -> None:
-        super().__init__(name)
-        self.period_s, self.effort_limit = float(period_s), float(effort_limit)
         named = getattr(parameters, "key", None) if parameters is not None else None
         self.rung = _rung_of(name, rung, parameters, named if named in STEPPABLE else None, "M0.ideal")
         if parameters is None:
@@ -123,98 +122,65 @@ class IdealServo(ActuatorBase):
 
             parameters = IntegratedServo.m0.ideal(output_inertia=0.01, gear_ratio=1.0)
         self.parameters = parameters
-        self.joint: ServoJoint = joint_model_of(parameters).joint
+        joint_model = joint_model_of(parameters)
+        self.joint: ServoJoint = joint_model.joint
         self._q0 = float(initial_rad)
-        self._motion, self._friction, self._torque, self._t = JointMotion(self._q0, 0.0), {}, 0.0, 0.0
-        self._stored = {"max_effort": float(max_effort), "max_velocity": float(max_velocity)}
-        self._live = dict(self._stored)
-
-    def _read(self) -> ServoState:
-        return ServoState(name=(self.name,), position=np.array([self._motion.position_rad]),
-                          velocity=np.array([self._motion.velocity_rad_s]), effort=np.array([self._torque]),
-                          header=Header(stamp=self._t))
-
-    def _command(self, command: ServoCommand) -> None:
-        limit = self._live["max_velocity"] * self.period_s
-        q, v = self._motion.position_rad, self._motion.velocity_rad_s
-        target = _first(command.position)
-        if _mode(command) != "position":
-            step = 0.0
-        elif math.isfinite(target):
-            step = float(np.clip(target - q, -limit, limit))
-        else:
-            step = float(np.clip(_first(command.velocity, 0.0) * self.period_s, -limit, limit))
+        joint_model.position_rad = self._q0  # WHY before wrapping: the inner part's reset returns to where it was built
         # WHY the M0 inverse dynamics and no friction feed-forward: the ideal drive knows only the inertia, so a higher
         # rung's friction shows in the motion instead of being cancelled (the rung is what differs, not the drive).
-        self._torque = self.joint.inertia_kg_m2 * (step / self.period_s - v) / self.period_s
-        self._motion, self._friction = step_servo_joint(self.joint, self._motion, self._torque, self.period_s,
-                                                        self._friction)
-        self._t += self.period_s
-
-    def _settings(self) -> ServoSettings:
-        return ServoSettings(**self._live)
-
-    def _apply(self, changes: dict[str, Any]) -> None:
-        if "max_effort" in changes:
-            _within(self.name, "max_effort", changes["max_effort"], self.effort_limit)
-        self._live.update(changes)
-
-    def _reset(self) -> None:
-        self._motion, self._friction, self._torque, self._t = JointMotion(self._q0, 0.0), {}, 0.0, 0.0
-        self._live = dict(self._stored)
-
-    def _identify(self) -> dict[str, Any]:
-        return wiggle(self, amplitude_rad=math.radians(5.0), cycles=3, hz=1.0, period_s=self.period_s)
+        super().__init__(name, model=joint_model_part(joint_model, name=name, period_s=period_s), period_s=period_s,
+                         loop=IdealLoop(self.joint.inertia_kg_m2), max_effort=max_effort, max_velocity=max_velocity,
+                         watchdog_timeout=None, effort_limit=effort_limit)
 
 
 _CAMERA_RUNGS = {_camera_rungs.PinholeParameters: "M0.pinhole", _camera_rungs.DistortionParameters: "M1.distortion",
                  _camera_rungs.ExposureLatencyParameters: "M2.exposure_latency"}
 
 
-class IdealCamera(PartBase):
+class IdealCamera(GenericCamera):
     """A pinhole camera of any `kind` ("rgb", "rgbd", "hyperspectral") looking at a fixed test pattern: brightness scales
     with exposure_time x 10^(gain/20); depth is a flat plane at `depth_m`; a hyperspectral cube has `bands` bands.
 
     Its lens is the camera ladder's (sensors/camera/models.py): M0.pinhole by default (fx = fy = width, the principal
     point at the centre, at the card's home pose); `parameters` a `DistortionParameters` (M1) adds Brown-Conrady
     distortion, an `ExposureLatencyParameters` (M2) also the sensor's `exposure_response` and the frame's `latency`
-    (each stamp is the exposure's time plus it). The rung's `extrinsics` are where the camera looks at the card from."""
+    (each stamp is the exposure's time plus it). The rung's `extrinsics` are where the camera looks at the card from.
 
-    settings_type = CameraSettings
-    UTILITIES = _camera.UTILITIES
+    It is the generic driver (interfaces/generic.py, docs/peps/0012) over the camera model behind CAMERA_MODEL: `model`
+    is that inner part, `lens` its `PinholeCameraModel`, `scene` the `IdealScene`; this class adds only the test card's
+    colour mapping and the made-up spectral response."""
+
+    KINDS = tuple(CAMERA_FRAMES)
 
     def __init__(self, name: str, kind: str, *, width: int = 64, height: int = 48, bands: int = 8,
                  frame_rate: float = 30.0, exposure_time: float = 0.004, gain: float = 0.0, depth_m: float = 0.5,
                  max_exposure_time: float = 0.1, max_gain: float = 24.0, rung: str | None = None,
                  parameters: Any = None) -> None:
-        super().__init__(name)
         if kind not in CAMERA_FRAMES:
             raise ValueError(f"camera kind {kind!r} is not one of {sorted(CAMERA_FRAMES)}")
-        self.kind, self.width, self.height, self.bands = kind, int(width), int(height), int(bands)
-        self.period_s, self.depth_m = 1.0 / float(frame_rate), float(depth_m)
-        self._limits = {"exposure_time": float(max_exposure_time), "gain": float(max_gain)}
-        self._stored = {"exposure_time": float(exposure_time), "gain": float(gain)}
-        self._live = dict(self._stored)
-        self._frames = 0
+        self.width, self.height, self.bands = int(width), int(height), int(bands)
+        self.depth_m = float(depth_m)
         self.rung = _rung_of(name, rung, parameters, _CAMERA_RUNGS.get(type(parameters)), "M0.pinhole")
         # WHY the camera model + scene (docs/peps/0008): the ideal camera is the pinhole model rendering the test card,
         # the same physics a camera's firmware twin renders through; this part only adds time and the colour mapping.
-        self.model = PinholeCameraModel.ideal(self.width, self.height)
-        self.scene = IdealScene(depth_m=self.depth_m)
-        self.latency_s, self._pose = 0.0, None
+        lens = PinholeCameraModel.ideal(self.width, self.height)
+        latency_s, pose = 0.0, None
         if parameters is None:
-            parameters = _camera_rungs.PinholeParameters(fx_fy=(self.model.fx, self.model.fy),
-                                                         cx_cy=(self.model.cx, self.model.cy),
+            parameters = _camera_rungs.PinholeParameters(fx_fy=(lens.fx, lens.fy), cx_cy=(lens.cx, lens.cy),
                                                          extrinsics=((0.0, 0.0, 0.0), (0.0, 0.0, 0.0)))
         else:
             (fx, fy), (cx, cy) = parameters.fx_fy, parameters.cx_cy
-            response = getattr(parameters, "exposure_response", self.model.exposure_response)
-            self.model = PinholeCameraModel(width=self.width, height=self.height, fx=fx, fy=fy, cx=cx, cy=cy,
-                                            distortion=getattr(parameters, "distortion", _camera_rungs.NO_DISTORTION),
-                                            exposure_response=response)
-            self.latency_s = float(getattr(parameters, "latency", 0.0))
-            self._pose = _optical_pose(parameters.extrinsics)
-        self.parameters = parameters
+            response = getattr(parameters, "exposure_response", lens.exposure_response)
+            lens = PinholeCameraModel(width=self.width, height=self.height, fx=fx, fy=fy, cx=cx, cy=cy,
+                                      distortion=getattr(parameters, "distortion", _camera_rungs.NO_DISTORTION),
+                                      exposure_response=response)
+            latency_s = float(getattr(parameters, "latency", 0.0))
+            pose = _optical_pose(parameters.extrinsics)
+        self.parameters, self.lens = parameters, lens
+        self.scene = IdealScene(depth_m=self.depth_m)
+        super().__init__(name, model=camera_model_part(lens, self.scene, name=name, frame_rate_hz=frame_rate), kind=kind,
+                         frame_rate=frame_rate, exposure_time=exposure_time, gain=gain,
+                         max_exposure_time=max_exposure_time, max_gain=max_gain, latency_s=latency_s, pose=pose)
 
     def pixels(self, points_world: np.ndarray) -> np.ndarray:
         """Where world points (N, 3) land on this camera's sensor (N, 2): the rung's own projection function."""
@@ -222,12 +188,9 @@ class IdealCamera(PartBase):
             return _camera_rungs.distortion_pixels(self.parameters, points_world)  # M2's pixels are M1's
         return _camera_rungs.pinhole_pixels(self.parameters, points_world)
 
-    def _read(self) -> Any:
-        self._frames += 1
-        # WHY + latency: M2.exposure_latency's frame arrives `latency` after its exposure (0 below M2)
-        header = Header(stamp=self._frames * self.period_s + self.latency_s, frame_id=f"{self.name}_optical")
-        rendered = self.model.render(self.scene, CameraSettings(**self._live), self._pose)
-        level = rendered.pixels[..., 0]
+    def _develop(self, physical: RgbdFrame, header: Header) -> Any:
+        """The test card's mapping of the grey level: (level, flipped level, 1 - level) as rgb8, or a spectral cube."""
+        level = np.asarray(physical.color.data, dtype=float)[..., 0]
         if self.kind == "hyperspectral":
             response = np.linspace(0.5, 1.0, self.bands)
             cube = np.round(level[..., None] * response * 4095).astype(np.uint16)
@@ -236,26 +199,8 @@ class IdealCamera(PartBase):
         color = Image(data=rgb, encoding="rgb8", header=header)
         if self.kind == "rgb":
             return color
-        depth = Image(data=rendered.depth_m.astype(np.float32), encoding="32FC1", header=header)
+        depth = Image(data=np.asarray(physical.depth.data, dtype=np.float32), encoding="32FC1", header=header)
         return RgbdFrame(color=color, depth=depth, header=header)
-
-    def camera_info(self) -> CameraInfo:
-        return self.model.camera_info(f"{self.name}_optical")  # fx = fy = width: ~53 deg horizontal field of view
-
-    def _settings(self) -> CameraSettings:
-        return CameraSettings(**self._live, frame_rate=1.0 / self.period_s)
-
-    def _apply(self, changes: dict[str, Any]) -> None:
-        if "frame_rate" in changes:
-            raise ValueError(f"{self.name!r}: frame_rate is fixed at {1.0 / self.period_s:g} Hz")
-        for key, value in changes.items():
-            _within(self.name, key, value, self._limits[key])
-        if "gain" in changes and changes["gain"] < 0:
-            raise ValueError(f"{self.name!r}: gain {changes['gain']} dB is below 0")
-        self._live.update(changes)
-
-    def _reset(self) -> None:
-        self._live = dict(self._stored)
 
     def _identify(self) -> dict[str, Any]:
         frame = self.read()

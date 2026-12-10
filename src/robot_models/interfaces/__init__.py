@@ -80,6 +80,8 @@ CONTRACTS: dict[str, Contract] = {c.key: c for c in (SERVO, CAMERA_RGB, CAMERA_R
 # isort: split
 # WHY after the contracts: the base, the ideal parts and the adapters implement them.
 from robot_models.interfaces.base import ActuatorBase, PartBase
+# WHY the generic driver before the ideal parts: they are it, over the M0 models (docs/peps/0012)
+from robot_models.interfaces.generic import GenericCamera, GenericServo
 from robot_models.interfaces.ideal import (
     IdealCamera,
     IdealComputer,
@@ -125,5 +127,6 @@ __all__ = [
     "COMPUTE", "Computer", "ComputerSettings", "ComputerState", "IdealComputer", "ReaderSettings",
     "COMPUTER_PARTS", "CPU", "MEMORY", "GPU", "FAN", "DISK", "NETWORK_INTERFACE",
     "IdealCpu", "IdealMemory", "IdealGpu", "IdealFan", "IdealDisk", "IdealNetworkInterface",
+    "GenericCamera", "GenericServo",
     "CAMERA_MODEL", "INNER_CONTRACTS", "JOINT_MODEL", "JointModelSettings", "camera_model_part", "joint_model_part",
 ]
