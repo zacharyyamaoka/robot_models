@@ -14,61 +14,34 @@ Projects the notes below name, and what they are: [sim2real](../index.md#name-si
 
 # Parameters
 
-`conveyor` has no datasheet class yet, so its stock parameters are its ladder's vocabulary, shown the same way. Source: [`src/robot_models/conveyors/conveyor/ladder.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/conveyors/conveyor/ladder.py).
+`conveyor` has no datasheet class yet, so its stock parameters are its ladder's vocabulary. The Source tab shows its definitions in [`src/robot_models/conveyors/conveyor/ladder.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/conveyors/conveyor/ladder.py) as written.
 
-```python
-# conveyor has no datasheet class yet: its parameters are its ladder's vocabulary,
-# robot_models.ladder.ladders()["conveyor"].vocabulary, one line each:
-# name: Python type  # [SI unit] meaning
+=== "Table"
 
-drum_radius: float  # [m] Radius of the drive drum the belt wraps.
-gear_ratio: float  # [-] Motor turns per drum turn.
-belt_length: float  # [m] Length of the belt's carrying run, drum centre to
-#   drum centre.
-belt_width: float  # [m] Width of the belt.
-max_belt_speed: float  # [m/s] The highest belt speed the conveyor is rated
-#   or set to run at.
-moving_mass: float  # [kg] The moving mass referred to the belt: belt, drum
-#   and reflected rotor.
-coulomb_friction: float  # [N] Coulomb friction force on the belt: the
-#   constant force that opposes its motion.
-viscous_friction: float  # [N·s/m] Viscous friction coefficient on the belt.
-breakaway_force: float  # [N] Static friction on the belt: the force that
-#   starts it moving from rest.
-stribeck_velocity: float  # [m/s] Belt speed over which friction falls from
-#   breakaway_force to coulomb_friction.
-stretch_stiffness: float  # [N/m] The belt's stiffness along its length,
-#   between drum and load.
-stretch_damping: float  # [N·s/m] Damping of the belt's stretch between drum
-#   and load.
-drum_mass: float  # [kg] The drive side's mass referred to the belt, read
-#   from M4: the drum and the reflected rotor; moving_mass less drum_mass
-#   moves with the load.
-friction_growth: float  # [N/km] How fast the friction level grows per
-#   kilometre of belt travel (idlers and slider bed wearing);
-#   breakaway_force and coulomb_friction grow together.
-```
+    Every parameter the ladder holds, by the model that first reads it, with every model that reads it, and the line that defines it. — as a unit: dimensionless (a ratio or a count).
 
-## Vocabulary
+    | name | SI unit | shape | meaning | read by models | source |
+    | --- | --- | --- | --- | --- | --- |
+    | <a id="param-drum_radius"></a>`drum_radius` | m | scalar | Radius of the drive drum the belt wraps. | [`M0.ideal`](#rung-m0-ideal), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M4.stretch`](#rung-m4-stretch), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) | [L21](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/conveyors/conveyor/ladder.py#L21) |
+    | <a id="param-gear_ratio"></a>`gear_ratio` | — | scalar | Motor turns per drum turn. | [`M0.ideal`](#rung-m0-ideal), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M4.stretch`](#rung-m4-stretch), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) | [L25](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/conveyors/conveyor/ladder.py#L25) |
+    | <a id="param-belt_length"></a>`belt_length` | m | scalar | Length of the belt's carrying run, drum centre to drum centre. | when stated: [`M0.ideal`](#rung-m0-ideal), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M4.stretch`](#rung-m4-stretch), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) | [L30](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/conveyors/conveyor/ladder.py#L30) |
+    | <a id="param-belt_width"></a>`belt_width` | m | scalar | Width of the belt. | when stated: [`M0.ideal`](#rung-m0-ideal), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M4.stretch`](#rung-m4-stretch), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) | [L34](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/conveyors/conveyor/ladder.py#L34) |
+    | <a id="param-max_belt_speed"></a>`max_belt_speed` | m/s | scalar | The highest belt speed the conveyor is rated or set to run at. | when stated: [`M0.ideal`](#rung-m0-ideal), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M4.stretch`](#rung-m4-stretch), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) | [L38](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/conveyors/conveyor/ladder.py#L38) |
+    | <a id="param-moving_mass"></a>`moving_mass` | kg | scalar | The moving mass referred to the belt: belt, drum and reflected rotor. | [`M0.ideal`](#rung-m0-ideal), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M4.stretch`](#rung-m4-stretch), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) | [L42](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/conveyors/conveyor/ladder.py#L42) |
+    | <a id="param-coulomb_friction"></a>`coulomb_friction` | N | scalar | Coulomb friction force on the belt: the constant force that opposes its motion. | [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M4.stretch`](#rung-m4-stretch), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) | [L47](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/conveyors/conveyor/ladder.py#L47) |
+    | <a id="param-viscous_friction"></a>`viscous_friction` | N·s/m | scalar | Viscous friction coefficient on the belt. | [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M4.stretch`](#rung-m4-stretch), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) | [L51](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/conveyors/conveyor/ladder.py#L51) |
+    | <a id="param-breakaway_force"></a>`breakaway_force` | N | scalar | Static friction on the belt: the force that starts it moving from rest. | [`M3.stribeck`](#rung-m3-stribeck), [`M4.stretch`](#rung-m4-stretch), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) | [L56](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/conveyors/conveyor/ladder.py#L56) |
+    | <a id="param-stribeck_velocity"></a>`stribeck_velocity` | m/s | scalar | Belt speed over which friction falls from breakaway_force to coulomb_friction. | [`M3.stribeck`](#rung-m3-stribeck), [`M4.stretch`](#rung-m4-stretch), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) | [L60](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/conveyors/conveyor/ladder.py#L60) |
+    | <a id="param-stretch_stiffness"></a>`stretch_stiffness` | N/m | scalar | The belt's stiffness along its length, between drum and load. | [`M4.stretch`](#rung-m4-stretch), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) | [L65](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/conveyors/conveyor/ladder.py#L65) |
+    | <a id="param-stretch_damping"></a>`stretch_damping` | N·s/m | scalar | Damping of the belt's stretch between drum and load. | [`M4.stretch`](#rung-m4-stretch), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) | [L69](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/conveyors/conveyor/ladder.py#L69) |
+    | <a id="param-drum_mass"></a>`drum_mass` | kg | scalar | The drive side's mass referred to the belt, read from M4: the drum and the reflected rotor; moving_mass less drum_mass moves with the load. | [`M4.stretch`](#rung-m4-stretch), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) | [L73](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/conveyors/conveyor/ladder.py#L73) |
+    | <a id="param-friction_growth"></a>`friction_growth` | N/km | scalar | How fast the friction level grows per kilometre of belt travel (idlers and slider bed wearing); breakaway_force and coulomb_friction grow together. | [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) | [L79](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/conveyors/conveyor/ladder.py#L79) |
 
-Every parameter the ladder holds, by the model that first reads it, with every model that reads it. — as a unit: dimensionless (a ratio or a count).
+=== "Source"
 
-| name | SI unit | shape | meaning | read by models |
-| --- | --- | --- | --- | --- |
-| <a id="param-drum_radius"></a>`drum_radius` | m | scalar | Radius of the drive drum the belt wraps. | [`M0.ideal`](#rung-m0-ideal), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M4.stretch`](#rung-m4-stretch), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-gear_ratio"></a>`gear_ratio` | — | scalar | Motor turns per drum turn. | [`M0.ideal`](#rung-m0-ideal), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M4.stretch`](#rung-m4-stretch), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-belt_length"></a>`belt_length` | m | scalar | Length of the belt's carrying run, drum centre to drum centre. | when stated: [`M0.ideal`](#rung-m0-ideal), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M4.stretch`](#rung-m4-stretch), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-belt_width"></a>`belt_width` | m | scalar | Width of the belt. | when stated: [`M0.ideal`](#rung-m0-ideal), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M4.stretch`](#rung-m4-stretch), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-max_belt_speed"></a>`max_belt_speed` | m/s | scalar | The highest belt speed the conveyor is rated or set to run at. | when stated: [`M0.ideal`](#rung-m0-ideal), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M4.stretch`](#rung-m4-stretch), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-moving_mass"></a>`moving_mass` | kg | scalar | The moving mass referred to the belt: belt, drum and reflected rotor. | [`M0.ideal`](#rung-m0-ideal), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M4.stretch`](#rung-m4-stretch), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-coulomb_friction"></a>`coulomb_friction` | N | scalar | Coulomb friction force on the belt: the constant force that opposes its motion. | [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M4.stretch`](#rung-m4-stretch), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-viscous_friction"></a>`viscous_friction` | N·s/m | scalar | Viscous friction coefficient on the belt. | [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M4.stretch`](#rung-m4-stretch), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-breakaway_force"></a>`breakaway_force` | N | scalar | Static friction on the belt: the force that starts it moving from rest. | [`M3.stribeck`](#rung-m3-stribeck), [`M4.stretch`](#rung-m4-stretch), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-stribeck_velocity"></a>`stribeck_velocity` | m/s | scalar | Belt speed over which friction falls from breakaway_force to coulomb_friction. | [`M3.stribeck`](#rung-m3-stribeck), [`M4.stretch`](#rung-m4-stretch), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-stretch_stiffness"></a>`stretch_stiffness` | N/m | scalar | The belt's stiffness along its length, between drum and load. | [`M4.stretch`](#rung-m4-stretch), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-stretch_damping"></a>`stretch_damping` | N·s/m | scalar | Damping of the belt's stretch between drum and load. | [`M4.stretch`](#rung-m4-stretch), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-drum_mass"></a>`drum_mass` | kg | scalar | The drive side's mass referred to the belt, read from M4: the drum and the reflected rotor; moving_mass less drum_mass moves with the load. | [`M4.stretch`](#rung-m4-stretch), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-friction_growth"></a>`friction_growth` | N/km | scalar | How fast the friction level grows per kilometre of belt travel (idlers and slider bed wearing); breakaway_force and coulomb_friction grow together. | [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) |
+    ```python title="src/robot_models/conveyors/conveyor/ladder.py" linenums="21"
+    --8<-- "src/robot_models/conveyors/conveyor/ladder.py:21:83"
+    ```
 
 ## Aliases
 
@@ -161,9 +134,17 @@ Spec: PEP 0004 §5.12 and §6.11.
 
 *numbered by the actuator's layers (sim2real's decision); no M1: no Datasheet class yet.*
 
-```text
-x = θ_motor·drum_radius/gear_ratio; (moving_mass + load)·ẍ = F
-```
+=== "Equation"
+
+    ```text
+    x = θ_motor·drum_radius/gear_ratio; (moving_mass + load)·ẍ = F
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/conveyors/conveyor/ladder.py" linenums="93"
+    --8<-- "src/robot_models/conveyors/conveyor/ladder.py:93:107"
+    ```
 
 - **Parameters**: 6 (3 needed + 3 when stated)
 - **Needs (new over its base)**: `drum_radius`, `gear_ratio`, `moving_mass`
@@ -176,9 +157,17 @@ x = θ_motor·drum_radius/gear_ratio; (moving_mass + load)·ẍ = F
 
 ## M2.coulomb_viscous — Coulomb and viscous friction on the belt { #rung-m2-coulomb_viscous }
 
-```text
-F_f = coulomb_friction·sign(ẋ) + viscous_friction·ẋ
-```
+=== "Equation"
+
+    ```text
+    F_f = coulomb_friction·sign(ẋ) + viscous_friction·ẋ
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/conveyors/conveyor/ladder.py" linenums="108"
+    --8<-- "src/robot_models/conveyors/conveyor/ladder.py:108:116"
+    ```
 
 - **Parameters**: 8 (5 needed + 3 when stated)
 - **Needs (new over its base)**: `coulomb_friction`, `viscous_friction`
@@ -194,11 +183,19 @@ F_f = coulomb_friction·sign(ẋ) + viscous_friction·ẋ
 
 *the actuator's M3.stribeck as forces on the belt.*
 
-```text
-F_f = (coulomb_friction + (breakaway_force −
-coulomb_friction)·exp(−(|ẋ|/stribeck_velocity)²))·sign(ẋ) +
-viscous_friction·ẋ
-```
+=== "Equation"
+
+    ```text
+    F_f = (coulomb_friction + (breakaway_force −
+    coulomb_friction)·exp(−(|ẋ|/stribeck_velocity)²))·sign(ẋ) +
+    viscous_friction·ẋ
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/conveyors/conveyor/ladder.py" linenums="117"
+    --8<-- "src/robot_models/conveyors/conveyor/ladder.py:117:131"
+    ```
 
 - **Parameters**: 10 (7 needed + 3 when stated)
 - **Needs (new over its base)**: `breakaway_force`, `stribeck_velocity`
@@ -215,11 +212,19 @@ viscous_friction·ẋ
 
 Variants on rung M4: [`M4.wear`](#rung-m4-wear).
 
-```text
-drum: drum_mass·ẍ_d = gear_ratio·τ/drum_radius − stretch_stiffness·(x_d −
-x_l) − stretch_damping·(ẋ_d − ẋ_l); load: (moving_mass − drum_mass +
-load)·ẍ_l = the same stretch force − F_f
-```
+=== "Equation"
+
+    ```text
+    drum: drum_mass·ẍ_d = gear_ratio·τ/drum_radius − stretch_stiffness·(x_d −
+    x_l) − stretch_damping·(ẋ_d − ẋ_l); load: (moving_mass − drum_mass +
+    load)·ẍ_l = the same stretch force − F_f
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/conveyors/conveyor/ladder.py" linenums="132"
+    --8<-- "src/robot_models/conveyors/conveyor/ladder.py:132:145"
+    ```
 
 - **Parameters**: 13 (10 needed + 3 when stated)
 - **Needs (new over its base)**: `stretch_stiffness`, `stretch_damping`, `drum_mass`
@@ -235,10 +240,18 @@ load)·ẍ_l = the same stretch force − F_f
 
 Variants on rung M4: [`M4.stretch`](#rung-m4-stretch).
 
-```text
-breakaway_force and coulomb_friction both grow by friction_growth·s (the
-Stribeck drop stays)
-```
+=== "Equation"
+
+    ```text
+    breakaway_force and coulomb_friction both grow by friction_growth·s (the
+    Stribeck drop stays)
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/conveyors/conveyor/ladder.py" linenums="146"
+    --8<-- "src/robot_models/conveyors/conveyor/ladder.py:146:163"
+    ```
 
 - **Parameters**: 14 (11 needed + 3 when stated)
 - **Needs (new over its base)**: `friction_growth`
@@ -254,10 +267,18 @@ Stribeck drop stays)
 
 ## M6.residual — Grey-box residual on M4.wear { #rung-m6-residual }
 
-```text
-M4.wear + an MLP residual drive force from 3 samples of belt speed error,
-belt speed and motor current
-```
+=== "Equation"
+
+    ```text
+    M4.wear + an MLP residual drive force from 3 samples of belt speed error,
+    belt speed and motor current
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/conveyors/conveyor/ladder.py" linenums="164"
+    --8<-- "src/robot_models/conveyors/conveyor/ladder.py:164:173"
+    ```
 
 - **Parameters**: 14 (11 needed + 3 when stated; plus the residual's weights, not counted)
 - **Needs (new over its base)**: —
@@ -271,9 +292,17 @@ belt speed and motor current
 
 ## M7.learned — Black-box network { #rung-m7-learned }
 
-```text
-an MLP over 3 samples of position error and belt speed → drive force
-```
+=== "Equation"
+
+    ```text
+    an MLP over 3 samples of position error and belt speed → drive force
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/conveyors/conveyor/ladder.py" linenums="174"
+    --8<-- "src/robot_models/conveyors/conveyor/ladder.py:174:182"
+    ```
 
 - **Parameters**: 0 (named; the net's weights are not counted)
 - **Needs (new over its base)**: —

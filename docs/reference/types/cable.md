@@ -13,55 +13,31 @@ In code: `ladders()["cable"]` from [`robot_models.ladder`](https://github.com/za
 
 # Parameters
 
-`cable` has no datasheet class yet, so its stock parameters are its ladder's vocabulary, shown the same way. Source: [`src/robot_models/electrical/cable/ladder.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/electrical/cable/ladder.py).
+`cable` has no datasheet class yet, so its stock parameters are its ladder's vocabulary. The Source tab shows its definitions in [`src/robot_models/electrical/cable/ladder.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/electrical/cable/ladder.py) as written.
 
-```python
-# cable has no datasheet class yet: its parameters are its ladder's vocabulary,
-# robot_models.ladder.ladders()["cable"].vocabulary, one line each:
-# name: Python type  # [SI unit] meaning
+=== "Table"
 
-conductor_cross_section: float  # [m²] Cross-sectional area of one
-#   conductor's metal.
-conductor_count: int  # [-] How many insulated conductors the cable holds: 2
-#   for a pair, 3 for motor phases.
-cable_length: float  # [m] The cable's length end to end; a loop through a
-#   pair runs twice it.
-conductor_resistivity: float  # [Ω·m] The conductor metal's electrical
-#   resistivity at 20 °C.
-resistance_temperature_coefficient: float  # [1/K] The fractional rise of
-#   the conductor's resistance per kelvin above 20 °C.
-conductor_spacing: float  # [m] Centre-to-centre distance between a pair's
-#   go and return conductors.
-insulation_thickness: float  # [m] Radial thickness of the insulation around
-#   one conductor.
-insulation_thermal_resistivity: float  # [K·m/W] The insulation material's
-#   thermal resistivity (one over its thermal conductivity).
-insulation_temperature_rating: float  # [°C] The highest conductor
-#   temperature the insulation is rated for continuously.
-conductor_volumetric_heat_capacity: float  # [J/(m³·K)] Heat the conductor
-#   metal stores per cubic metre per kelvin: its density times its specific
-#   heat.
-surface_emissivity: float  # [-] The insulation surface's infrared
-#   emissivity, for its radiation to the surroundings.
-```
+    Every parameter the ladder holds, by the model that first reads it, with every model that reads it, and the line that defines it. — as a unit: dimensionless (a ratio or a count).
 
-## Vocabulary
+    | name | SI unit | shape | meaning | read by models | source |
+    | --- | --- | --- | --- | --- | --- |
+    | <a id="param-conductor_cross_section"></a>`conductor_cross_section` | m² | scalar | Cross-sectional area of one conductor's metal. | [`M1.resistance`](#rung-m1-resistance), [`M2.inductance`](#rung-m2-inductance), [`M2.heat`](#rung-m2-heat) | [L22](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/electrical/cable/ladder.py#L22) |
+    | <a id="param-conductor_count"></a>`conductor_count` | — | integer | How many insulated conductors the cable holds: 2 for a pair, 3 for motor phases. | [`M1.resistance`](#rung-m1-resistance), [`M2.inductance`](#rung-m2-inductance), [`M2.heat`](#rung-m2-heat) | [L28](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/electrical/cable/ladder.py#L28) |
+    | <a id="param-cable_length"></a>`cable_length` | m | scalar | The cable's length end to end; a loop through a pair runs twice it. | [`M1.resistance`](#rung-m1-resistance), [`M2.inductance`](#rung-m2-inductance), [`M2.heat`](#rung-m2-heat) | [L34](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/electrical/cable/ladder.py#L34) |
+    | <a id="param-conductor_resistivity"></a>`conductor_resistivity` | Ω·m | scalar | The conductor metal's electrical resistivity at 20 °C. | [`M1.resistance`](#rung-m1-resistance), [`M2.inductance`](#rung-m2-inductance), [`M2.heat`](#rung-m2-heat) | [L40](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/electrical/cable/ladder.py#L40) |
+    | <a id="param-resistance_temperature_coefficient"></a>`resistance_temperature_coefficient` | 1/K | scalar | The fractional rise of the conductor's resistance per kelvin above 20 °C. | [`M1.resistance`](#rung-m1-resistance), [`M2.inductance`](#rung-m2-inductance), [`M2.heat`](#rung-m2-heat) | [L46](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/electrical/cable/ladder.py#L46) |
+    | <a id="param-conductor_spacing"></a>`conductor_spacing` | m | scalar | Centre-to-centre distance between a pair's go and return conductors. | [`M2.inductance`](#rung-m2-inductance) | [L54](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/electrical/cable/ladder.py#L54) |
+    | <a id="param-insulation_thickness"></a>`insulation_thickness` | m | scalar | Radial thickness of the insulation around one conductor. | [`M2.heat`](#rung-m2-heat) | [L62](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/electrical/cable/ladder.py#L62) |
+    | <a id="param-insulation_thermal_resistivity"></a>`insulation_thermal_resistivity` | K·m/W | scalar | The insulation material's thermal resistivity (one over its thermal conductivity). | [`M2.heat`](#rung-m2-heat) | [L68](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/electrical/cable/ladder.py#L68) |
+    | <a id="param-insulation_temperature_rating"></a>`insulation_temperature_rating` | °C | scalar | The highest conductor temperature the insulation is rated for continuously. | [`M2.heat`](#rung-m2-heat) | [L74](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/electrical/cable/ladder.py#L74) |
+    | <a id="param-conductor_volumetric_heat_capacity"></a>`conductor_volumetric_heat_capacity` | J/(m³·K) | scalar | Heat the conductor metal stores per cubic metre per kelvin: its density times its specific heat. | [`M2.heat`](#rung-m2-heat) | [L80](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/electrical/cable/ladder.py#L80) |
+    | <a id="param-surface_emissivity"></a>`surface_emissivity` | — | scalar | The insulation surface's infrared emissivity, for its radiation to the surroundings. | [`M2.heat`](#rung-m2-heat) | [L86](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/electrical/cable/ladder.py#L86) |
 
-Every parameter the ladder holds, by the model that first reads it, with every model that reads it. — as a unit: dimensionless (a ratio or a count).
+=== "Source"
 
-| name | SI unit | shape | meaning | read by models |
-| --- | --- | --- | --- | --- |
-| <a id="param-conductor_cross_section"></a>`conductor_cross_section` | m² | scalar | Cross-sectional area of one conductor's metal. | [`M1.resistance`](#rung-m1-resistance), [`M2.inductance`](#rung-m2-inductance), [`M2.heat`](#rung-m2-heat) |
-| <a id="param-conductor_count"></a>`conductor_count` | — | integer | How many insulated conductors the cable holds: 2 for a pair, 3 for motor phases. | [`M1.resistance`](#rung-m1-resistance), [`M2.inductance`](#rung-m2-inductance), [`M2.heat`](#rung-m2-heat) |
-| <a id="param-cable_length"></a>`cable_length` | m | scalar | The cable's length end to end; a loop through a pair runs twice it. | [`M1.resistance`](#rung-m1-resistance), [`M2.inductance`](#rung-m2-inductance), [`M2.heat`](#rung-m2-heat) |
-| <a id="param-conductor_resistivity"></a>`conductor_resistivity` | Ω·m | scalar | The conductor metal's electrical resistivity at 20 °C. | [`M1.resistance`](#rung-m1-resistance), [`M2.inductance`](#rung-m2-inductance), [`M2.heat`](#rung-m2-heat) |
-| <a id="param-resistance_temperature_coefficient"></a>`resistance_temperature_coefficient` | 1/K | scalar | The fractional rise of the conductor's resistance per kelvin above 20 °C. | [`M1.resistance`](#rung-m1-resistance), [`M2.inductance`](#rung-m2-inductance), [`M2.heat`](#rung-m2-heat) |
-| <a id="param-conductor_spacing"></a>`conductor_spacing` | m | scalar | Centre-to-centre distance between a pair's go and return conductors. | [`M2.inductance`](#rung-m2-inductance) |
-| <a id="param-insulation_thickness"></a>`insulation_thickness` | m | scalar | Radial thickness of the insulation around one conductor. | [`M2.heat`](#rung-m2-heat) |
-| <a id="param-insulation_thermal_resistivity"></a>`insulation_thermal_resistivity` | K·m/W | scalar | The insulation material's thermal resistivity (one over its thermal conductivity). | [`M2.heat`](#rung-m2-heat) |
-| <a id="param-insulation_temperature_rating"></a>`insulation_temperature_rating` | °C | scalar | The highest conductor temperature the insulation is rated for continuously. | [`M2.heat`](#rung-m2-heat) |
-| <a id="param-conductor_volumetric_heat_capacity"></a>`conductor_volumetric_heat_capacity` | J/(m³·K) | scalar | Heat the conductor metal stores per cubic metre per kelvin: its density times its specific heat. | [`M2.heat`](#rung-m2-heat) |
-| <a id="param-surface_emissivity"></a>`surface_emissivity` | — | scalar | The insulation surface's infrared emissivity, for its radiation to the surroundings. | [`M2.heat`](#rung-m2-heat) |
+    ```python title="src/robot_models/electrical/cable/ladder.py" linenums="22"
+    --8<-- "src/robot_models/electrical/cable/ladder.py:22:91"
+    ```
 
 ## Aliases
 
@@ -134,9 +110,17 @@ profile. Spec: PEP 0004 (one ladder per part type).
 
 ## M0.ideal — An ideal conductor: no drop, no inductance, no heat { #rung-m0-ideal }
 
-```text
-V_drop = 0; L = 0
-```
+=== "Equation"
+
+    ```text
+    V_drop = 0; L = 0
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/electrical/cable/ladder.py" linenums="110"
+    --8<-- "src/robot_models/electrical/cable/ladder.py:110:117"
+    ```
 
 - **Parameters**: 0
 - **Needs (new over its base)**: —
@@ -149,11 +133,19 @@ V_drop = 0; L = 0
 
 ## M1.resistance — DC resistance that rises with conductor temperature { #rung-m1-resistance }
 
-```text
-R(T) = conductor_resistivity·cable_length/conductor_cross_section·(1 +
-resistance_temperature_coefficient·(T − 20 °C)) per conductor; V_drop =
-I·2·R(T) round a pair
-```
+=== "Equation"
+
+    ```text
+    R(T) = conductor_resistivity·cable_length/conductor_cross_section·(1 +
+    resistance_temperature_coefficient·(T − 20 °C)) per conductor; V_drop =
+    I·2·R(T) round a pair
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/electrical/cable/ladder.py" linenums="118"
+    --8<-- "src/robot_models/electrical/cable/ladder.py:118:128"
+    ```
 
 - **Parameters**: 5
 - **Needs (new over its base)**: `conductor_cross_section`, `conductor_count`, `cable_length`, `conductor_resistivity`, `resistance_temperature_coefficient`
@@ -168,10 +160,18 @@ I·2·R(T) round a pair
 
 Variants on rung M2: [`M2.heat`](#rung-m2-heat).
 
-```text
-L = (μ0/π)·cable_length·(1/4 + arccosh(conductor_spacing/(2·r))), r =
-√(conductor_cross_section/π); V_spike = L·di/dt
-```
+=== "Equation"
+
+    ```text
+    L = (μ0/π)·cable_length·(1/4 + arccosh(conductor_spacing/(2·r))), r =
+    √(conductor_cross_section/π); V_spike = L·di/dt
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/electrical/cable/ladder.py" linenums="129"
+    --8<-- "src/robot_models/electrical/cable/ladder.py:129:138"
+    ```
 
 - **Parameters**: 6
 - **Needs (new over its base)**: `conductor_spacing`
@@ -186,13 +186,21 @@ L = (μ0/π)·cable_length·(1/4 + arccosh(conductor_spacing/(2·r))), r =
 
 Variants on rung M2: [`M2.inductance`](#rung-m2-inductance).
 
-```text
-C'·dT/dt = I²·R'(T) − (T − T_a)/(R'_ins + 1/(π·D·(h_c + h_r))) per metre; C'
-= conductor_volumetric_heat_capacity·conductor_cross_section, R'_ins =
-insulation_thermal_resistivity·ln(D/d)/(2π), h_c Churchill–Chu natural
-convection, h_r = surface_emissivity·σ·(T_s + T_a)(T_s² + T_a²); fails when
-T reaches insulation_temperature_rating
-```
+=== "Equation"
+
+    ```text
+    C'·dT/dt = I²·R'(T) − (T − T_a)/(R'_ins + 1/(π·D·(h_c + h_r))) per metre; C'
+    = conductor_volumetric_heat_capacity·conductor_cross_section, R'_ins =
+    insulation_thermal_resistivity·ln(D/d)/(2π), h_c Churchill–Chu natural
+    convection, h_r = surface_emissivity·σ·(T_s + T_a)(T_s² + T_a²); fails when
+    T reaches insulation_temperature_rating
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/electrical/cable/ladder.py" linenums="139"
+    --8<-- "src/robot_models/electrical/cable/ladder.py:139:155"
+    ```
 
 - **Parameters**: 10
 - **Needs (new over its base)**: `insulation_thickness`, `insulation_thermal_resistivity`, `insulation_temperature_rating`, `conductor_volumetric_heat_capacity`, `surface_emissivity`

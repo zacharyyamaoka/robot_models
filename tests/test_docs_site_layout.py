@@ -155,8 +155,60 @@ def without_code_spans(text: str) -> str:
     return re.sub(r"`[^`\n]*`", "", without_fences(text))
 
 
-def type_page(type_name: str) -> str:
+_SNIPPET = re.compile(r'^(\s*)--8<-- "([^":]+):(\d+):(\d+)"\s*$', re.MULTILINE)
+_TAB = re.compile(r'^===[+!]?\s+"([^"]*)"\s*$')
+
+
+def expanded(text: str) -> str:
+    """The text with each `--8<-- "path:first:last"` replaced by those lines of the file, as pymdownx.snippets does."""
+    def lines(match: re.Match) -> str:
+        indent, path, first, last = match.group(1), match.group(2), int(match.group(3)), int(match.group(4))
+        source = (ROOT / path).read_text().split("\n")[first - 1:last]
+        assert source, f"snippet {path}:{first}:{last} is empty"
+        return "\n".join(indent + line for line in source)
+    return _SNIPPET.sub(lines, text)
+
+
+def untabbed(text: str) -> str:
+    """The text with each tab's `=== "Title"` line dropped and its four-space body dedented: what a reader sees."""
+    out, in_tab = [], False
+    for line in text.split("\n"):
+        if _TAB.match(line):
+            in_tab = True
+            continue
+        if in_tab and line and not line.startswith("    "):
+            in_tab = False
+        out.append(line[4:] if in_tab and line.startswith("    ") else line)
+    return "\n".join(out)
+
+
+def tab_titles(text: str) -> list[str]:
+    return [match.group(1) for line in text.split("\n") if (match := _TAB.match(line))]
+
+
+def tab_bodies(text: str) -> list[str]:
+    """The dedented body of every tab."""
+    bodies, current = [], None
+    for line in text.split("\n"):
+        if _TAB.match(line):
+            current = []
+            bodies.append(current)
+            continue
+        if current is not None:
+            if line and not line.startswith("    "):
+                current = None
+                continue
+            current.append(line[4:])
+    return ["\n".join(body) for body in bodies]
+
+
+def raw_type_page(type_name: str) -> str:
     return read(TYPE_PAGES / f"{type_name}.md")
+
+
+def type_page(type_name: str) -> str:
+    """The page as a reader sees it: tabs flattened, snippets pulled in from the source files."""
+    return untabbed(expanded(raw_type_page(type_name)))
 
 
 def flatten_nav(nav) -> list[str]:
@@ -229,8 +281,11 @@ def test_type_page_title_sections_and_no_tabs(type_name):
     assert str(front_matter(text).get("title", "")).strip(), "front matter needs a title"
     headings = [plain_heading(heading) for heading, _ in sections(text, 1)]
     assert headings == SECTIONS, f"H1 sections: {headings}"
-    tabs = [line for line in text.split("\n") if re.match(r'^\s*===[+!]?\s+"', line)]
-    assert not tabs, f"pymdownx tabs left on the page: {tabs[:3]}"
+    # WHY tabs are allowed but never hold a heading (Zach 2026-12-10, Table | Source tabs): Material's table of
+    # contents cannot see a heading inside a tab, which is why the old Outside / Inside / Generic tabs went.
+    for body in tab_bodies(raw_type_page(type_name)):
+        inner = [line for line in without_fences(body).split("\n") if line.startswith("#")]
+        assert not inner, f"a heading inside a tab: {inner[:3]}"
 
 
 @pytest.mark.parametrize("type_name", TYPE_ORDER)
@@ -244,8 +299,10 @@ def test_parameters_section_leads_with_the_stock_dataclass(type_name):
     if ladder.datasheet is not None:
         cls = ladder.datasheet
         assert cls.__name__ in code, f"{cls.__name__} not named in the first code block"
+        # A subclass's Source tab also shows the classes it inherits fields from, each its own block.
+        every_block = "\n".join(body for info_, body in blocks if info_.split()[0:1] == ["python"])
         missing = [field.name for field in dataclasses.fields(cls)
-                   if not re.search(rf"\b{re.escape(field.name)}\b", code)]
+                   if not re.search(rf"\b{re.escape(field.name)}\b", every_block)]
         assert not missing, f"{cls.__name__} fields missing from the code block: {missing}"
         source = cls.__module__.replace(".", "/") + ".py"
         assert f"github.com/zacharyyamaoka/robot_models/blob/main/src/{source}" in body, \
@@ -256,6 +313,9 @@ def test_parameters_section_leads_with_the_stock_dataclass(type_name):
     vocabulary = [header for header, _ in tables(body)]
     assert any("name" in [clean(cell).lower() for cell in header] for header in vocabulary), \
         "no vocabulary table (name, unit, meaning, which models read it)"
+    raw = h1_sections(raw_type_page(type_name)).get("Parameters", "")
+    assert tab_titles(raw)[:2] == ["Table", "Source"], f"Parameters tabs: {tab_titles(raw)}"
+    assert _SNIPPET.search(raw), "the Source tab must include the real file lines (--8<-- path:first:last)"
 
 
 def _models_summary(body: str) -> tuple[list[str], list[list[str]]]:

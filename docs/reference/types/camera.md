@@ -13,43 +13,28 @@ In code: `ladders()["camera"]` from [`robot_models.ladder`](https://github.com/z
 
 # Parameters
 
-`camera` has no datasheet class yet, so its stock parameters are its ladder's vocabulary, shown the same way. Source: [`src/robot_models/sensors/camera/ladder.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/camera/ladder.py).
+`camera` has no datasheet class yet, so its stock parameters are its ladder's vocabulary. The Source tab shows its definitions in [`src/robot_models/sensors/camera/ladder.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/camera/ladder.py) as written.
 
-```python
-# camera has no datasheet class yet: its parameters are its ladder's vocabulary,
-# robot_models.ladder.ladders()["camera"].vocabulary, one line each:
-# name: Python type  # [SI unit] meaning
+=== "Table"
 
-fx_fy: tuple[float, float]  # [px] Focal lengths in pixels, (fx, fy).
-cx_cy: tuple[float, float]  # [px] Principal point in pixels, (cx, cy).
-extrinsics: Pose  # [m, rad] (pose) The camera's pose in the frame it is
-#   calibrated against.
-distortion: list[float]  # [-] Brown-Conrady lens distortion coefficients,
-#   radial and tangential.
-exposure_response: float  # [DN/(lx·s)] Pixel value per unit of light
-#   exposure: the sensor's response.
-latency: float  # [s] Delay from exposure to the frame's arrival.
-line_delay: float  # [s] Rolling shutter: the time between the exposures of
-#   successive rows.
-extrinsic_drift: float  # [m/√h] How fast the extrinsics' translation drifts
-#   with the square root of vibration hours (a loosening mount); no source
-#   states a rotation rate.
-```
+    Every parameter the ladder holds, by the model that first reads it, with every model that reads it, and the line that defines it. — as a unit: dimensionless (a ratio or a count).
 
-## Vocabulary
+    | name | SI unit | shape | meaning | read by models | source |
+    | --- | --- | --- | --- | --- | --- |
+    | <a id="param-fx_fy"></a>`fx_fy` | px | pair | Focal lengths in pixels, (fx, fy). | [`M0.pinhole`](#rung-m0-pinhole), [`M1.distortion`](#rung-m1-distortion), [`M2.exposure_latency`](#rung-m2-exposure_latency), [`M3.rolling_shutter`](#rung-m3-rolling_shutter), [`M3.wear`](#rung-m3-wear), [`M6.residual`](#rung-m6-residual) | [L22](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/camera/ladder.py#L22) |
+    | <a id="param-cx_cy"></a>`cx_cy` | px | pair | Principal point in pixels, (cx, cy). | [`M0.pinhole`](#rung-m0-pinhole), [`M1.distortion`](#rung-m1-distortion), [`M2.exposure_latency`](#rung-m2-exposure_latency), [`M3.rolling_shutter`](#rung-m3-rolling_shutter), [`M3.wear`](#rung-m3-wear), [`M6.residual`](#rung-m6-residual) | [L23](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/camera/ladder.py#L23) |
+    | <a id="param-extrinsics"></a>`extrinsics` | m, rad | pose | The camera's pose in the frame it is calibrated against. | [`M0.pinhole`](#rung-m0-pinhole), [`M1.distortion`](#rung-m1-distortion), [`M2.exposure_latency`](#rung-m2-exposure_latency), [`M3.rolling_shutter`](#rung-m3-rolling_shutter), [`M3.wear`](#rung-m3-wear), [`M6.residual`](#rung-m6-residual) | [L24](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/camera/ladder.py#L24) |
+    | <a id="param-distortion"></a>`distortion` | — | list | Brown-Conrady lens distortion coefficients, radial and tangential. | [`M1.distortion`](#rung-m1-distortion), [`M2.exposure_latency`](#rung-m2-exposure_latency), [`M3.rolling_shutter`](#rung-m3-rolling_shutter), [`M3.wear`](#rung-m3-wear), [`M6.residual`](#rung-m6-residual) | [L28](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/camera/ladder.py#L28) |
+    | <a id="param-exposure_response"></a>`exposure_response` | DN/(lx·s) | scalar | Pixel value per unit of light exposure: the sensor's response. | [`M2.exposure_latency`](#rung-m2-exposure_latency), [`M3.rolling_shutter`](#rung-m3-rolling_shutter), [`M3.wear`](#rung-m3-wear), [`M6.residual`](#rung-m6-residual) | [L32](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/camera/ladder.py#L32) |
+    | <a id="param-latency"></a>`latency` | s | scalar | Delay from exposure to the frame's arrival. | [`M2.exposure_latency`](#rung-m2-exposure_latency), [`M3.rolling_shutter`](#rung-m3-rolling_shutter), [`M3.wear`](#rung-m3-wear), [`M6.residual`](#rung-m6-residual) | [L34](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/camera/ladder.py#L34) |
+    | <a id="param-line_delay"></a>`line_delay` | s | scalar | Rolling shutter: the time between the exposures of successive rows. | [`M3.rolling_shutter`](#rung-m3-rolling_shutter), [`M3.wear`](#rung-m3-wear), [`M6.residual`](#rung-m6-residual) | [L37](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/camera/ladder.py#L37) |
+    | <a id="param-extrinsic_drift"></a>`extrinsic_drift` | m/√h | scalar | How fast the extrinsics' translation drifts with the square root of vibration hours (a loosening mount); no source states a rotation rate. | [`M3.wear`](#rung-m3-wear), [`M6.residual`](#rung-m6-residual) | [L42](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/camera/ladder.py#L42) |
 
-Every parameter the ladder holds, by the model that first reads it, with every model that reads it. — as a unit: dimensionless (a ratio or a count).
+=== "Source"
 
-| name | SI unit | shape | meaning | read by models |
-| --- | --- | --- | --- | --- |
-| <a id="param-fx_fy"></a>`fx_fy` | px | pair | Focal lengths in pixels, (fx, fy). | [`M0.pinhole`](#rung-m0-pinhole), [`M1.distortion`](#rung-m1-distortion), [`M2.exposure_latency`](#rung-m2-exposure_latency), [`M3.rolling_shutter`](#rung-m3-rolling_shutter), [`M3.wear`](#rung-m3-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-cx_cy"></a>`cx_cy` | px | pair | Principal point in pixels, (cx, cy). | [`M0.pinhole`](#rung-m0-pinhole), [`M1.distortion`](#rung-m1-distortion), [`M2.exposure_latency`](#rung-m2-exposure_latency), [`M3.rolling_shutter`](#rung-m3-rolling_shutter), [`M3.wear`](#rung-m3-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-extrinsics"></a>`extrinsics` | m, rad | pose | The camera's pose in the frame it is calibrated against. | [`M0.pinhole`](#rung-m0-pinhole), [`M1.distortion`](#rung-m1-distortion), [`M2.exposure_latency`](#rung-m2-exposure_latency), [`M3.rolling_shutter`](#rung-m3-rolling_shutter), [`M3.wear`](#rung-m3-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-distortion"></a>`distortion` | — | list | Brown-Conrady lens distortion coefficients, radial and tangential. | [`M1.distortion`](#rung-m1-distortion), [`M2.exposure_latency`](#rung-m2-exposure_latency), [`M3.rolling_shutter`](#rung-m3-rolling_shutter), [`M3.wear`](#rung-m3-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-exposure_response"></a>`exposure_response` | DN/(lx·s) | scalar | Pixel value per unit of light exposure: the sensor's response. | [`M2.exposure_latency`](#rung-m2-exposure_latency), [`M3.rolling_shutter`](#rung-m3-rolling_shutter), [`M3.wear`](#rung-m3-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-latency"></a>`latency` | s | scalar | Delay from exposure to the frame's arrival. | [`M2.exposure_latency`](#rung-m2-exposure_latency), [`M3.rolling_shutter`](#rung-m3-rolling_shutter), [`M3.wear`](#rung-m3-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-line_delay"></a>`line_delay` | s | scalar | Rolling shutter: the time between the exposures of successive rows. | [`M3.rolling_shutter`](#rung-m3-rolling_shutter), [`M3.wear`](#rung-m3-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-extrinsic_drift"></a>`extrinsic_drift` | m/√h | scalar | How fast the extrinsics' translation drifts with the square root of vibration hours (a loosening mount); no source states a rotation rate. | [`M3.wear`](#rung-m3-wear), [`M6.residual`](#rung-m6-residual) |
+    ```python title="src/robot_models/sensors/camera/ladder.py" linenums="22"
+    --8<-- "src/robot_models/sensors/camera/ladder.py:22:44"
+    ```
 
 ## Aliases
 
@@ -122,9 +107,17 @@ target can measure, and a learned image-to-image black box gives no rays to chec
 
 ## M0.pinhole — Pinhole projection { #rung-m0-pinhole }
 
-```text
-p = K [R | t] X, K from fx_fy and cx_cy, [R | t] the extrinsics
-```
+=== "Equation"
+
+    ```text
+    p = K [R | t] X, K from fx_fy and cx_cy, [R | t] the extrinsics
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/sensors/camera/ladder.py" linenums="50"
+    --8<-- "src/robot_models/sensors/camera/ladder.py:50:55"
+    ```
 
 - **Parameters**: 3
 - **Needs (new over its base)**: `fx_fy`, `cx_cy`, `extrinsics`
@@ -137,10 +130,18 @@ p = K [R | t] X, K from fx_fy and cx_cy, [R | t] the extrinsics
 
 ## M1.distortion — Brown-Conrady distortion { #rung-m1-distortion }
 
-```text
-radial (k1, k2, k3) and tangential (p1, p2) distortion of the projected
-point
-```
+=== "Equation"
+
+    ```text
+    radial (k1, k2, k3) and tangential (p1, p2) distortion of the projected
+    point
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/sensors/camera/ladder.py" linenums="56"
+    --8<-- "src/robot_models/sensors/camera/ladder.py:56:61"
+    ```
 
 - **Parameters**: 4
 - **Needs (new over its base)**: `distortion`
@@ -155,10 +156,18 @@ point
 
 ## M2.exposure_latency — Exposure response and latency { #rung-m2-exposure_latency }
 
-```text
-DN = exposure_response·illuminance·exposure time; the frame arrives latency
-after exposure
-```
+=== "Equation"
+
+    ```text
+    DN = exposure_response·illuminance·exposure time; the frame arrives latency
+    after exposure
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/sensors/camera/ladder.py" linenums="62"
+    --8<-- "src/robot_models/sensors/camera/ladder.py:62:67"
+    ```
 
 - **Parameters**: 6
 - **Needs (new over its base)**: `exposure_response`, `latency`
@@ -173,9 +182,17 @@ after exposure
 
 Variants on rung M3: [`M3.wear`](#rung-m3-wear).
 
-```text
-row v exposed at t0 + v·line_delay
-```
+=== "Equation"
+
+    ```text
+    row v exposed at t0 + v·line_delay
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/sensors/camera/ladder.py" linenums="68"
+    --8<-- "src/robot_models/sensors/camera/ladder.py:68:73"
+    ```
 
 - **Parameters**: 7
 - **Needs (new over its base)**: `line_delay`
@@ -191,9 +208,17 @@ row v exposed at t0 + v·line_delay
 
 Variants on rung M3: [`M3.rolling_shutter`](#rung-m3-rolling_shutter).
 
-```text
-translation offset(h) = e + extrinsic_drift·√h
-```
+=== "Equation"
+
+    ```text
+    translation offset(h) = e + extrinsic_drift·√h
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/sensors/camera/ladder.py" linenums="74"
+    --8<-- "src/robot_models/sensors/camera/ladder.py:74:81"
+    ```
 
 - **Parameters**: 8
 - **Needs (new over its base)**: `extrinsic_drift`
@@ -208,9 +233,17 @@ translation offset(h) = e + extrinsic_drift·√h
 
 ## M6.residual — Grey-box residual on M3.wear { #rung-m6-residual }
 
-```text
-M3.wear + a B-spline grid of ray offsets over the pixel (u, v)
-```
+=== "Equation"
+
+    ```text
+    M3.wear + a B-spline grid of ray offsets over the pixel (u, v)
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/sensors/camera/ladder.py" linenums="82"
+    --8<-- "src/robot_models/sensors/camera/ladder.py:82:89"
+    ```
 
 - **Parameters**: 8 (plus the residual's weights, not counted)
 - **Needs (new over its base)**: —

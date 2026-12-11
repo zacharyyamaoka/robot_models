@@ -14,38 +14,25 @@ Projects the notes below name, and what they are: [MuJoCo](../index.md#name-mujo
 
 # Parameters
 
-`gripper` has no datasheet class yet, so its stock parameters are its ladder's vocabulary, shown the same way. Source: [`src/robot_models/end_effectors/gripper/ladder.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/end_effectors/gripper/ladder.py).
+`gripper` has no datasheet class yet, so its stock parameters are its ladder's vocabulary. The Source tab shows its definitions in [`src/robot_models/end_effectors/gripper/ladder.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/end_effectors/gripper/ladder.py) as written.
 
-```python
-# gripper has no datasheet class yet: its parameters are its ladder's vocabulary,
-# robot_models.ladder.ladders()["gripper"].vocabulary, one line each:
-# name: Python type  # [SI unit] meaning
+=== "Table"
 
-tcp_offset: Pose  # [m] (pose) The tool centre point's offset from the
-#   flange the gripper mounts on.
-finger_width_map: dict[str, float]  # [m] Finger opening as a function of
-#   the width command.
-grip_force_map: dict[str, float]  # [N] The normal force each finger pad
-#   presses the object with, as a function of the command and the width:
-#   what a gauge squeezed between two jaws reads. A datasheet's gripping
-#   force summed over the jaws is twice it on a two-jaw gripper.
-contact_friction: float  # [-] Coefficient of friction between the finger
-#   pads and the object.
-contact_friction_change: float  # [1/cycle] How much contact_friction
-#   changes per grasp cycle (pad wear and glazing).
-```
+    Every parameter the ladder holds, by the model that first reads it, with every model that reads it, and the line that defines it. — as a unit: dimensionless (a ratio or a count).
 
-## Vocabulary
+    | name | SI unit | shape | meaning | read by models | source |
+    | --- | --- | --- | --- | --- | --- |
+    | <a id="param-tcp_offset"></a>`tcp_offset` | m | pose | The tool centre point's offset from the flange the gripper mounts on. | [`M0.tcp`](#rung-m0-tcp), [`M1.width_map`](#rung-m1-width_map), [`M2.contact`](#rung-m2-contact), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) | [L27](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/end_effectors/gripper/ladder.py#L27) |
+    | <a id="param-finger_width_map"></a>`finger_width_map` | m | map | Finger opening as a function of the width command. | [`M1.width_map`](#rung-m1-width_map), [`M2.contact`](#rung-m2-contact), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) | [L34](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/end_effectors/gripper/ladder.py#L34) |
+    | <a id="param-grip_force_map"></a>`grip_force_map` | N | map | The normal force each finger pad presses the object with, as a function of the command and the width: what a gauge squeezed between two jaws reads. A datasheet's gripping force summed over the jaws is twice it on a two-jaw gripper. | [`M2.contact`](#rung-m2-contact), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) | [L44](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/end_effectors/gripper/ladder.py#L44) |
+    | <a id="param-contact_friction"></a>`contact_friction` | — | scalar | Coefficient of friction between the finger pads and the object. | [`M2.contact`](#rung-m2-contact), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) | [L52](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/end_effectors/gripper/ladder.py#L52) |
+    | <a id="param-contact_friction_change"></a>`contact_friction_change` | 1/cycle | scalar | How much contact_friction changes per grasp cycle (pad wear and glazing). | [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) | [L58](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/end_effectors/gripper/ladder.py#L58) |
 
-Every parameter the ladder holds, by the model that first reads it, with every model that reads it. — as a unit: dimensionless (a ratio or a count).
+=== "Source"
 
-| name | SI unit | shape | meaning | read by models |
-| --- | --- | --- | --- | --- |
-| <a id="param-tcp_offset"></a>`tcp_offset` | m | pose | The tool centre point's offset from the flange the gripper mounts on. | [`M0.tcp`](#rung-m0-tcp), [`M1.width_map`](#rung-m1-width_map), [`M2.contact`](#rung-m2-contact), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-finger_width_map"></a>`finger_width_map` | m | map | Finger opening as a function of the width command. | [`M1.width_map`](#rung-m1-width_map), [`M2.contact`](#rung-m2-contact), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-grip_force_map"></a>`grip_force_map` | N | map | The normal force each finger pad presses the object with, as a function of the command and the width: what a gauge squeezed between two jaws reads. A datasheet's gripping force summed over the jaws is twice it on a two-jaw gripper. | [`M2.contact`](#rung-m2-contact), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-contact_friction"></a>`contact_friction` | — | scalar | Coefficient of friction between the finger pads and the object. | [`M2.contact`](#rung-m2-contact), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-contact_friction_change"></a>`contact_friction_change` | 1/cycle | scalar | How much contact_friction changes per grasp cycle (pad wear and glazing). | [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) |
+    ```python title="src/robot_models/end_effectors/gripper/ladder.py" linenums="27"
+    --8<-- "src/robot_models/end_effectors/gripper/ladder.py:27:62"
+    ```
 
 ## Aliases
 
@@ -115,9 +102,17 @@ and M7 are the learned models every type has.
 
 ## M0.tcp — A rigid gripper at the tool centre point { #rung-m0-tcp }
 
-```text
-tool = flange · tcp_offset
-```
+=== "Equation"
+
+    ```text
+    tool = flange · tcp_offset
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/end_effectors/gripper/ladder.py" linenums="68"
+    --8<-- "src/robot_models/end_effectors/gripper/ladder.py:68:76"
+    ```
 
 - **Parameters**: 1
 - **Needs (new over its base)**: `tcp_offset`
@@ -130,9 +125,17 @@ tool = flange · tcp_offset
 
 ## M1.width_map — Finger width map { #rung-m1-width_map }
 
-```text
-width = finger_width_map(command)
-```
+=== "Equation"
+
+    ```text
+    width = finger_width_map(command)
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/end_effectors/gripper/ladder.py" linenums="77"
+    --8<-- "src/robot_models/end_effectors/gripper/ladder.py:77:85"
+    ```
 
 - **Parameters**: 2
 - **Needs (new over its base)**: `finger_width_map`
@@ -147,11 +150,19 @@ width = finger_width_map(command)
 
 Variants on rung M2: [`M2.wear`](#rung-m2-wear).
 
-```text
-force = grip_force_map(command, width), each pad's normal force; the object
-holds while, at each contact, |tangential| ≤ contact_friction·force (two
-pads hold about twice one pad's)
-```
+=== "Equation"
+
+    ```text
+    force = grip_force_map(command, width), each pad's normal force; the object
+    holds while, at each contact, |tangential| ≤ contact_friction·force (two
+    pads hold about twice one pad's)
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/end_effectors/gripper/ladder.py" linenums="86"
+    --8<-- "src/robot_models/end_effectors/gripper/ladder.py:86:98"
+    ```
 
 - **Parameters**: 4
 - **Needs (new over its base)**: `grip_force_map`, `contact_friction`
@@ -167,10 +178,18 @@ pads hold about twice one pad's)
 
 Variants on rung M2: [`M2.contact`](#rung-m2-contact).
 
-```text
-contact_friction(n) = contact_friction + contact_friction_change·n, n the
-grasp cycles so far
-```
+=== "Equation"
+
+    ```text
+    contact_friction(n) = contact_friction + contact_friction_change·n, n the
+    grasp cycles so far
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/end_effectors/gripper/ladder.py" linenums="99"
+    --8<-- "src/robot_models/end_effectors/gripper/ladder.py:99:116"
+    ```
 
 - **Parameters**: 5
 - **Needs (new over its base)**: `contact_friction_change`
@@ -185,10 +204,18 @@ grasp cycles so far
 
 ## M6.residual — Grey-box residual on M2.wear { #rung-m6-residual }
 
-```text
-M2.wear + an MLP residual width from 3 samples of width command, measured
-width and finger current
-```
+=== "Equation"
+
+    ```text
+    M2.wear + an MLP residual width from 3 samples of width command, measured
+    width and finger current
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/end_effectors/gripper/ladder.py" linenums="117"
+    --8<-- "src/robot_models/end_effectors/gripper/ladder.py:117:126"
+    ```
 
 - **Parameters**: 5 (plus the residual's weights, not counted)
 - **Needs (new over its base)**: —
@@ -201,10 +228,18 @@ width and finger current
 
 ## M7.learned — Black-box network { #rung-m7-learned }
 
-```text
-an MLP over 5 samples of width command, width and finger current → finger
-force
-```
+=== "Equation"
+
+    ```text
+    an MLP over 5 samples of width command, width and finger current → finger
+    force
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/end_effectors/gripper/ladder.py" linenums="127"
+    --8<-- "src/robot_models/end_effectors/gripper/ladder.py:127:135"
+    ```
 
 - **Parameters**: 0 (named; the net's weights are not counted)
 - **Needs (new over its base)**: —

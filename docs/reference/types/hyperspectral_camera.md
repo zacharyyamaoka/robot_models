@@ -14,42 +14,27 @@ Projects the notes below name, and what they are: [sim2real](../index.md#name-si
 
 # Parameters
 
-`hyperspectral_camera` has no datasheet class yet, so its stock parameters are its ladder's vocabulary, shown the same way. Source: [`src/robot_models/sensors/hyperspectral_camera/ladder.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/hyperspectral_camera/ladder.py).
+`hyperspectral_camera` has no datasheet class yet, so its stock parameters are its ladder's vocabulary. The Source tab shows its definitions in [`src/robot_models/sensors/hyperspectral_camera/ladder.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/hyperspectral_camera/ladder.py) as written.
 
-```python
-# hyperspectral_camera has no datasheet class yet: its parameters are its ladder's vocabulary,
-# robot_models.ladder.ladders()["hyperspectral_camera"].vocabulary, one line each:
-# name: Python type  # [SI unit] meaning
+=== "Table"
 
-band_centres: list[float]  # [m] Centre wavelength of each spectral band.
-dark_reference: dict[str, float]  # [DN] The dark reference frame (shutter
-#   closed): each pixel's and band's counts at zero light.
-white_reference: dict[str, float]  # [DN] The white reference frame: each
-#   pixel's and band's counts over a white tile of known reflectance.
-band_fwhm: list[float]  # [m] Full width at half maximum of each band's
-#   spectral response.
-smile_keystone_map: dict[str, float]  # [px] The spectral (smile) and
-#   spatial (keystone) distortion map the cube is resampled with.
-line_geometry: tuple[float, float]  # [m, rad] The scan line's pose, and the
-#   belt distance per line.
-reference_drift: float  # [DN/h] How fast the white reference's DN drifts
-#   per deployment hour (lamp ageing). The dark reference drifts the other
-#   way (dark current) and is not modelled by this rate.
-```
+    Every parameter the ladder holds, by the model that first reads it, with every model that reads it, and the line that defines it. — as a unit: dimensionless (a ratio or a count).
 
-## Vocabulary
+    | name | SI unit | shape | meaning | read by models | source |
+    | --- | --- | --- | --- | --- | --- |
+    | <a id="param-band_centres"></a>`band_centres` | m | list | Centre wavelength of each spectral band. | [`M0.bands`](#rung-m0-bands), [`M1.band_widths`](#rung-m1-band_widths), [`M2.smile_keystone`](#rung-m2-smile_keystone), [`M3.pushbroom`](#rung-m3-pushbroom), [`M3.wear`](#rung-m3-wear) | [L19](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/hyperspectral_camera/ladder.py#L19) |
+    | <a id="param-dark_reference"></a>`dark_reference` | DN | map | The dark reference frame (shutter closed): each pixel's and band's counts at zero light. | [`M0.bands`](#rung-m0-bands), [`M1.band_widths`](#rung-m1-band_widths), [`M2.smile_keystone`](#rung-m2-smile_keystone), [`M3.pushbroom`](#rung-m3-pushbroom), [`M3.wear`](#rung-m3-wear) | [L27](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/hyperspectral_camera/ladder.py#L27) |
+    | <a id="param-white_reference"></a>`white_reference` | DN | map | The white reference frame: each pixel's and band's counts over a white tile of known reflectance. | [`M0.bands`](#rung-m0-bands), [`M1.band_widths`](#rung-m1-band_widths), [`M2.smile_keystone`](#rung-m2-smile_keystone), [`M3.pushbroom`](#rung-m3-pushbroom), [`M3.wear`](#rung-m3-wear) | [L33](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/hyperspectral_camera/ladder.py#L33) |
+    | <a id="param-band_fwhm"></a>`band_fwhm` | m | list | Full width at half maximum of each band's spectral response. | [`M1.band_widths`](#rung-m1-band_widths), [`M2.smile_keystone`](#rung-m2-smile_keystone), [`M3.pushbroom`](#rung-m3-pushbroom), [`M3.wear`](#rung-m3-wear) | [L40](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/hyperspectral_camera/ladder.py#L40) |
+    | <a id="param-smile_keystone_map"></a>`smile_keystone_map` | px | map | The spectral (smile) and spatial (keystone) distortion map the cube is resampled with. | [`M2.smile_keystone`](#rung-m2-smile_keystone), [`M3.pushbroom`](#rung-m3-pushbroom), [`M3.wear`](#rung-m3-wear) | [L47](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/hyperspectral_camera/ladder.py#L47) |
+    | <a id="param-line_geometry"></a>`line_geometry` | m, rad | pair | The scan line's pose, and the belt distance per line. | [`M3.pushbroom`](#rung-m3-pushbroom), [`M3.wear`](#rung-m3-wear) | [L54](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/hyperspectral_camera/ladder.py#L54) |
+    | <a id="param-reference_drift"></a>`reference_drift` | DN/h | scalar | How fast the white reference's DN drifts per deployment hour (lamp ageing). The dark reference drifts the other way (dark current) and is not modelled by this rate. | [`M3.wear`](#rung-m3-wear) | [L61](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/hyperspectral_camera/ladder.py#L61) |
 
-Every parameter the ladder holds, by the model that first reads it, with every model that reads it. — as a unit: dimensionless (a ratio or a count).
+=== "Source"
 
-| name | SI unit | shape | meaning | read by models |
-| --- | --- | --- | --- | --- |
-| <a id="param-band_centres"></a>`band_centres` | m | list | Centre wavelength of each spectral band. | [`M0.bands`](#rung-m0-bands), [`M1.band_widths`](#rung-m1-band_widths), [`M2.smile_keystone`](#rung-m2-smile_keystone), [`M3.pushbroom`](#rung-m3-pushbroom), [`M3.wear`](#rung-m3-wear) |
-| <a id="param-dark_reference"></a>`dark_reference` | DN | map | The dark reference frame (shutter closed): each pixel's and band's counts at zero light. | [`M0.bands`](#rung-m0-bands), [`M1.band_widths`](#rung-m1-band_widths), [`M2.smile_keystone`](#rung-m2-smile_keystone), [`M3.pushbroom`](#rung-m3-pushbroom), [`M3.wear`](#rung-m3-wear) |
-| <a id="param-white_reference"></a>`white_reference` | DN | map | The white reference frame: each pixel's and band's counts over a white tile of known reflectance. | [`M0.bands`](#rung-m0-bands), [`M1.band_widths`](#rung-m1-band_widths), [`M2.smile_keystone`](#rung-m2-smile_keystone), [`M3.pushbroom`](#rung-m3-pushbroom), [`M3.wear`](#rung-m3-wear) |
-| <a id="param-band_fwhm"></a>`band_fwhm` | m | list | Full width at half maximum of each band's spectral response. | [`M1.band_widths`](#rung-m1-band_widths), [`M2.smile_keystone`](#rung-m2-smile_keystone), [`M3.pushbroom`](#rung-m3-pushbroom), [`M3.wear`](#rung-m3-wear) |
-| <a id="param-smile_keystone_map"></a>`smile_keystone_map` | px | map | The spectral (smile) and spatial (keystone) distortion map the cube is resampled with. | [`M2.smile_keystone`](#rung-m2-smile_keystone), [`M3.pushbroom`](#rung-m3-pushbroom), [`M3.wear`](#rung-m3-wear) |
-| <a id="param-line_geometry"></a>`line_geometry` | m, rad | pair | The scan line's pose, and the belt distance per line. | [`M3.pushbroom`](#rung-m3-pushbroom), [`M3.wear`](#rung-m3-wear) |
-| <a id="param-reference_drift"></a>`reference_drift` | DN/h | scalar | How fast the white reference's DN drifts per deployment hour (lamp ageing). The dark reference drifts the other way (dark current) and is not modelled by this rate. | [`M3.wear`](#rung-m3-wear) |
+    ```python title="src/robot_models/sensors/hyperspectral_camera/ladder.py" linenums="19"
+    --8<-- "src/robot_models/sensors/hyperspectral_camera/ladder.py:19:66"
+    ```
 
 ## Aliases
 
@@ -114,10 +99,18 @@ Spec: PEP 0004 §5.9 and §6.8.
 
 ## M0.bands — Ideal spectral bands { #rung-m0-bands }
 
-```text
-R(λ) = (DN − dark_reference)/(white_reference − dark_reference), at each
-band's band_centres
-```
+=== "Equation"
+
+    ```text
+    R(λ) = (DN − dark_reference)/(white_reference − dark_reference), at each
+    band's band_centres
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/sensors/hyperspectral_camera/ladder.py" linenums="72"
+    --8<-- "src/robot_models/sensors/hyperspectral_camera/ladder.py:72:80"
+    ```
 
 - **Parameters**: 3
 - **Needs (new over its base)**: `band_centres`, `dark_reference`, `white_reference`
@@ -130,9 +123,17 @@ band's band_centres
 
 ## M1.band_widths — Band widths { #rung-m1-band_widths }
 
-```text
-each band a Gaussian of its band_fwhm about its band_centres
-```
+=== "Equation"
+
+    ```text
+    each band a Gaussian of its band_fwhm about its band_centres
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/sensors/hyperspectral_camera/ladder.py" linenums="81"
+    --8<-- "src/robot_models/sensors/hyperspectral_camera/ladder.py:81:89"
+    ```
 
 - **Parameters**: 4
 - **Needs (new over its base)**: `band_fwhm`
@@ -146,9 +147,17 @@ each band a Gaussian of its band_fwhm about its band_centres
 
 ## M2.smile_keystone — Smile and keystone { #rung-m2-smile_keystone }
 
-```text
-the cube resampled through smile_keystone_map, then R(λ) per band
-```
+=== "Equation"
+
+    ```text
+    the cube resampled through smile_keystone_map, then R(λ) per band
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/sensors/hyperspectral_camera/ladder.py" linenums="90"
+    --8<-- "src/robot_models/sensors/hyperspectral_camera/ladder.py:90:100"
+    ```
 
 - **Parameters**: 5
 - **Needs (new over its base)**: `smile_keystone_map`
@@ -163,10 +172,18 @@ the cube resampled through smile_keystone_map, then R(λ) per band
 
 Variants on rung M3: [`M3.wear`](#rung-m3-wear).
 
-```text
-a line camera swept by the belt: line k sees the belt at k·(belt distance
-per line)
-```
+=== "Equation"
+
+    ```text
+    a line camera swept by the belt: line k sees the belt at k·(belt distance
+    per line)
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/sensors/hyperspectral_camera/ladder.py" linenums="101"
+    --8<-- "src/robot_models/sensors/hyperspectral_camera/ladder.py:101:109"
+    ```
 
 - **Parameters**: 6
 - **Needs (new over its base)**: `line_geometry`
@@ -181,10 +198,18 @@ per line)
 
 Variants on rung M3: [`M3.pushbroom`](#rung-m3-pushbroom).
 
-```text
-white_reference(h) = white_reference + reference_drift·h; dark_reference
-stays
-```
+=== "Equation"
+
+    ```text
+    white_reference(h) = white_reference + reference_drift·h; dark_reference
+    stays
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/sensors/hyperspectral_camera/ladder.py" linenums="110"
+    --8<-- "src/robot_models/sensors/hyperspectral_camera/ladder.py:110:130"
+    ```
 
 - **Parameters**: 7
 - **Needs (new over its base)**: `reference_drift`

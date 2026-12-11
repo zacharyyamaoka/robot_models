@@ -13,40 +13,28 @@ In code: `ladders()["aruco_marker"]` from [`robot_models.ladder`](https://github
 
 # Parameters
 
-`aruco_marker` has no datasheet class yet, so its stock parameters are its ladder's vocabulary, shown the same way. Source: [`src/robot_models/markers/aruco_marker/ladder.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/markers/aruco_marker/ladder.py).
+`aruco_marker` has no datasheet class yet, so its stock parameters are its ladder's vocabulary. The Source tab shows its definitions in [`src/robot_models/markers/aruco_marker/ladder.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/markers/aruco_marker/ladder.py) as written.
 
-```python
-# aruco_marker has no datasheet class yet: its parameters are its ladder's vocabulary,
-# robot_models.ladder.ladders()["aruco_marker"].vocabulary, one line each:
-# name: Python type  # [SI unit] meaning
+=== "Table"
 
-dictionary: str  # [-] The ArUco dictionary the sheet is printed in.
-marker_ids: list[float]  # [-] The marker ids the sheet carries.
-marker_length: float  # [m] Side of each marker's black square.
-layout: dict[str, float]  # [m] Each marker's corners in the sheet's own
-#   frame.
-pose_on_link: Pose  # [m, rad] (pose) The sheet's frame on the link it is
-#   stuck to.
-as_built_offset: Pose  # [m, rad] (pose) How the sheet was actually stuck
-#   down: its offset from pose_on_link.
-print_scale: float  # [-] Printed size over designed size.
-flatness: float  # [m] The sheet's out-of-plane bow at its far end.
-```
+    Every parameter the ladder holds, by the model that first reads it, with every model that reads it, and the line that defines it. — as a unit: dimensionless (a ratio or a count).
 
-## Vocabulary
+    | name | SI unit | shape | meaning | read by models | source |
+    | --- | --- | --- | --- | --- | --- |
+    | <a id="param-dictionary"></a>`dictionary` | — | text | The ArUco dictionary the sheet is printed in. | [`M0.nominal`](#rung-m0-nominal), [`M1.as_built`](#rung-m1-as_built), [`M2.print_scale`](#rung-m2-print_scale), [`M3.curl`](#rung-m3-curl) | [L17](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/markers/aruco_marker/ladder.py#L17) |
+    | <a id="param-marker_ids"></a>`marker_ids` | — | list | The marker ids the sheet carries. | [`M0.nominal`](#rung-m0-nominal), [`M1.as_built`](#rung-m1-as_built), [`M2.print_scale`](#rung-m2-print_scale), [`M3.curl`](#rung-m3-curl) | [L23](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/markers/aruco_marker/ladder.py#L23) |
+    | <a id="param-marker_length"></a>`marker_length` | m | scalar | Side of each marker's black square. | [`M0.nominal`](#rung-m0-nominal), [`M1.as_built`](#rung-m1-as_built), [`M2.print_scale`](#rung-m2-print_scale), [`M3.curl`](#rung-m3-curl) | [L29](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/markers/aruco_marker/ladder.py#L29) |
+    | <a id="param-layout"></a>`layout` | m | map | Each marker's corners in the sheet's own frame. | [`M0.nominal`](#rung-m0-nominal), [`M1.as_built`](#rung-m1-as_built), [`M2.print_scale`](#rung-m2-print_scale), [`M3.curl`](#rung-m3-curl) | [L34](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/markers/aruco_marker/ladder.py#L34) |
+    | <a id="param-pose_on_link"></a>`pose_on_link` | m, rad | pose | The sheet's frame on the link it is stuck to. | [`M0.nominal`](#rung-m0-nominal), [`M1.as_built`](#rung-m1-as_built), [`M2.print_scale`](#rung-m2-print_scale), [`M3.curl`](#rung-m3-curl) | [L40](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/markers/aruco_marker/ladder.py#L40) |
+    | <a id="param-as_built_offset"></a>`as_built_offset` | m, rad | pose | How the sheet was actually stuck down: its offset from pose_on_link. | [`M1.as_built`](#rung-m1-as_built), [`M2.print_scale`](#rung-m2-print_scale), [`M3.curl`](#rung-m3-curl) | [L48](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/markers/aruco_marker/ladder.py#L48) |
+    | <a id="param-print_scale"></a>`print_scale` | — | scalar | Printed size over designed size. | [`M2.print_scale`](#rung-m2-print_scale), [`M3.curl`](#rung-m3-curl) | [L56](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/markers/aruco_marker/ladder.py#L56) |
+    | <a id="param-flatness"></a>`flatness` | m | scalar | The sheet's out-of-plane bow at its far end. | [`M3.curl`](#rung-m3-curl) | [L63](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/markers/aruco_marker/ladder.py#L63) |
 
-Every parameter the ladder holds, by the model that first reads it, with every model that reads it. — as a unit: dimensionless (a ratio or a count).
+=== "Source"
 
-| name | SI unit | shape | meaning | read by models |
-| --- | --- | --- | --- | --- |
-| <a id="param-dictionary"></a>`dictionary` | — | text | The ArUco dictionary the sheet is printed in. | [`M0.nominal`](#rung-m0-nominal), [`M1.as_built`](#rung-m1-as_built), [`M2.print_scale`](#rung-m2-print_scale), [`M3.curl`](#rung-m3-curl) |
-| <a id="param-marker_ids"></a>`marker_ids` | — | list | The marker ids the sheet carries. | [`M0.nominal`](#rung-m0-nominal), [`M1.as_built`](#rung-m1-as_built), [`M2.print_scale`](#rung-m2-print_scale), [`M3.curl`](#rung-m3-curl) |
-| <a id="param-marker_length"></a>`marker_length` | m | scalar | Side of each marker's black square. | [`M0.nominal`](#rung-m0-nominal), [`M1.as_built`](#rung-m1-as_built), [`M2.print_scale`](#rung-m2-print_scale), [`M3.curl`](#rung-m3-curl) |
-| <a id="param-layout"></a>`layout` | m | map | Each marker's corners in the sheet's own frame. | [`M0.nominal`](#rung-m0-nominal), [`M1.as_built`](#rung-m1-as_built), [`M2.print_scale`](#rung-m2-print_scale), [`M3.curl`](#rung-m3-curl) |
-| <a id="param-pose_on_link"></a>`pose_on_link` | m, rad | pose | The sheet's frame on the link it is stuck to. | [`M0.nominal`](#rung-m0-nominal), [`M1.as_built`](#rung-m1-as_built), [`M2.print_scale`](#rung-m2-print_scale), [`M3.curl`](#rung-m3-curl) |
-| <a id="param-as_built_offset"></a>`as_built_offset` | m, rad | pose | How the sheet was actually stuck down: its offset from pose_on_link. | [`M1.as_built`](#rung-m1-as_built), [`M2.print_scale`](#rung-m2-print_scale), [`M3.curl`](#rung-m3-curl) |
-| <a id="param-print_scale"></a>`print_scale` | — | scalar | Printed size over designed size. | [`M2.print_scale`](#rung-m2-print_scale), [`M3.curl`](#rung-m3-curl) |
-| <a id="param-flatness"></a>`flatness` | m | scalar | The sheet's out-of-plane bow at its far end. | [`M3.curl`](#rung-m3-curl) |
+    ```python title="src/robot_models/markers/aruco_marker/ladder.py" linenums="17"
+    --8<-- "src/robot_models/markers/aruco_marker/ladder.py:17:67"
+    ```
 
 ## Aliases
 
@@ -105,9 +93,17 @@ Spec: PEP 0004 §5.13 and §6.12.
 
 ## M0.nominal — The sheet as designed, where CAD put it { #rung-m0-nominal }
 
-```text
-X_corner = FK(q) · pose_on_link · layout_corner
-```
+=== "Equation"
+
+    ```text
+    X_corner = FK(q) · pose_on_link · layout_corner
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/markers/aruco_marker/ladder.py" linenums="85"
+    --8<-- "src/robot_models/markers/aruco_marker/ladder.py:85:93"
+    ```
 
 - **Parameters**: 5
 - **Needs (new over its base)**: `dictionary`, `marker_ids`, `marker_length`, `layout`, `pose_on_link`
@@ -121,9 +117,17 @@ X_corner = FK(q) · pose_on_link · layout_corner
 
 ## M1.as_built — How the sheet was actually stuck down { #rung-m1-as_built }
 
-```text
-X_corner = FK(q) · pose_on_link · as_built_offset · layout_corner
-```
+=== "Equation"
+
+    ```text
+    X_corner = FK(q) · pose_on_link · as_built_offset · layout_corner
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/markers/aruco_marker/ladder.py" linenums="94"
+    --8<-- "src/robot_models/markers/aruco_marker/ladder.py:94:102"
+    ```
 
 - **Parameters**: 6
 - **Needs (new over its base)**: `as_built_offset`
@@ -136,10 +140,18 @@ X_corner = FK(q) · pose_on_link · as_built_offset · layout_corner
 
 ## M2.print_scale — Print scale { #rung-m2-print_scale }
 
-```text
-X_corner = FK(q) · pose_on_link · as_built_offset · (print_scale ·
-layout_corner)
-```
+=== "Equation"
+
+    ```text
+    X_corner = FK(q) · pose_on_link · as_built_offset · (print_scale ·
+    layout_corner)
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/markers/aruco_marker/ladder.py" linenums="103"
+    --8<-- "src/robot_models/markers/aruco_marker/ladder.py:103:111"
+    ```
 
 - **Parameters**: 7
 - **Needs (new over its base)**: `print_scale`
@@ -152,9 +164,17 @@ layout_corner)
 
 ## M3.curl — A sheet that is not flat { #rung-m3-curl }
 
-```text
-layout_corner z = flatness·(2x/L)² (a bow across the sheet's length L)
-```
+=== "Equation"
+
+    ```text
+    layout_corner z = flatness·(2x/L)² (a bow across the sheet's length L)
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/markers/aruco_marker/ladder.py" linenums="112"
+    --8<-- "src/robot_models/markers/aruco_marker/ladder.py:112:120"
+    ```
 
 - **Parameters**: 8
 - **Needs (new over its base)**: `flatness`

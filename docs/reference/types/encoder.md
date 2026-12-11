@@ -13,37 +13,25 @@ In code: `ladders()["encoder"]` from [`robot_models.ladder`](https://github.com/
 
 # Parameters
 
-`encoder` has no datasheet class yet, so its stock parameters are its ladder's vocabulary, shown the same way. Source: [`src/robot_models/sensors/encoder/ladder.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/encoder/ladder.py).
+`encoder` has no datasheet class yet, so its stock parameters are its ladder's vocabulary. The Source tab shows its definitions in [`src/robot_models/sensors/encoder/ladder.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/encoder/ladder.py) as written.
 
-```python
-# encoder has no datasheet class yet: its parameters are its ladder's vocabulary,
-# robot_models.ladder.ladders()["encoder"].vocabulary, one line each:
-# name: Python type  # [SI unit] meaning
+=== "Table"
 
-counts_per_rev: int  # [1/rev] Distinct readings per revolution of the shaft
-#   it reads: its quantisation.
-noise_sigma: float  # [rad] Standard deviation of the reading's noise at
-#   standstill.
-latency: float  # [s] Delay from the shaft's angle to the reading that
-#   reports it.
-eccentricity_harmonics: list[float]  # [rad] Angle error periodic in the
-#   shaft angle (an eccentric magnet or disc), a list of (harmonic,
-#   amplitude, phase).
-eccentricity_growth: float  # [rad/√h] How fast the eccentricity grows with
-#   the square root of vibration hours (a loosening mount).
-```
+    Every parameter the ladder holds, by the model that first reads it, with every model that reads it, and the line that defines it. — as a unit: dimensionless (a ratio or a count).
 
-## Vocabulary
+    | name | SI unit | shape | meaning | read by models | source |
+    | --- | --- | --- | --- | --- | --- |
+    | <a id="param-counts_per_rev"></a>`counts_per_rev` | 1/rev | integer | Distinct readings per revolution of the shaft it reads: its quantisation. | [`M0.quantiser`](#rung-m0-quantiser), [`M1.noise_latency`](#rung-m1-noise_latency), [`M2.eccentricity`](#rung-m2-eccentricity), [`M2.wear`](#rung-m2-wear) | [L18](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/encoder/ladder.py#L18) |
+    | <a id="param-noise_sigma"></a>`noise_sigma` | rad | scalar | Standard deviation of the reading's noise at standstill. | [`M1.noise_latency`](#rung-m1-noise_latency), [`M2.eccentricity`](#rung-m2-eccentricity), [`M2.wear`](#rung-m2-wear) | [L25](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/encoder/ladder.py#L25) |
+    | <a id="param-latency"></a>`latency` | s | scalar | Delay from the shaft's angle to the reading that reports it. | [`M1.noise_latency`](#rung-m1-noise_latency), [`M2.eccentricity`](#rung-m2-eccentricity), [`M2.wear`](#rung-m2-wear) | [L31](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/encoder/ladder.py#L31) |
+    | <a id="param-eccentricity_harmonics"></a>`eccentricity_harmonics` | rad | list | Angle error periodic in the shaft angle (an eccentric magnet or disc), a list of (harmonic, amplitude, phase). | [`M2.eccentricity`](#rung-m2-eccentricity), [`M2.wear`](#rung-m2-wear) | [L38](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/encoder/ladder.py#L38) |
+    | <a id="param-eccentricity_growth"></a>`eccentricity_growth` | rad/√h | scalar | How fast the eccentricity grows with the square root of vibration hours (a loosening mount). | [`M2.wear`](#rung-m2-wear) | [L46](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/encoder/ladder.py#L46) |
 
-Every parameter the ladder holds, by the model that first reads it, with every model that reads it. — as a unit: dimensionless (a ratio or a count).
+=== "Source"
 
-| name | SI unit | shape | meaning | read by models |
-| --- | --- | --- | --- | --- |
-| <a id="param-counts_per_rev"></a>`counts_per_rev` | 1/rev | integer | Distinct readings per revolution of the shaft it reads: its quantisation. | [`M0.quantiser`](#rung-m0-quantiser), [`M1.noise_latency`](#rung-m1-noise_latency), [`M2.eccentricity`](#rung-m2-eccentricity), [`M2.wear`](#rung-m2-wear) |
-| <a id="param-noise_sigma"></a>`noise_sigma` | rad | scalar | Standard deviation of the reading's noise at standstill. | [`M1.noise_latency`](#rung-m1-noise_latency), [`M2.eccentricity`](#rung-m2-eccentricity), [`M2.wear`](#rung-m2-wear) |
-| <a id="param-latency"></a>`latency` | s | scalar | Delay from the shaft's angle to the reading that reports it. | [`M1.noise_latency`](#rung-m1-noise_latency), [`M2.eccentricity`](#rung-m2-eccentricity), [`M2.wear`](#rung-m2-wear) |
-| <a id="param-eccentricity_harmonics"></a>`eccentricity_harmonics` | rad | list | Angle error periodic in the shaft angle (an eccentric magnet or disc), a list of (harmonic, amplitude, phase). | [`M2.eccentricity`](#rung-m2-eccentricity), [`M2.wear`](#rung-m2-wear) |
-| <a id="param-eccentricity_growth"></a>`eccentricity_growth` | rad/√h | scalar | How fast the eccentricity grows with the square root of vibration hours (a loosening mount). | [`M2.wear`](#rung-m2-wear) |
+    ```python title="src/robot_models/sensors/encoder/ladder.py" linenums="18"
+    --8<-- "src/robot_models/sensors/encoder/ladder.py:18:52"
+    ```
 
 ## Aliases
 
@@ -107,9 +95,17 @@ Spec: PEP 0004 §5.6 and §6.5.
 
 ## M0.quantiser — An ideal quantiser { #rung-m0-quantiser }
 
-```text
-q_reported = round(q/lsb)·lsb, lsb = 2π/counts_per_rev
-```
+=== "Equation"
+
+    ```text
+    q_reported = round(q/lsb)·lsb, lsb = 2π/counts_per_rev
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/sensors/encoder/ladder.py" linenums="58"
+    --8<-- "src/robot_models/sensors/encoder/ladder.py:58:66"
+    ```
 
 - **Parameters**: 1
 - **Needs (new over its base)**: `counts_per_rev`
@@ -122,9 +118,17 @@ q_reported = round(q/lsb)·lsb, lsb = 2π/counts_per_rev
 
 ## M1.noise_latency — Noise and latency { #rung-m1-noise_latency }
 
-```text
-q_reported(t) = round((q(t − latency) + n)/lsb)·lsb, n ~ N(0, noise_sigma²)
-```
+=== "Equation"
+
+    ```text
+    q_reported(t) = round((q(t − latency) + n)/lsb)·lsb, n ~ N(0, noise_sigma²)
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/sensors/encoder/ladder.py" linenums="67"
+    --8<-- "src/robot_models/sensors/encoder/ladder.py:67:75"
+    ```
 
 - **Parameters**: 3
 - **Needs (new over its base)**: `noise_sigma`, `latency`
@@ -139,10 +143,18 @@ q_reported(t) = round((q(t − latency) + n)/lsb)·lsb, n ~ N(0, noise_sigma²)
 
 Variants on rung M2: [`M2.wear`](#rung-m2-wear).
 
-```text
-q_reported = round((q + e(q) + n)/lsb)·lsb, delayed; e(q) the eccentricity
-harmonics
-```
+=== "Equation"
+
+    ```text
+    q_reported = round((q + e(q) + n)/lsb)·lsb, delayed; e(q) the eccentricity
+    harmonics
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/sensors/encoder/ladder.py" linenums="76"
+    --8<-- "src/robot_models/sensors/encoder/ladder.py:76:84"
+    ```
 
 - **Parameters**: 4
 - **Needs (new over its base)**: `eccentricity_harmonics`
@@ -157,10 +169,18 @@ harmonics
 
 Variants on rung M2: [`M2.eccentricity`](#rung-m2-eccentricity).
 
-```text
-amplitude_k(h) = amplitude_k + eccentricity_growth·√h for each eccentricity
-harmonic (its harmonic and phase stay)
-```
+=== "Equation"
+
+    ```text
+    amplitude_k(h) = amplitude_k + eccentricity_growth·√h for each eccentricity
+    harmonic (its harmonic and phase stay)
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/sensors/encoder/ladder.py" linenums="85"
+    --8<-- "src/robot_models/sensors/encoder/ladder.py:85:106"
+    ```
 
 - **Parameters**: 5
 - **Needs (new over its base)**: `eccentricity_growth`

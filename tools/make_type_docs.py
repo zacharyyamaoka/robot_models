@@ -1350,6 +1350,133 @@ def generic_tab(type_: str, ladder: Ladder) -> list[str]:
     return lines
 
 
+# --- Source tabs: the pretty view first, the real code one click away ------------------------------------------------
+
+# WHY tabs, and the real lines (Zach, 2026-12-10: "lets do the tabs and where appropriate and helpful you can also add
+# source link on the rows"; options in reports/source-views-2026-12-10.html): each block shows its rendered form and,
+# in a linked "Source" tab, the exact lines of the file it was read from, pulled at build time by pymdownx.snippets
+# (path:first:last), never a re-typed copy. The old block rewrote Field(TORQUE, ...) as "= None  # [N·m]", a third
+# form that was neither. Headings never go inside a tab (Material's table of contents cannot see them).
+def tabs(*panels: tuple[str, list[str]]) -> list[str]:
+    """pymdownx.tabbed panels: `=== "Title"`, then the panel's lines indented four spaces."""
+    lines: list[str] = []
+    for title, body in panels:
+        lines += [f'=== "{title}"', ""]
+        lines += [f"    {line}" if line.strip() else "" for line in body]
+        lines.append("")
+    return lines
+
+
+def snippet(path: PurePosixPath, first: int, last: int) -> list[str]:
+    """A python block holding lines first..last of `path` (repo-relative), included at build time."""
+    return [f'```python title="{path.as_posix()}" linenums="{first}"', f'--8<-- "{path.as_posix()}:{first}:{last}"',
+            "```"]
+
+
+def repo_path(file: str | Path) -> PurePosixPath:
+    """A source file of the package as the repo spells it (src/robot_models/...)."""
+    return PACKAGE_OUT / Path(file).resolve().relative_to(PACKAGE).as_posix()
+
+
+def _call_name(node: ast.Call) -> str:
+    func = node.func
+    return func.id if isinstance(func, ast.Name) else func.attr if isinstance(func, ast.Attribute) else ""
+
+
+def _constant(node: ast.Call, keyword: str, position: int | None = None) -> object:
+    for item in node.keywords:
+        if item.arg == keyword and isinstance(item.value, ast.Constant):
+            return item.value.value
+    if position is not None and len(node.args) > position and isinstance(node.args[position], ast.Constant):
+        return node.args[position].value
+    return None
+
+
+_CALLS: dict[Path, list[ast.Call]] = {}
+
+
+def calls_in(file: Path, name: str) -> list[ast.Call]:
+    """Every call to `name` in the file, e.g. Rung(...) or Parameter(...), with its line span."""
+    if file not in _CALLS:
+        _CALLS[file] = [node for node in ast.walk(ast.parse(file.read_text())) if isinstance(node, ast.Call)]
+    return [node for node in _CALLS[file] if _call_name(node) == name]
+
+
+def module_file(module: str) -> Path:
+    return Path(importlib.import_module(module).__file__).resolve()
+
+
+def rung_lines(module: str, rung: Rung) -> tuple[PurePosixPath, int, int] | None:
+    """Where the model is written: its Rung(level=..., name=...) call in the ladder module."""
+    file = module_file(module)
+    for node in calls_in(file, "Rung"):
+        if _constant(node, "level") == rung.level and _constant(node, "name") == rung.name:
+            return repo_path(file), node.lineno, node.end_lineno
+    return None
+
+
+def parameter_lines(module: str) -> dict[str, int]:
+    """{parameter name: line of its Parameter(...) call} in the ladder module."""
+    file = module_file(module)
+    found_: dict[str, int] = {}
+    for node in calls_in(file, "Parameter"):
+        name = _constant(node, "name", 0)
+        if isinstance(name, str):
+            found_.setdefault(name, node.lineno)
+    return found_
+
+
+def dataclass_lines(cls: type) -> tuple[PurePosixPath, int, int, dict[str, int]]:
+    """The class's file, its first and last line, and {field: line}."""
+    source, first = inspect.getsourcelines(cls)
+    fields_ = {}
+    for offset, line in enumerate(source):
+        field_ = re.match(r"^\s{4}(\w+)\s*:", line)
+        if field_:
+            fields_.setdefault(field_.group(1), first + offset)
+    return repo_path(inspect.getsourcefile(cls)), first, first + len(source) - 1, fields_
+
+
+def field_classes(cls: type) -> list[type]:
+    """The dataclasses in cls's chain that declare fields of their own, base first (PartParameters excluded)."""
+    import dataclasses  # noqa: PLC0415
+
+    chain = [base for base in reversed(cls.__mro__)
+             if dataclasses.is_dataclass(base) and base.__dict__.get("__annotations__")
+             and base.__name__ != "PartParameters"]
+    return chain or [cls]
+
+
+def parameters_source(ladder: Ladder, module: str) -> list[str]:
+    """The Source tab of # Parameters: the datasheet class, or the ladder's Parameter(...) definitions."""
+    if ladder.datasheet is not None:
+        # WHY every class in the chain, the type's own first: a subclass (IntegratedServo extends BldcMotor) declares
+        # only its own fields, so its source alone would hide most of what the table lists.
+        blocks: list[str] = []
+        for cls in reversed(field_classes(ladder.datasheet)):
+            path, first, last, _ = dataclass_lines(cls)
+            blocks += [*snippet(path, first, last), ""]
+        return blocks[:-1]
+    file = module_file(module)
+    spans = [(node.lineno, node.end_lineno) for node in calls_in(file, "Parameter")]
+    if not spans:
+        return stock_dataclass(ladder)
+    return snippet(repo_path(file), min(start for start, _ in spans), max(end for _, end in spans))
+
+
+def source_links(ladder: Ladder, module: str) -> dict[str, str]:
+    """{parameter name: a link to the line that defines it}: its dataclass field, else its Parameter(...) call."""
+    links: dict[str, str] = {}
+    if ladder.datasheet is not None:
+        for cls in field_classes(ladder.datasheet):  # base first, so a subclass's own line wins
+            path, _, _, fields_ = dataclass_lines(cls)
+            links.update({name: link(f"L{line}", github(path, f"#L{line}")) for name, line in fields_.items()})
+    path = repo_path(module_file(module))
+    for name, line in parameter_lines(module).items():
+        links.setdefault(name, link(f"L{line}", github(path, f"#L{line}")))
+    return links
+
+
 # --- a type page's Parameters and Models sections ---------------------------------------------------------------------
 
 # WHY 76: at 110 (and at 88) the stock dataclass's field comments overflowed a 1400px viewport (verifier 2026-12-10).
@@ -1473,7 +1600,8 @@ def read_by(ladder: Ladder, name: str) -> str:
     return listed or f"{NONE} (no model reads it yet)"
 
 
-def site_vocabulary(ladder: Ladder) -> list[str]:
+def site_vocabulary(ladder: Ladder, module: str) -> list[str]:
+    sources = source_links(ladder, module)
     readers = first_readers(ladder)
     position = {rung.key: index for index, rung in enumerate(bottom_up(ladder))}
     authored = {parameter.name: index for index, parameter in enumerate(ladder.vocabulary)}
@@ -1485,8 +1613,8 @@ def site_vocabulary(ladder: Ladder) -> list[str]:
             meaning += f"<br>*{prose(parameter.note)}*"
         rows.append((anchor(parameter_anchor(parameter.name)) + code(parameter.name),
                      prose(parameter.unit) if parameter.unit else NONE, prose(parameter.shape), meaning,
-                     read_by(ladder, parameter.name)))
-    return table(("name", "SI unit", "shape", "meaning", "read by models"), rows)
+                     read_by(ladder, parameter.name), sources.get(parameter.name, NONE)))
+    return table(("name", "SI unit", "shape", "meaning", "read by models", "source"), rows)
 
 
 def reference_text(cited: Cited) -> str:
@@ -1527,9 +1655,18 @@ def model_sections(item: Found, found: dict[str, Found], readme_of: dict[str, Pu
         if variants:
             listed = ", ".join(link(code(other.key, False), f"#{rung_anchor(other)}") for other in variants)
             lines += [f"Variants on rung M{rung.level}: {listed}.", ""]
+        panels = []
         if rung.equation.strip():
-            lines += ["```text", *textwrap.wrap(one_line(rung.equation), width=CODE_WIDTH, break_long_words=False,
-                                                break_on_hyphens=False), "```", ""]
+            panels.append(("Equation", ["```text", *textwrap.wrap(one_line(rung.equation), width=CODE_WIDTH,
+                                                                   break_long_words=False, break_on_hyphens=False),
+                                        "```"]))
+        where = rung_lines(item.module, rung)
+        if where is not None:
+            panels.append(("Source", snippet(*where)))
+        if len(panels) > 1:
+            lines += tabs(*panels)
+        elif panels:
+            lines += [*panels[0][1], ""]
         if rung.base:
             base = link(code(rung.base, False), f"#{rung_anchor(ladder.rung(rung.base))}")
         elif rung.kind == "learned":
@@ -1622,17 +1759,16 @@ def type_page(item: Found, found: dict[str, Found], readme_of: dict[str, PurePos
         target = PACKAGE_OUT / cls_source.relative_to(PACKAGE).as_posix()
         where = f"{code(ladder.datasheet.__module__ + '.' + ladder.datasheet.__name__, False)}"
         inside += [(f"The stock dataclass: {where}, one SI number per field, None when a part's datasheet states none. "
-                    f"Its fields are what model {code('M1.datasheet', False)} reads when stated. Source: "
-                    f"{link(code(target.as_posix(), False), relative(source, target))}."), ""]
+                    f"Its fields are what model {code('M1.datasheet', False)} reads when stated. The Source tab "
+                    f"shows {link(code(target.as_posix(), False), relative(source, target))} as written."), ""]
     else:
         inside += [(f"{code(ladder.type, False)} has no datasheet class yet, so its stock parameters are its ladder's "
-                    f"vocabulary, shown the same way. Source: "
-                    f"{link(code((folder / 'ladder.py').as_posix(), False), 'ladder.py')}."), ""]
-    inside += [*stock_dataclass(ladder), ""]
-    inside += ["## Vocabulary", "",
-               (f"Every parameter the ladder holds, by the model that first reads it, with every model that reads it. "
-                f"{NONE} as a unit: dimensionless (a ratio or a count)."), ""]
-    inside += [*site_vocabulary(ladder), ""]
+                    f"vocabulary. The Source tab shows its definitions in "
+                    f"{link(code((folder / 'ladder.py').as_posix(), False), 'ladder.py')} as written."), ""]
+    table_tab = [(f"Every parameter the ladder holds, by the model that first reads it, with every model that reads "
+                  f"it, and the line that defines it. {NONE} as a unit: dimensionless (a ratio or a count)."), "",
+                 *site_vocabulary(ladder, item.module)]
+    inside += tabs(("Table", table_tab), ("Source", parameters_source(ladder, item.module)))
     for heading in ("Aliases", "Packed names", "Deployment-only names"):
         inside += [f"## {heading}", "", *parts[heading], ""]
     inside += ["# Models", ""]

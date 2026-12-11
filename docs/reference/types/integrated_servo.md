@@ -15,147 +15,76 @@ Projects the notes below name, and what they are: [Cad2Robot](../index.md#name-c
 
 # Parameters
 
-The stock dataclass: `robot_models.actuators.servo.integrated_servo.IntegratedServo`, one SI number per field, None when a part's datasheet states none. Its fields are what model `M1.datasheet` reads when stated. Source: [`src/robot_models/actuators/servo/integrated_servo.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/integrated_servo.py).
+The stock dataclass: `robot_models.actuators.servo.integrated_servo.IntegratedServo`, one SI number per field, None when a part's datasheet states none. Its fields are what model `M1.datasheet` reads when stated. The Source tab shows [`src/robot_models/actuators/servo/integrated_servo.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/integrated_servo.py) as written.
 
-```python
-@dataclass(frozen=True)
-class IntegratedServo(BldcMotor):
-    """An integrated servo's parameters: the motor's fields and the
-    reducer's.
-    """
+=== "Table"
 
-    peak_torque: float | None = None  # [N·m] Peak (stall, max) torque at
-    #   the output.
-    rated_torque: float | None = None  # [N·m] Continuous (rated) torque at
-    #   the output.
-    max_output_speed: float | None = None  # [rad/s] No-load (maximum) speed
-    #   at the output.
-    rated_speed: float | None = None  # [rad/s] Speed at rated torque, at
-    #   the output.
-    rated_power: float | None = None  # [W] Continuous MECHANICAL output
-    #   power, rated torque × rated speed; an electrical input power is not
-    #   this.
-    nominal_voltage: float | None = None  # [V] Nominal supply voltage.
-    voltage_min: float | None = None  # [V] Lowest supply voltage the part
-    #   is rated for.
-    voltage_max: float | None = None  # [V] Highest supply voltage the part
-    #   is rated for.
-    rated_phase_current: float | None = None  # [A] Continuous phase current
-    #   at rated torque (catalogue name).
-    max_phase_current: float | None = None  # [A] Peak phase current, at
-    #   peak torque (catalogue name).
-    kv: float | None = None  # [rad/(s·V)] Velocity constant: no-load ROTOR
-    #   speed per volt (line-to-line peak back-EMF). A geared part's source
-    #   may state it at the output: say at='output'.
-    kt: float | None = None  # [N·m/A] Torque constant: ROTOR torque per
-    #   ampere of phase-current amplitude. A geared part's source may state
-    #   it at the output: say at='output'.
-    back_emf_constant: float | None = None  # [V·s/rad] Line-to-line
-    #   back-EMF per speed (catalogue name).
-    resistance_line_to_line: float | None = None  # [Ω] Winding resistance
-    #   between two leads (line to line); a page's 'phase to phase' is this.
-    inductance_line_to_line: float | None = None  # [H] Winding inductance
-    #   between two leads (line to line).
-    pole_pairs: int | None = None  # [-] Magnetic pole pairs.
-    encoder_lines: int | None = None  # [-] Encoder lines (pulses) per rotor
-    #   turn (catalogue name).
-    encoder_bits: int | None = None  # [-] Encoder resolution in bits per
-    #   rotor turn (catalogue name).
-    mass: float | None = None  # [kg] Mass as sold, without optional
-    #   accessories.
-    rotor_inertia: float | None = None  # [kg·m²] The rotor's moment of
-    #   inertia on the INPUT (rotor) side. Read as output-side it is off by
-    #   gear_ratio²; a source stating the reflected value says at='output'.
-    coulomb_friction: float | None = None  # [N·m] Coulomb friction torque
-    #   at the output.
-    viscous_friction: float | None = None  # [N·m·s/rad] Viscous friction
-    #   coefficient at the output.
-    torque_ripple: float | None = None  # [N·m] Amplitude of a
-    #   rotor-periodic torque harmonic at the output (cogging); the note
-    #   says which harmonic.
-    outer_diameter: float | None = None  # [m] Largest diameter of a round
-    #   housing.
-    axial_length: float | None = None  # [m] Overall length of a round
-    #   housing along its axis.
-    flange_size: float | None = None  # [m] Square flange edge (catalogue
-    #   name).
-    body_length: float | None = None  # [m] Body length behind the flange,
-    #   without the shaft (catalogue name).
-    shaft_diameter: float | None = None  # [m] Output shaft diameter
-    #   (catalogue name).
-    gear_ratio: float | None = None  # [-] Rotor turns per output turn, > 0:
-    #   10 for a 10:1 reducer.
-    backlash: float | None = None  # [rad] Backlash at the output.
-    efficiency: float | None = None  # [-] Reducer efficiency, power out
-    #   over power in, at the source's operating point.
-    gearbox_input_inertia: float | None = None  # [kg·m²] The reducer's
-    #   inertia referred to its input shaft.
-    output_inertia: float | None = None  # [kg·m²] The part's own inertia
-    #   about its axis, referred to the output (MuJoCo's armature).
-    max_axial_load: float | None = None  # [N] Largest axial load on the
-    #   output (catalogue name).
-    max_radial_load: float | None = None  # [N] Largest radial load on the
-    #   output (catalogue name).
-```
+    Every parameter the ladder holds, by the model that first reads it, with every model that reads it, and the line that defines it. — as a unit: dimensionless (a ratio or a count).
 
-## Vocabulary
+    | name | SI unit | shape | meaning | read by models | source |
+    | --- | --- | --- | --- | --- | --- |
+    | <a id="param-gear_ratio"></a>`gear_ratio` | — | scalar | Rotor turns per output turn, > 0: 10 for a 10:1 reducer. | [`M0.ideal`](#rung-m0-ideal), [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L26](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/integrated_servo.py#L26) |
+    | <a id="param-output_inertia"></a>`output_inertia` | kg·m² | scalar | The part's own inertia about its axis, referred to the output (MuJoCo's armature). | [`M0.ideal`](#rung-m0-ideal), [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L32](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/integrated_servo.py#L32) |
+    | <a id="param-peak_torque"></a>`peak_torque` | N·m | scalar | Peak (stall, max) torque at the output. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L42](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/bldc_motor.py#L42) |
+    | <a id="param-rated_torque"></a>`rated_torque` | N·m | scalar | Continuous (rated) torque at the output. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L43](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/bldc_motor.py#L43) |
+    | <a id="param-max_output_speed"></a>`max_output_speed` | rad/s | scalar | No-load (maximum) speed at the output. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L44](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/bldc_motor.py#L44) |
+    | <a id="param-rated_speed"></a>`rated_speed` | rad/s | scalar | Speed at rated torque, at the output. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L45](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/bldc_motor.py#L45) |
+    | <a id="param-rated_power"></a>`rated_power` | W | scalar | Continuous MECHANICAL output power, rated torque × rated speed; an electrical input power is not this. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L46](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/bldc_motor.py#L46) |
+    | <a id="param-nominal_voltage"></a>`nominal_voltage` | V | scalar | Nominal supply voltage. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L50](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/bldc_motor.py#L50) |
+    | <a id="param-voltage_min"></a>`voltage_min` | V | scalar | Lowest supply voltage the part is rated for. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L51](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/bldc_motor.py#L51) |
+    | <a id="param-voltage_max"></a>`voltage_max` | V | scalar | Highest supply voltage the part is rated for. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L52](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/bldc_motor.py#L52) |
+    | <a id="param-rated_phase_current"></a>`rated_phase_current` | A | scalar | Continuous phase current at rated torque (catalogue name). | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L53](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/bldc_motor.py#L53) |
+    | <a id="param-max_phase_current"></a>`max_phase_current` | A | scalar | Peak phase current, at peak torque (catalogue name). | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L55](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/bldc_motor.py#L55) |
+    | <a id="param-kv"></a>`kv` | rad/(s·V) | scalar | Velocity constant: no-load ROTOR speed per volt (line-to-line peak back-EMF). A geared part's source may state it at the output: say at='output'. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L57](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/bldc_motor.py#L57) |
+    | <a id="param-kt"></a>`kt` | N·m/A | scalar | Torque constant: ROTOR torque per ampere of phase-current amplitude. A geared part's source may state it at the output: say at='output'. | [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual); when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain) | [L60](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/bldc_motor.py#L60) |
+    | <a id="param-back_emf_constant"></a>`back_emf_constant` | V·s/rad | scalar | Line-to-line back-EMF per speed (catalogue name). | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L62](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/bldc_motor.py#L62) |
+    | <a id="param-resistance_line_to_line"></a>`resistance_line_to_line` | Ω | scalar | Winding resistance between two leads (line to line); a page's 'phase to phase' is this. | [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual); when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain) | [L64](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/bldc_motor.py#L64) |
+    | <a id="param-inductance_line_to_line"></a>`inductance_line_to_line` | H | scalar | Winding inductance between two leads (line to line). | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L66](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/bldc_motor.py#L66) |
+    | <a id="param-pole_pairs"></a>`pole_pairs` | — | integer | Magnetic pole pairs. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L68](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/bldc_motor.py#L68) |
+    | <a id="param-encoder_lines"></a>`encoder_lines` | — | integer | Encoder lines (pulses) per rotor turn (catalogue name). | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L69](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/bldc_motor.py#L69) |
+    | <a id="param-encoder_bits"></a>`encoder_bits` | — | integer | Encoder resolution in bits per rotor turn (catalogue name). | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L71](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/bldc_motor.py#L71) |
+    | <a id="param-mass"></a>`mass` | kg | scalar | Mass as sold, without optional accessories. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L75](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/bldc_motor.py#L75) |
+    | <a id="param-rotor_inertia"></a>`rotor_inertia` | kg·m² | scalar | The rotor's moment of inertia on the INPUT (rotor) side. Read as output-side it is off by gear_ratio²; a source stating the reflected value says at='output'. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L76](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/bldc_motor.py#L76) |
+    | <a id="param-coulomb_friction"></a>`coulomb_friction` | N·m | scalar | Coulomb friction torque at the output. | [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual); when stated: [`M1.datasheet`](#rung-m1-datasheet) | [L79](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/bldc_motor.py#L79) |
+    | <a id="param-viscous_friction"></a>`viscous_friction` | N·m·s/rad | scalar | Viscous friction coefficient at the output. | [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual); when stated: [`M1.datasheet`](#rung-m1-datasheet) | [L80](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/bldc_motor.py#L80) |
+    | <a id="param-torque_ripple"></a>`torque_ripple` | N·m | scalar | Amplitude of a rotor-periodic torque harmonic at the output (cogging); the note says which harmonic. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L81](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/bldc_motor.py#L81) |
+    | <a id="param-outer_diameter"></a>`outer_diameter` | m | scalar | Largest diameter of a round housing. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L83](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/bldc_motor.py#L83) |
+    | <a id="param-axial_length"></a>`axial_length` | m | scalar | Overall length of a round housing along its axis. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L84](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/bldc_motor.py#L84) |
+    | <a id="param-flange_size"></a>`flange_size` | m | scalar | Square flange edge (catalogue name). | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L85](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/bldc_motor.py#L85) |
+    | <a id="param-body_length"></a>`body_length` | m | scalar | Body length behind the flange, without the shaft (catalogue name). | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L86](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/bldc_motor.py#L86) |
+    | <a id="param-shaft_diameter"></a>`shaft_diameter` | m | scalar | Output shaft diameter (catalogue name). | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L88](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/bldc_motor.py#L88) |
+    | <a id="param-backlash"></a>`backlash` | rad | scalar | Backlash at the output. | [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual); when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M5.dcmotor`](#rung-m5-dcmotor) | [L27](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/integrated_servo.py#L27) |
+    | <a id="param-efficiency"></a>`efficiency` | — | scalar | Reducer efficiency, power out over power in, at the source's operating point. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L28](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/integrated_servo.py#L28) |
+    | <a id="param-gearbox_input_inertia"></a>`gearbox_input_inertia` | kg·m² | scalar | The reducer's inertia referred to its input shaft. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L30](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/integrated_servo.py#L30) |
+    | <a id="param-max_axial_load"></a>`max_axial_load` | N | scalar | Largest axial load on the output (catalogue name). | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L34](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/integrated_servo.py#L34) |
+    | <a id="param-max_radial_load"></a>`max_radial_load` | N | scalar | Largest radial load on the output (catalogue name). | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L35](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/integrated_servo.py#L35) |
+    | <a id="param-breakaway_torque"></a>`breakaway_torque` | N·m | scalar | Static friction at the output: the torque that starts it moving from rest, the top of the Stribeck curve. | [`M3.stribeck`](#rung-m3-stribeck), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L59](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/ladder.py#L59) |
+    | <a id="param-stribeck_velocity"></a>`stribeck_velocity` | rad/s | scalar | Output speed over which friction falls from breakaway_torque to coulomb_friction. | [`M3.stribeck`](#rung-m3-stribeck), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L65](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/ladder.py#L65) |
+    | <a id="param-stribeck_exponent"></a>`stribeck_exponent` | — | scalar | Shape exponent of the Stribeck curve, how sharply friction falls with speed; 2 when absent. | when stated: [`M3.stribeck`](#rung-m3-stribeck), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L70](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/ladder.py#L70) |
+    | <a id="param-friction_load_coefficient"></a>`friction_load_coefficient` | — | scalar | Extra output friction per N·m of load torque the part transmits: Fc + μ·abs(τ_load). | [`M3.load`](#rung-m3-load) | [L75](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/ladder.py#L75) |
+    | <a id="param-sigma0"></a>`sigma0` | N·m/rad | scalar | LuGre bristle stiffness: output torque per radian of bristle deflection. | [`M3.lugre`](#rung-m3-lugre), [`M5.dcmotor`](#rung-m5-dcmotor) | [L80](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/ladder.py#L80) |
+    | <a id="param-sigma1"></a>`sigma1` | N·m·s/rad | scalar | LuGre bristle damping: output torque per rad/s of bristle deflection rate. | [`M3.lugre`](#rung-m3-lugre), [`M5.dcmotor`](#rung-m5-dcmotor) | [L85](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/ladder.py#L85) |
+    | <a id="param-friction_weakening"></a>`friction_weakening` | N·m·s/rad | scalar | How fast the static friction level falls with output speed, up to friction_weakening_limit. | [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L90](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/ladder.py#L90) |
+    | <a id="param-friction_weakening_limit"></a>`friction_weakening_limit` | rad/s | scalar | The output speed up to which the friction level keeps weakening. | [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L96](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/ladder.py#L96) |
+    | <a id="param-friction_capture"></a>`friction_capture` | N·m | scalar | The friction level that holds a slowed output until it has stayed slow for friction_capture_dwell. | [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L101](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/ladder.py#L101) |
+    | <a id="param-friction_capture_speed"></a>`friction_capture_speed` | rad/s | scalar | Below this output speed a joint counts as slow for capture. | [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L107](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/ladder.py#L107) |
+    | <a id="param-friction_capture_dwell"></a>`friction_capture_dwell` | s | scalar | How long a joint must stay slow before the static level returns. | [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L112](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/ladder.py#L112) |
+    | <a id="param-harmonics"></a>`harmonics` | N·m | list | Rotor-periodic torque harmonics at the output, a list of (rotor_harmonic, amplitude, phase): cogging and commutation ripple. | [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual); when stated: [`M5.dcmotor`](#rung-m5-dcmotor) | [L121](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/ladder.py#L121) |
+    | <a id="param-torsional_stiffness"></a>`torsional_stiffness` | N·m/rad | scalar | Drivetrain stiffness at the output with the rotor held: output torque per radian of twist. | [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L128](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/ladder.py#L128) |
+    | <a id="param-thermal_resistance"></a>`thermal_resistance` | K/W | scalar | Winding-to-ambient thermal resistance: winding temperature rise per watt of copper loss. | [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual); when stated: [`M5.dcmotor`](#rung-m5-dcmotor) | [L137](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/ladder.py#L137) |
+    | <a id="param-thermal_time_constant"></a>`thermal_time_constant` | s | scalar | Time constant of the winding temperature's first-order rise. | [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual); when stated: [`M5.dcmotor`](#rung-m5-dcmotor) | [L142](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/ladder.py#L142) |
+    | <a id="param-friction_growth"></a>`friction_growth` | N·m/h | scalar | How fast the friction level grows per deployment hour (seals, grease, bearings); on a Stribeck curve breakaway and Coulomb grow together. | [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L151](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/ladder.py#L151) |
+    | <a id="param-backlash_wear"></a>`backlash_wear` | rad/(N·m·rev) | scalar | How fast backlash opens per torque-weighted output revolution (Archard). | [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) | [L157](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/ladder.py#L157) |
 
-Every parameter the ladder holds, by the model that first reads it, with every model that reads it. — as a unit: dimensionless (a ratio or a count).
+=== "Source"
 
-| name | SI unit | shape | meaning | read by models |
-| --- | --- | --- | --- | --- |
-| <a id="param-gear_ratio"></a>`gear_ratio` | — | scalar | Rotor turns per output turn, > 0: 10 for a 10:1 reducer. | [`M0.ideal`](#rung-m0-ideal), [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-output_inertia"></a>`output_inertia` | kg·m² | scalar | The part's own inertia about its axis, referred to the output (MuJoCo's armature). | [`M0.ideal`](#rung-m0-ideal), [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-peak_torque"></a>`peak_torque` | N·m | scalar | Peak (stall, max) torque at the output. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-rated_torque"></a>`rated_torque` | N·m | scalar | Continuous (rated) torque at the output. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-max_output_speed"></a>`max_output_speed` | rad/s | scalar | No-load (maximum) speed at the output. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-rated_speed"></a>`rated_speed` | rad/s | scalar | Speed at rated torque, at the output. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-rated_power"></a>`rated_power` | W | scalar | Continuous MECHANICAL output power, rated torque × rated speed; an electrical input power is not this. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-nominal_voltage"></a>`nominal_voltage` | V | scalar | Nominal supply voltage. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-voltage_min"></a>`voltage_min` | V | scalar | Lowest supply voltage the part is rated for. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-voltage_max"></a>`voltage_max` | V | scalar | Highest supply voltage the part is rated for. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-rated_phase_current"></a>`rated_phase_current` | A | scalar | Continuous phase current at rated torque (catalogue name). | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-max_phase_current"></a>`max_phase_current` | A | scalar | Peak phase current, at peak torque (catalogue name). | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-kv"></a>`kv` | rad/(s·V) | scalar | Velocity constant: no-load ROTOR speed per volt (line-to-line peak back-EMF). A geared part's source may state it at the output: say at='output'. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-kt"></a>`kt` | N·m/A | scalar | Torque constant: ROTOR torque per ampere of phase-current amplitude. A geared part's source may state it at the output: say at='output'. | [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual); when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain) |
-| <a id="param-back_emf_constant"></a>`back_emf_constant` | V·s/rad | scalar | Line-to-line back-EMF per speed (catalogue name). | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-resistance_line_to_line"></a>`resistance_line_to_line` | Ω | scalar | Winding resistance between two leads (line to line); a page's 'phase to phase' is this. | [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual); when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain) |
-| <a id="param-inductance_line_to_line"></a>`inductance_line_to_line` | H | scalar | Winding inductance between two leads (line to line). | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-pole_pairs"></a>`pole_pairs` | — | integer | Magnetic pole pairs. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-encoder_lines"></a>`encoder_lines` | — | integer | Encoder lines (pulses) per rotor turn (catalogue name). | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-encoder_bits"></a>`encoder_bits` | — | integer | Encoder resolution in bits per rotor turn (catalogue name). | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-mass"></a>`mass` | kg | scalar | Mass as sold, without optional accessories. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-rotor_inertia"></a>`rotor_inertia` | kg·m² | scalar | The rotor's moment of inertia on the INPUT (rotor) side. Read as output-side it is off by gear_ratio²; a source stating the reflected value says at='output'. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-coulomb_friction"></a>`coulomb_friction` | N·m | scalar | Coulomb friction torque at the output. | [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual); when stated: [`M1.datasheet`](#rung-m1-datasheet) |
-| <a id="param-viscous_friction"></a>`viscous_friction` | N·m·s/rad | scalar | Viscous friction coefficient at the output. | [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual); when stated: [`M1.datasheet`](#rung-m1-datasheet) |
-| <a id="param-torque_ripple"></a>`torque_ripple` | N·m | scalar | Amplitude of a rotor-periodic torque harmonic at the output (cogging); the note says which harmonic. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-outer_diameter"></a>`outer_diameter` | m | scalar | Largest diameter of a round housing. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-axial_length"></a>`axial_length` | m | scalar | Overall length of a round housing along its axis. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-flange_size"></a>`flange_size` | m | scalar | Square flange edge (catalogue name). | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-body_length"></a>`body_length` | m | scalar | Body length behind the flange, without the shaft (catalogue name). | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-shaft_diameter"></a>`shaft_diameter` | m | scalar | Output shaft diameter (catalogue name). | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-backlash"></a>`backlash` | rad | scalar | Backlash at the output. | [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual); when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M5.dcmotor`](#rung-m5-dcmotor) |
-| <a id="param-efficiency"></a>`efficiency` | — | scalar | Reducer efficiency, power out over power in, at the source's operating point. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-gearbox_input_inertia"></a>`gearbox_input_inertia` | kg·m² | scalar | The reducer's inertia referred to its input shaft. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-max_axial_load"></a>`max_axial_load` | N | scalar | Largest axial load on the output (catalogue name). | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-max_radial_load"></a>`max_radial_load` | N | scalar | Largest radial load on the output (catalogue name). | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-breakaway_torque"></a>`breakaway_torque` | N·m | scalar | Static friction at the output: the torque that starts it moving from rest, the top of the Stribeck curve. | [`M3.stribeck`](#rung-m3-stribeck), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-stribeck_velocity"></a>`stribeck_velocity` | rad/s | scalar | Output speed over which friction falls from breakaway_torque to coulomb_friction. | [`M3.stribeck`](#rung-m3-stribeck), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-stribeck_exponent"></a>`stribeck_exponent` | — | scalar | Shape exponent of the Stribeck curve, how sharply friction falls with speed; 2 when absent. | when stated: [`M3.stribeck`](#rung-m3-stribeck), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-friction_load_coefficient"></a>`friction_load_coefficient` | — | scalar | Extra output friction per N·m of load torque the part transmits: Fc + μ·abs(τ_load). | [`M3.load`](#rung-m3-load) |
-| <a id="param-sigma0"></a>`sigma0` | N·m/rad | scalar | LuGre bristle stiffness: output torque per radian of bristle deflection. | [`M3.lugre`](#rung-m3-lugre), [`M5.dcmotor`](#rung-m5-dcmotor) |
-| <a id="param-sigma1"></a>`sigma1` | N·m·s/rad | scalar | LuGre bristle damping: output torque per rad/s of bristle deflection rate. | [`M3.lugre`](#rung-m3-lugre), [`M5.dcmotor`](#rung-m5-dcmotor) |
-| <a id="param-friction_weakening"></a>`friction_weakening` | N·m·s/rad | scalar | How fast the static friction level falls with output speed, up to friction_weakening_limit. | [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-friction_weakening_limit"></a>`friction_weakening_limit` | rad/s | scalar | The output speed up to which the friction level keeps weakening. | [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-friction_capture"></a>`friction_capture` | N·m | scalar | The friction level that holds a slowed output until it has stayed slow for friction_capture_dwell. | [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-friction_capture_speed"></a>`friction_capture_speed` | rad/s | scalar | Below this output speed a joint counts as slow for capture. | [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-friction_capture_dwell"></a>`friction_capture_dwell` | s | scalar | How long a joint must stay slow before the static level returns. | [`M3.weakening_capture`](#rung-m3-weakening_capture), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-harmonics"></a>`harmonics` | N·m | list | Rotor-periodic torque harmonics at the output, a list of (rotor_harmonic, amplitude, phase): cogging and commutation ripple. | [`M4.ripple`](#rung-m4-ripple), [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual); when stated: [`M5.dcmotor`](#rung-m5-dcmotor) |
-| <a id="param-torsional_stiffness"></a>`torsional_stiffness` | N·m/rad | scalar | Drivetrain stiffness at the output with the rotor held: output torque per radian of twist. | [`M4.drivetrain`](#rung-m4-drivetrain), [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-thermal_resistance"></a>`thermal_resistance` | K/W | scalar | Winding-to-ambient thermal resistance: winding temperature rise per watt of copper loss. | [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual); when stated: [`M5.dcmotor`](#rung-m5-dcmotor) |
-| <a id="param-thermal_time_constant"></a>`thermal_time_constant` | s | scalar | Time constant of the winding temperature's first-order rise. | [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual); when stated: [`M5.dcmotor`](#rung-m5-dcmotor) |
-| <a id="param-friction_growth"></a>`friction_growth` | N·m/h | scalar | How fast the friction level grows per deployment hour (seals, grease, bearings); on a Stribeck curve breakaway and Coulomb grow together. | [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-backlash_wear"></a>`backlash_wear` | rad/(N·m·rev) | scalar | How fast backlash opens per torque-weighted output revolution (Archard). | [`M5.wear`](#rung-m5-wear), [`M6.residual`](#rung-m6-residual) |
+    ```python title="src/robot_models/actuators/servo/integrated_servo.py" linenums="22"
+    --8<-- "src/robot_models/actuators/servo/integrated_servo.py:22:35"
+    ```
+
+    ```python title="src/robot_models/actuators/servo/bldc/bldc_motor.py" linenums="37"
+    --8<-- "src/robot_models/actuators/servo/bldc/bldc_motor.py:37:88"
+    ```
 
 ## Aliases
 
@@ -336,9 +265,17 @@ physics in this package, so they raise `NotSteppable` rather than fake a step.
 
 ## M0.ideal — The ideal actuator: the stated inertia and ratio, no losses { #rung-m0-ideal }
 
-```text
-tau_r = 0; armature = output_inertia
-```
+=== "Equation"
+
+    ```text
+    tau_r = 0; armature = output_inertia
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/actuators/servo/ladder.py" linenums="181"
+    --8<-- "src/robot_models/actuators/servo/ladder.py:181:190"
+    ```
 
 - **Parameters**: 2
 - **Needs (new over its base)**: `output_inertia`, `gear_ratio`
@@ -355,10 +292,18 @@ tau_r = 0; armature = output_inertia
 
 *States every IntegratedServo field and needs none beyond M0 (robotparts' M1: required false).*
 
-```text
-tau_r = coulomb_friction·sign(v) + viscous_friction·v when stated; armature
-= output_inertia, or gear_ratio²·(rotor_inertia + gearbox_input_inertia)
-```
+=== "Equation"
+
+    ```text
+    tau_r = coulomb_friction·sign(v) + viscous_friction·v when stated; armature
+    = output_inertia, or gear_ratio²·(rotor_inertia + gearbox_input_inertia)
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/actuators/servo/ladder.py" linenums="191"
+    --8<-- "src/robot_models/actuators/servo/ladder.py:191:202"
+    ```
 
 - **Parameters**: 35 (2 needed + 33 when stated)
 - **Needs (new over its base)**: —
@@ -373,9 +318,17 @@ tau_r = coulomb_friction·sign(v) + viscous_friction·v when stated; armature
 
 ## M2.coulomb_viscous — Coulomb and viscous friction, fitted { #rung-m2-coulomb_viscous }
 
-```text
-tau_r = coulomb_friction·sign(v) + viscous_friction·v
-```
+=== "Equation"
+
+    ```text
+    tau_r = coulomb_friction·sign(v) + viscous_friction·v
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/actuators/servo/ladder.py" linenums="203"
+    --8<-- "src/robot_models/actuators/servo/ladder.py:203:212"
+    ```
 
 - **Parameters**: 35 (4 needed + 31 when stated)
 - **Needs (new over its base)**: `coulomb_friction`, `viscous_friction`
@@ -392,11 +345,19 @@ tau_r = coulomb_friction·sign(v) + viscous_friction·v
 
 Variants on rung M3: [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture).
 
-```text
-tau_r = (coulomb_friction + (breakaway_torque −
-coulomb_friction)·exp(−(|v|/stribeck_velocity)^stribeck_exponent))·sign(v) +
-viscous_friction·v
-```
+=== "Equation"
+
+    ```text
+    tau_r = (coulomb_friction + (breakaway_torque −
+    coulomb_friction)·exp(−(|v|/stribeck_velocity)^stribeck_exponent))·sign(v) +
+    viscous_friction·v
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/actuators/servo/ladder.py" linenums="213"
+    --8<-- "src/robot_models/actuators/servo/ladder.py:213:224"
+    ```
 
 - **Parameters**: 38 (6 needed + 32 when stated)
 - **Needs (new over its base)**: `breakaway_torque`, `stribeck_velocity`
@@ -413,10 +374,18 @@ viscous_friction·v
 
 Variants on rung M3: [`M3.stribeck`](#rung-m3-stribeck), [`M3.lugre`](#rung-m3-lugre), [`M3.weakening_capture`](#rung-m3-weakening_capture).
 
-```text
-tau_r = (coulomb_friction + friction_load_coefficient·|tau_load|)·sign(v) +
-viscous_friction·v
-```
+=== "Equation"
+
+    ```text
+    tau_r = (coulomb_friction + friction_load_coefficient·|tau_load|)·sign(v) +
+    viscous_friction·v
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/actuators/servo/ladder.py" linenums="225"
+    --8<-- "src/robot_models/actuators/servo/ladder.py:225:235"
+    ```
 
 - **Parameters**: 36 (5 needed + 31 when stated)
 - **Needs (new over its base)**: `friction_load_coefficient`
@@ -433,10 +402,18 @@ viscous_friction·v
 
 Variants on rung M3: [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.weakening_capture`](#rung-m3-weakening_capture).
 
-```text
-dz/dt = v − sigma0·|v|·z/g(v), g(v) the Stribeck level of M3.stribeck; tau_r
-= sigma0·z + sigma1·dz/dt + viscous_friction·v (LuGre's sigma2)
-```
+=== "Equation"
+
+    ```text
+    dz/dt = v − sigma0·|v|·z/g(v), g(v) the Stribeck level of M3.stribeck; tau_r
+    = sigma0·z + sigma1·dz/dt + viscous_friction·v (LuGre's sigma2)
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/actuators/servo/ladder.py" linenums="236"
+    --8<-- "src/robot_models/actuators/servo/ladder.py:236:247"
+    ```
 
 - **Parameters**: 40 (8 needed + 32 when stated)
 - **Needs (new over its base)**: `sigma0`, `sigma1`
@@ -454,12 +431,20 @@ dz/dt = v − sigma0·|v|·z/g(v), g(v) the Stribeck level of M3.stribeck; tau_r
 
 Variants on rung M3: [`M3.stribeck`](#rung-m3-stribeck), [`M3.load`](#rung-m3-load), [`M3.lugre`](#rung-m3-lugre).
 
-```text
-level(v) = breakaway_torque − friction_weakening·min(|v|,
-friction_weakening_limit) − (breakaway_torque − coulomb_friction)·(1 −
-exp(−(|v|/stribeck_velocity)²)); friction_capture holds below
-friction_capture_speed until friction_capture_dwell has passed
-```
+=== "Equation"
+
+    ```text
+    level(v) = breakaway_torque − friction_weakening·min(|v|,
+    friction_weakening_limit) − (breakaway_torque − coulomb_friction)·(1 −
+    exp(−(|v|/stribeck_velocity)²)); friction_capture holds below
+    friction_capture_speed until friction_capture_dwell has passed
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/actuators/servo/ladder.py" linenums="248"
+    --8<-- "src/robot_models/actuators/servo/ladder.py:248:269"
+    ```
 
 - **Parameters**: 43 (11 needed + 32 when stated)
 - **Needs (new over its base)**: `friction_weakening`, `friction_weakening_limit`, `friction_capture`, `friction_capture_speed`, `friction_capture_dwell`
@@ -475,10 +460,18 @@ friction_capture_speed until friction_capture_dwell has passed
 
 Variants on rung M4: [`M4.drivetrain`](#rung-m4-drivetrain).
 
-```text
-tau_r = Σ_k amplitude_k·sin(rotor_harmonic_k·gear_ratio·θ + phase_k) +
-coulomb_friction·sign(v) + viscous_friction·v
-```
+=== "Equation"
+
+    ```text
+    tau_r = Σ_k amplitude_k·sin(rotor_harmonic_k·gear_ratio·θ + phase_k) +
+    coulomb_friction·sign(v) + viscous_friction·v
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/actuators/servo/ladder.py" linenums="270"
+    --8<-- "src/robot_models/actuators/servo/ladder.py:270:280"
+    ```
 
 - **Parameters**: 36 (5 needed + 31 when stated)
 - **Needs (new over its base)**: `harmonics`
@@ -496,11 +489,19 @@ coulomb_friction·sign(v) + viscous_friction·v
 
 Variants on rung M4: [`M4.ripple`](#rung-m4-ripple).
 
-```text
-output_inertia·q̈ = tau_drive − tau_r; tau_r = level(v)·sign(v) +
-viscous_friction·v + the harmonics; the output across a backlash gap and
-torsional_stiffness; tau_drive from foc_controller M1.delay_loop
-```
+=== "Equation"
+
+    ```text
+    output_inertia·q̈ = tau_drive − tau_r; tau_r = level(v)·sign(v) +
+    viscous_friction·v + the harmonics; the output across a backlash gap and
+    torsional_stiffness; tau_drive from foc_controller M1.delay_loop
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/actuators/servo/ladder.py" linenums="281"
+    --8<-- "src/robot_models/actuators/servo/ladder.py:281:293"
+    ```
 
 - **Parameters**: 45 (14 needed + 31 when stated)
 - **Needs (new over its base)**: `harmonics`, `backlash`, `torsional_stiffness`
@@ -521,10 +522,18 @@ torsional_stiffness; tau_drive from foc_controller M1.delay_loop
 
 Variants on rung M5: [`M5.envelope`](#rung-m5-envelope), [`M5.wear`](#rung-m5-wear).
 
-```text
-MuJoCo's own: mjDYN_DCMOTOR (electrical dynamics), mjGAIN_DCMOTOR (K or
-K/R), mjBIAS_DCMOTOR (back-EMF, cogging, LuGre friction)
-```
+=== "Equation"
+
+    ```text
+    MuJoCo's own: mjDYN_DCMOTOR (electrical dynamics), mjGAIN_DCMOTOR (K or
+    K/R), mjBIAS_DCMOTOR (back-EMF, cogging, LuGre friction)
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/actuators/servo/ladder.py" linenums="294"
+    --8<-- "src/robot_models/actuators/servo/ladder.py:294:307"
+    ```
 
 - **Parameters**: 43 (10 needed + 33 when stated)
 - **Needs (new over its base)**: `kt`, `resistance_line_to_line`
@@ -543,13 +552,21 @@ K/R), mjBIAS_DCMOTOR (back-EMF, cogging, LuGre friction)
 
 Variants on rung M5: [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.wear`](#rung-m5-wear).
 
-```text
-kt_out = kt·gear_ratio, R = resistance_line_to_line/2 per phase: motoring
-torque ≤ kt_out·(voltage_available − |v|·kt_out/1.5)/R; any torque ≤
-kt_out·I_max (the deployment's current cap); winding rise ΔT over ambient:
-thermal_time_constant·dΔT/dt = thermal_resistance·1.5·i²R − ΔT (the three
-phases' copper loss, i the phase-current amplitude)
-```
+=== "Equation"
+
+    ```text
+    kt_out = kt·gear_ratio, R = resistance_line_to_line/2 per phase: motoring
+    torque ≤ kt_out·(voltage_available − |v|·kt_out/1.5)/R; any torque ≤
+    kt_out·I_max (the deployment's current cap); winding rise ΔT over ambient:
+    thermal_time_constant·dΔT/dt = thermal_resistance·1.5·i²R − ΔT (the three
+    phases' copper loss, i the phase-current amplitude)
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/actuators/servo/ladder.py" linenums="308"
+    --8<-- "src/robot_models/actuators/servo/ladder.py:308:325"
+    ```
 
 - **Parameters**: 47 (18 needed + 29 when stated)
 - **Needs (new over its base)**: `kt`, `resistance_line_to_line`, `thermal_resistance`, `thermal_time_constant`
@@ -567,10 +584,18 @@ phases' copper loss, i the phase-current amplitude)
 
 Variants on rung M5: [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-envelope).
 
-```text
-backlash(u) = backlash + backlash_wear·Σ|τ|·Δrev; breakaway_torque and
-coulomb_friction both grow by friction_growth·h (the Stribeck drop stays)
-```
+=== "Equation"
+
+    ```text
+    backlash(u) = backlash + backlash_wear·Σ|τ|·Δrev; breakaway_torque and
+    coulomb_friction both grow by friction_growth·h (the Stribeck drop stays)
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/actuators/servo/ladder.py" linenums="326"
+    --8<-- "src/robot_models/actuators/servo/ladder.py:326:343"
+    ```
 
 - **Parameters**: 49 (20 needed + 29 when stated)
 - **Needs (new over its base)**: `friction_growth`, `backlash_wear`
@@ -588,10 +613,18 @@ coulomb_friction both grow by friction_growth·h (the Stribeck drop stays)
 
 ## M6.residual — Grey-box residual on M5.wear { #rung-m6-residual }
 
-```text
-M5.wear + an MLP residual torque from 3 samples of position error, velocity
-and torque command
-```
+=== "Equation"
+
+    ```text
+    M5.wear + an MLP residual torque from 3 samples of position error, velocity
+    and torque command
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/actuators/servo/ladder.py" linenums="344"
+    --8<-- "src/robot_models/actuators/servo/ladder.py:344:353"
+    ```
 
 - **Parameters**: 49 (20 needed + 29 when stated; plus the residual's weights, not counted)
 - **Needs (new over its base)**: —
@@ -606,9 +639,17 @@ and torque command
 
 ## M7.learned — Black-box network { #rung-m7-learned }
 
-```text
-an MLP over 3 samples of position error and velocity → output torque
-```
+=== "Equation"
+
+    ```text
+    an MLP over 3 samples of position error and velocity → output torque
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/actuators/servo/ladder.py" linenums="354"
+    --8<-- "src/robot_models/actuators/servo/ladder.py:354:362"
+    ```
 
 - **Parameters**: 0 (named; the net's weights are not counted)
 - **Needs (new over its base)**: —

@@ -14,48 +14,29 @@ Projects the notes below name, and what they are: [sim2real](../index.md#name-si
 
 # Parameters
 
-`rigid_body_chain` has no datasheet class yet, so its stock parameters are its ladder's vocabulary, shown the same way. Source: [`src/robot_models/arms/rigid_body_chain/ladder.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/arms/rigid_body_chain/ladder.py).
+`rigid_body_chain` has no datasheet class yet, so its stock parameters are its ladder's vocabulary. The Source tab shows its definitions in [`src/robot_models/arms/rigid_body_chain/ladder.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/arms/rigid_body_chain/ladder.py) as written.
 
-```python
-# rigid_body_chain has no datasheet class yet: its parameters are its ladder's vocabulary,
-# robot_models.ladder.ladders()["rigid_body_chain"].vocabulary, one line each:
-# name: Python type  # [SI unit] meaning
+=== "Table"
 
-link_geometry: list[float]  # [m, rad] (per joint) The chain's nominal joint
-#   axes and link frames, as a URDF, a DH table or a CAD export states them.
-joint_position_limits: list[float]  # [rad] (per joint) Each joint's (lower,
-#   upper) position limit: where its hard stops or travel end.
-joint_zero_offsets: list[float]  # [rad] (per joint) Each joint's offset
-#   between its encoder zero and its kinematic zero.
-dh_errors: list[float]  # [m, rad] (per joint) Errors of the chain's DH
-#   parameters from their nominal values.
-link_inertials: list[float]  # [kg, m, kg·m²] (per link) Each link's mass,
-#   centre of mass and inertia tensor.
-closure_tolerance: float  # [m] How far a closed chain's loop may stay open
-#   at its closure joint.
-joint_zero_drift: float  # [rad/√h] How fast the joint zero offsets drift
-#   with the square root of vibration hours.
-joint_compliance: list[float]  # [rad/(N·m)] (per joint) Each joint's
-#   deflection per N·m it carries.
-compliance_wear: float  # [rad/(N·m)/(N·m·rev)] How fast joint_compliance
-#   grows per torque-weighted joint revolution (Archard).
-```
+    Every parameter the ladder holds, by the model that first reads it, with every model that reads it, and the line that defines it. — as a unit: dimensionless (a ratio or a count).
 
-## Vocabulary
+    | name | SI unit | shape | meaning | read by models | source |
+    | --- | --- | --- | --- | --- | --- |
+    | <a id="param-link_geometry"></a>`link_geometry` | m, rad | per joint | The chain's nominal joint axes and link frames, as a URDF, a DH table or a CAD export states them. | [`M0.nominal`](#rung-m0-nominal), [`M1.zero_offsets`](#rung-m1-zero_offsets), [`M2.geometric`](#rung-m2-geometric), [`M2.inertial`](#rung-m2-inertial), [`M2.wear`](#rung-m2-wear), [`M3.compliance`](#rung-m3-compliance), [`M3.wear`](#rung-m3-wear), [`M6.residual`](#rung-m6-residual), [`M6.inertial_residual`](#rung-m6-inertial_residual) | [L27](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/arms/rigid_body_chain/ladder.py#L27) |
+    | <a id="param-joint_position_limits"></a>`joint_position_limits` | rad | per joint | Each joint's (lower, upper) position limit: where its hard stops or travel end. | when stated: [`M0.nominal`](#rung-m0-nominal), [`M1.zero_offsets`](#rung-m1-zero_offsets), [`M2.geometric`](#rung-m2-geometric), [`M2.inertial`](#rung-m2-inertial), [`M2.wear`](#rung-m2-wear), [`M3.compliance`](#rung-m3-compliance), [`M3.wear`](#rung-m3-wear), [`M6.residual`](#rung-m6-residual), [`M6.inertial_residual`](#rung-m6-inertial_residual) | [L35](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/arms/rigid_body_chain/ladder.py#L35) |
+    | <a id="param-joint_zero_offsets"></a>`joint_zero_offsets` | rad | per joint | Each joint's offset between its encoder zero and its kinematic zero. | [`M1.zero_offsets`](#rung-m1-zero_offsets), [`M2.geometric`](#rung-m2-geometric), [`M2.inertial`](#rung-m2-inertial), [`M2.wear`](#rung-m2-wear), [`M3.compliance`](#rung-m3-compliance), [`M3.wear`](#rung-m3-wear), [`M6.residual`](#rung-m6-residual), [`M6.inertial_residual`](#rung-m6-inertial_residual) | [L42](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/arms/rigid_body_chain/ladder.py#L42) |
+    | <a id="param-dh_errors"></a>`dh_errors` | m, rad | per joint | Errors of the chain's DH parameters from their nominal values. | [`M2.geometric`](#rung-m2-geometric), [`M3.compliance`](#rung-m3-compliance), [`M3.wear`](#rung-m3-wear), [`M6.residual`](#rung-m6-residual) | [L49](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/arms/rigid_body_chain/ladder.py#L49) |
+    | <a id="param-link_inertials"></a>`link_inertials` | kg, m, kg·m² | per link | Each link's mass, centre of mass and inertia tensor. | [`M2.inertial`](#rung-m2-inertial), [`M2.wear`](#rung-m2-wear), [`M3.compliance`](#rung-m3-compliance), [`M3.wear`](#rung-m3-wear), [`M6.residual`](#rung-m6-residual), [`M6.inertial_residual`](#rung-m6-inertial_residual) | [L56](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/arms/rigid_body_chain/ladder.py#L56) |
+    | <a id="param-closure_tolerance"></a>`closure_tolerance` | m | scalar | How far a closed chain's loop may stay open at its closure joint. | [`M2.inertial`](#rung-m2-inertial), [`M2.wear`](#rung-m2-wear), [`M6.inertial_residual`](#rung-m6-inertial_residual) | [L62](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/arms/rigid_body_chain/ladder.py#L62) |
+    | <a id="param-joint_zero_drift"></a>`joint_zero_drift` | rad/√h | scalar | How fast the joint zero offsets drift with the square root of vibration hours. | [`M2.wear`](#rung-m2-wear), [`M6.inertial_residual`](#rung-m6-inertial_residual) | [L68](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/arms/rigid_body_chain/ladder.py#L68) |
+    | <a id="param-joint_compliance"></a>`joint_compliance` | rad/(N·m) | per joint | Each joint's deflection per N·m it carries. | [`M3.compliance`](#rung-m3-compliance), [`M3.wear`](#rung-m3-wear), [`M6.residual`](#rung-m6-residual) | [L74](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/arms/rigid_body_chain/ladder.py#L74) |
+    | <a id="param-compliance_wear"></a>`compliance_wear` | rad/(N·m)/(N·m·rev) | scalar | How fast joint_compliance grows per torque-weighted joint revolution (Archard). | [`M3.wear`](#rung-m3-wear), [`M6.residual`](#rung-m6-residual) | [L81](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/arms/rigid_body_chain/ladder.py#L81) |
 
-Every parameter the ladder holds, by the model that first reads it, with every model that reads it. — as a unit: dimensionless (a ratio or a count).
+=== "Source"
 
-| name | SI unit | shape | meaning | read by models |
-| --- | --- | --- | --- | --- |
-| <a id="param-link_geometry"></a>`link_geometry` | m, rad | per joint | The chain's nominal joint axes and link frames, as a URDF, a DH table or a CAD export states them. | [`M0.nominal`](#rung-m0-nominal), [`M1.zero_offsets`](#rung-m1-zero_offsets), [`M2.geometric`](#rung-m2-geometric), [`M2.inertial`](#rung-m2-inertial), [`M2.wear`](#rung-m2-wear), [`M3.compliance`](#rung-m3-compliance), [`M3.wear`](#rung-m3-wear), [`M6.residual`](#rung-m6-residual), [`M6.inertial_residual`](#rung-m6-inertial_residual) |
-| <a id="param-joint_position_limits"></a>`joint_position_limits` | rad | per joint | Each joint's (lower, upper) position limit: where its hard stops or travel end. | when stated: [`M0.nominal`](#rung-m0-nominal), [`M1.zero_offsets`](#rung-m1-zero_offsets), [`M2.geometric`](#rung-m2-geometric), [`M2.inertial`](#rung-m2-inertial), [`M2.wear`](#rung-m2-wear), [`M3.compliance`](#rung-m3-compliance), [`M3.wear`](#rung-m3-wear), [`M6.residual`](#rung-m6-residual), [`M6.inertial_residual`](#rung-m6-inertial_residual) |
-| <a id="param-joint_zero_offsets"></a>`joint_zero_offsets` | rad | per joint | Each joint's offset between its encoder zero and its kinematic zero. | [`M1.zero_offsets`](#rung-m1-zero_offsets), [`M2.geometric`](#rung-m2-geometric), [`M2.inertial`](#rung-m2-inertial), [`M2.wear`](#rung-m2-wear), [`M3.compliance`](#rung-m3-compliance), [`M3.wear`](#rung-m3-wear), [`M6.residual`](#rung-m6-residual), [`M6.inertial_residual`](#rung-m6-inertial_residual) |
-| <a id="param-dh_errors"></a>`dh_errors` | m, rad | per joint | Errors of the chain's DH parameters from their nominal values. | [`M2.geometric`](#rung-m2-geometric), [`M3.compliance`](#rung-m3-compliance), [`M3.wear`](#rung-m3-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-link_inertials"></a>`link_inertials` | kg, m, kg·m² | per link | Each link's mass, centre of mass and inertia tensor. | [`M2.inertial`](#rung-m2-inertial), [`M2.wear`](#rung-m2-wear), [`M3.compliance`](#rung-m3-compliance), [`M3.wear`](#rung-m3-wear), [`M6.residual`](#rung-m6-residual), [`M6.inertial_residual`](#rung-m6-inertial_residual) |
-| <a id="param-closure_tolerance"></a>`closure_tolerance` | m | scalar | How far a closed chain's loop may stay open at its closure joint. | [`M2.inertial`](#rung-m2-inertial), [`M2.wear`](#rung-m2-wear), [`M6.inertial_residual`](#rung-m6-inertial_residual) |
-| <a id="param-joint_zero_drift"></a>`joint_zero_drift` | rad/√h | scalar | How fast the joint zero offsets drift with the square root of vibration hours. | [`M2.wear`](#rung-m2-wear), [`M6.inertial_residual`](#rung-m6-inertial_residual) |
-| <a id="param-joint_compliance"></a>`joint_compliance` | rad/(N·m) | per joint | Each joint's deflection per N·m it carries. | [`M3.compliance`](#rung-m3-compliance), [`M3.wear`](#rung-m3-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-compliance_wear"></a>`compliance_wear` | rad/(N·m)/(N·m·rev) | scalar | How fast joint_compliance grows per torque-weighted joint revolution (Archard). | [`M3.wear`](#rung-m3-wear), [`M6.residual`](#rung-m6-residual) |
+    ```python title="src/robot_models/arms/rigid_body_chain/ladder.py" linenums="27"
+    --8<-- "src/robot_models/arms/rigid_body_chain/ladder.py:27:85"
+    ```
 
 ## Aliases
 
@@ -150,9 +131,17 @@ The ladder forks after M1.zero_offsets into two branches that both fall back on 
 
 ## M0.nominal — Nominal kinematics { #rung-m0-nominal }
 
-```text
-tool = FK(q; link_geometry)
-```
+=== "Equation"
+
+    ```text
+    tool = FK(q; link_geometry)
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/arms/rigid_body_chain/ladder.py" linenums="95"
+    --8<-- "src/robot_models/arms/rigid_body_chain/ladder.py:95:106"
+    ```
 
 - **Parameters**: 2 (1 needed + 1 when stated)
 - **Needs (new over its base)**: `link_geometry`
@@ -166,9 +155,17 @@ tool = FK(q; link_geometry)
 
 ## M1.zero_offsets — Joint zero offsets { #rung-m1-zero_offsets }
 
-```text
-tool = FK(q + joint_zero_offsets; link_geometry)
-```
+=== "Equation"
+
+    ```text
+    tool = FK(q + joint_zero_offsets; link_geometry)
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/arms/rigid_body_chain/ladder.py" linenums="107"
+    --8<-- "src/robot_models/arms/rigid_body_chain/ladder.py:107:115"
+    ```
 
 - **Parameters**: 3 (2 needed + 1 when stated)
 - **Needs (new over its base)**: `joint_zero_offsets`
@@ -185,9 +182,17 @@ tool = FK(q + joint_zero_offsets; link_geometry)
 
 Variants on rung M2: [`M2.inertial`](#rung-m2-inertial), [`M2.wear`](#rung-m2-wear).
 
-```text
-tool = FK(q + joint_zero_offsets; link_geometry + dh_errors)
-```
+=== "Equation"
+
+    ```text
+    tool = FK(q + joint_zero_offsets; link_geometry + dh_errors)
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/arms/rigid_body_chain/ladder.py" linenums="117"
+    --8<-- "src/robot_models/arms/rigid_body_chain/ladder.py:117:126"
+    ```
 
 - **Parameters**: 4 (3 needed + 1 when stated)
 - **Needs (new over its base)**: `dh_errors`
@@ -206,11 +211,19 @@ tool = FK(q + joint_zero_offsets; link_geometry + dh_errors)
 
 Variants on rung M2: [`M2.geometric`](#rung-m2-geometric), [`M2.wear`](#rung-m2-wear).
 
-```text
-tool = FK(q + joint_zero_offsets; link_geometry); dynamics from
-link_inertials with each joint's own type; a closed loop may stay open by
-closure_tolerance
-```
+=== "Equation"
+
+    ```text
+    tool = FK(q + joint_zero_offsets; link_geometry); dynamics from
+    link_inertials with each joint's own type; a closed loop may stay open by
+    closure_tolerance
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/arms/rigid_body_chain/ladder.py" linenums="130"
+    --8<-- "src/robot_models/arms/rigid_body_chain/ladder.py:130:141"
+    ```
 
 - **Parameters**: 5 (4 needed + 1 when stated)
 - **Needs (new over its base)**: `link_inertials`, `closure_tolerance`
@@ -227,9 +240,17 @@ closure_tolerance
 
 Variants on rung M2: [`M2.geometric`](#rung-m2-geometric), [`M2.inertial`](#rung-m2-inertial).
 
-```text
-joint_zero_offsets(h) = joint_zero_offsets + joint_zero_drift·√h
-```
+=== "Equation"
+
+    ```text
+    joint_zero_offsets(h) = joint_zero_offsets + joint_zero_drift·√h
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/arms/rigid_body_chain/ladder.py" linenums="142"
+    --8<-- "src/robot_models/arms/rigid_body_chain/ladder.py:142:154"
+    ```
 
 - **Parameters**: 6 (5 needed + 1 when stated)
 - **Needs (new over its base)**: `joint_zero_drift`
@@ -246,10 +267,18 @@ joint_zero_offsets(h) = joint_zero_offsets + joint_zero_drift·√h
 
 Variants on rung M3: [`M3.wear`](#rung-m3-wear).
 
-```text
-tool = FK(q + joint_zero_offsets + joint_compliance·τ; link_geometry +
-dh_errors); τ from link_inertials, each joint its own type
-```
+=== "Equation"
+
+    ```text
+    tool = FK(q + joint_zero_offsets + joint_compliance·τ; link_geometry +
+    dh_errors); τ from link_inertials, each joint its own type
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/arms/rigid_body_chain/ladder.py" linenums="156"
+    --8<-- "src/robot_models/arms/rigid_body_chain/ladder.py:156:165"
+    ```
 
 - **Parameters**: 6 (5 needed + 1 when stated)
 - **Needs (new over its base)**: `joint_compliance`, `link_inertials`
@@ -267,9 +296,17 @@ dh_errors); τ from link_inertials, each joint its own type
 
 Variants on rung M3: [`M3.compliance`](#rung-m3-compliance).
 
-```text
-joint_compliance(u) = joint_compliance + compliance_wear·Σ|τ|·Δrev
-```
+=== "Equation"
+
+    ```text
+    joint_compliance(u) = joint_compliance + compliance_wear·Σ|τ|·Δrev
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/arms/rigid_body_chain/ladder.py" linenums="166"
+    --8<-- "src/robot_models/arms/rigid_body_chain/ladder.py:166:178"
+    ```
 
 - **Parameters**: 7 (6 needed + 1 when stated)
 - **Needs (new over its base)**: `compliance_wear`
@@ -286,11 +323,19 @@ joint_compliance(u) = joint_compliance + compliance_wear·Σ|τ|·Δrev
 
 Variants on rung M6: [`M6.inertial_residual`](#rung-m6-inertial_residual).
 
-```text
-M3.wear + an MLP residual of joint torques from 3 samples of each joint's
-error, speed and torque, added to M3.compliance's τ, so it moves the tool
-through the compliance
-```
+=== "Equation"
+
+    ```text
+    M3.wear + an MLP residual of joint torques from 3 samples of each joint's
+    error, speed and torque, added to M3.compliance's τ, so it moves the tool
+    through the compliance
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/arms/rigid_body_chain/ladder.py" linenums="180"
+    --8<-- "src/robot_models/arms/rigid_body_chain/ladder.py:180:191"
+    ```
 
 - **Parameters**: 7 (6 needed + 1 when stated; plus the residual's weights, not counted)
 - **Needs (new over its base)**: —
@@ -308,10 +353,18 @@ through the compliance
 
 Variants on rung M6: [`M6.residual`](#rung-m6-residual).
 
-```text
-M2.wear + an MLP residual of joint torques from 3 samples of each joint's
-error, speed and torque
-```
+=== "Equation"
+
+    ```text
+    M2.wear + an MLP residual of joint torques from 3 samples of each joint's
+    error, speed and torque
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/arms/rigid_body_chain/ladder.py" linenums="192"
+    --8<-- "src/robot_models/arms/rigid_body_chain/ladder.py:192:201"
+    ```
 
 - **Parameters**: 6 (5 needed + 1 when stated; plus the residual's weights, not counted)
 - **Needs (new over its base)**: —
@@ -325,9 +378,17 @@ error, speed and torque
 
 ## M7.learned — Black-box network { #rung-m7-learned }
 
-```text
-an MLP over 3 samples of each joint's error and speed → joint torques
-```
+=== "Equation"
+
+    ```text
+    an MLP over 3 samples of each joint's error and speed → joint torques
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/arms/rigid_body_chain/ladder.py" linenums="202"
+    --8<-- "src/robot_models/arms/rigid_body_chain/ladder.py:202:210"
+    ```
 
 - **Parameters**: 0 (named; the net's weights are not counted)
 - **Needs (new over its base)**: —

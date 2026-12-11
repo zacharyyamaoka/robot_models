@@ -14,42 +14,27 @@ Projects the notes below name, and what they are: [sim2real](../index.md#name-si
 
 # Parameters
 
-`depth_camera` has no datasheet class yet, so its stock parameters are its ladder's vocabulary, shown the same way. Source: [`src/robot_models/sensors/rgbd/ladder.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/rgbd/ladder.py).
+`depth_camera` has no datasheet class yet, so its stock parameters are its ladder's vocabulary. The Source tab shows its definitions in [`src/robot_models/sensors/rgbd/ladder.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/rgbd/ladder.py) as written.
 
-```python
-# depth_camera has no datasheet class yet: its parameters are its ladder's vocabulary,
-# robot_models.ladder.ladders()["depth_camera"].vocabulary, one line each:
-# name: Python type  # [SI unit] meaning
+=== "Table"
 
-stereo_focal_length: float  # [px] The stereo imagers' rectified focal
-#   length (on a typical unit the IR pair): the f of triangulation, not the
-#   colour camera's.
-baseline: float  # [m] Distance between the stereo pair's optical centres.
-depth_scale: float  # [m] Metres per unit of the depth image.
-depth_to_color: Pose  # [m, rad] (pose) The depth frame's pose in the colour
-#   camera's frame.
-subpixel_sigma: float  # [px] Standard deviation of the disparity: the
-#   stereo matcher's subpixel noise.
-depth_bias_coeffs: list[float]  # [m] Coefficients of a depth bias that
-#   grows with depth and varies across the image.
-depth_to_color_drift: float  # [m/√h] How fast depth_to_color's translation
-#   drifts with the square root of vibration hours; no source states a
-#   rotation rate.
-```
+    Every parameter the ladder holds, by the model that first reads it, with every model that reads it, and the line that defines it. — as a unit: dimensionless (a ratio or a count).
 
-## Vocabulary
+    | name | SI unit | shape | meaning | read by models | source |
+    | --- | --- | --- | --- | --- | --- |
+    | <a id="param-stereo_focal_length"></a>`stereo_focal_length` | px | scalar | The stereo imagers' rectified focal length (on a typical unit the IR pair): the f of triangulation, not the colour camera's. | [`M0.stereo`](#rung-m0-stereo), [`M1.disparity_noise`](#rung-m1-disparity_noise), [`M2.depth_bias`](#rung-m2-depth_bias), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) | [L23](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/rgbd/ladder.py#L23) |
+    | <a id="param-baseline"></a>`baseline` | m | scalar | Distance between the stereo pair's optical centres. | [`M0.stereo`](#rung-m0-stereo), [`M1.disparity_noise`](#rung-m1-disparity_noise), [`M2.depth_bias`](#rung-m2-depth_bias), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) | [L28](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/rgbd/ladder.py#L28) |
+    | <a id="param-depth_scale"></a>`depth_scale` | m | scalar | Metres per unit of the depth image. | [`M0.stereo`](#rung-m0-stereo), [`M1.disparity_noise`](#rung-m1-disparity_noise), [`M2.depth_bias`](#rung-m2-depth_bias), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) | [L32](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/rgbd/ladder.py#L32) |
+    | <a id="param-depth_to_color"></a>`depth_to_color` | m, rad | pose | The depth frame's pose in the colour camera's frame. | [`M0.stereo`](#rung-m0-stereo), [`M1.disparity_noise`](#rung-m1-disparity_noise), [`M2.depth_bias`](#rung-m2-depth_bias), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) | [L36](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/rgbd/ladder.py#L36) |
+    | <a id="param-subpixel_sigma"></a>`subpixel_sigma` | px | scalar | Standard deviation of the disparity: the stereo matcher's subpixel noise. | [`M1.disparity_noise`](#rung-m1-disparity_noise), [`M2.depth_bias`](#rung-m2-depth_bias), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) | [L42](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/rgbd/ladder.py#L42) |
+    | <a id="param-depth_bias_coeffs"></a>`depth_bias_coeffs` | m | list | Coefficients of a depth bias that grows with depth and varies across the image. | [`M2.depth_bias`](#rung-m2-depth_bias), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) | [L48](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/rgbd/ladder.py#L48) |
+    | <a id="param-depth_to_color_drift"></a>`depth_to_color_drift` | m/√h | scalar | How fast depth_to_color's translation drifts with the square root of vibration hours; no source states a rotation rate. | [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) | [L54](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/sensors/rgbd/ladder.py#L54) |
 
-Every parameter the ladder holds, by the model that first reads it, with every model that reads it. — as a unit: dimensionless (a ratio or a count).
+=== "Source"
 
-| name | SI unit | shape | meaning | read by models |
-| --- | --- | --- | --- | --- |
-| <a id="param-stereo_focal_length"></a>`stereo_focal_length` | px | scalar | The stereo imagers' rectified focal length (on a typical unit the IR pair): the f of triangulation, not the colour camera's. | [`M0.stereo`](#rung-m0-stereo), [`M1.disparity_noise`](#rung-m1-disparity_noise), [`M2.depth_bias`](#rung-m2-depth_bias), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-baseline"></a>`baseline` | m | scalar | Distance between the stereo pair's optical centres. | [`M0.stereo`](#rung-m0-stereo), [`M1.disparity_noise`](#rung-m1-disparity_noise), [`M2.depth_bias`](#rung-m2-depth_bias), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-depth_scale"></a>`depth_scale` | m | scalar | Metres per unit of the depth image. | [`M0.stereo`](#rung-m0-stereo), [`M1.disparity_noise`](#rung-m1-disparity_noise), [`M2.depth_bias`](#rung-m2-depth_bias), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-depth_to_color"></a>`depth_to_color` | m, rad | pose | The depth frame's pose in the colour camera's frame. | [`M0.stereo`](#rung-m0-stereo), [`M1.disparity_noise`](#rung-m1-disparity_noise), [`M2.depth_bias`](#rung-m2-depth_bias), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-subpixel_sigma"></a>`subpixel_sigma` | px | scalar | Standard deviation of the disparity: the stereo matcher's subpixel noise. | [`M1.disparity_noise`](#rung-m1-disparity_noise), [`M2.depth_bias`](#rung-m2-depth_bias), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-depth_bias_coeffs"></a>`depth_bias_coeffs` | m | list | Coefficients of a depth bias that grows with depth and varies across the image. | [`M2.depth_bias`](#rung-m2-depth_bias), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-depth_to_color_drift"></a>`depth_to_color_drift` | m/√h | scalar | How fast depth_to_color's translation drifts with the square root of vibration hours; no source states a rotation rate. | [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) |
+    ```python title="src/robot_models/sensors/rgbd/ladder.py" linenums="23"
+    --8<-- "src/robot_models/sensors/rgbd/ladder.py:23:58"
+    ```
 
 ## Aliases
 
@@ -120,9 +105,17 @@ transform. sim2real's `camera_rgbd` card maps one to one onto all five models (P
 
 ## M0.stereo — Ideal stereo { #rung-m0-stereo }
 
-```text
-z = stereo_focal_length·baseline/d, d the disparity, scaled by depth_scale
-```
+=== "Equation"
+
+    ```text
+    z = stereo_focal_length·baseline/d, d the disparity, scaled by depth_scale
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/sensors/rgbd/ladder.py" linenums="62"
+    --8<-- "src/robot_models/sensors/rgbd/ladder.py:62:67"
+    ```
 
 - **Parameters**: 4
 - **Needs (new over its base)**: `stereo_focal_length`, `baseline`, `depth_scale`, `depth_to_color`
@@ -135,9 +128,17 @@ z = stereo_focal_length·baseline/d, d the disparity, scaled by depth_scale
 
 ## M1.disparity_noise — Disparity noise { #rung-m1-disparity_noise }
 
-```text
-σ_z = z²·subpixel_sigma/(stereo_focal_length·baseline)
-```
+=== "Equation"
+
+    ```text
+    σ_z = z²·subpixel_sigma/(stereo_focal_length·baseline)
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/sensors/rgbd/ladder.py" linenums="68"
+    --8<-- "src/robot_models/sensors/rgbd/ladder.py:68:73"
+    ```
 
 - **Parameters**: 5
 - **Needs (new over its base)**: `subpixel_sigma`
@@ -152,9 +153,17 @@ z = stereo_focal_length·baseline/d, d the disparity, scaled by depth_scale
 
 Variants on rung M2: [`M2.wear`](#rung-m2-wear).
 
-```text
-z_true = z + b(u, v, z), b from depth_bias_coeffs
-```
+=== "Equation"
+
+    ```text
+    z_true = z + b(u, v, z), b from depth_bias_coeffs
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/sensors/rgbd/ladder.py" linenums="74"
+    --8<-- "src/robot_models/sensors/rgbd/ladder.py:74:79"
+    ```
 
 - **Parameters**: 6
 - **Needs (new over its base)**: `depth_bias_coeffs`
@@ -169,10 +178,18 @@ z_true = z + b(u, v, z), b from depth_bias_coeffs
 
 Variants on rung M2: [`M2.depth_bias`](#rung-m2-depth_bias).
 
-```text
-translation offset(h) = e + depth_to_color_drift·√h, e the depth_to_color
-translation
-```
+=== "Equation"
+
+    ```text
+    translation offset(h) = e + depth_to_color_drift·√h, e the depth_to_color
+    translation
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/sensors/rgbd/ladder.py" linenums="80"
+    --8<-- "src/robot_models/sensors/rgbd/ladder.py:80:89"
+    ```
 
 - **Parameters**: 7
 - **Needs (new over its base)**: `depth_to_color_drift`
@@ -187,9 +204,17 @@ translation
 
 ## M6.residual — Grey-box residual on M2.wear { #rung-m6-residual }
 
-```text
-M2.wear + a B-spline grid of depth corrections over (u, v, measured depth)
-```
+=== "Equation"
+
+    ```text
+    M2.wear + a B-spline grid of depth corrections over (u, v, measured depth)
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/sensors/rgbd/ladder.py" linenums="90"
+    --8<-- "src/robot_models/sensors/rgbd/ladder.py:90:94"
+    ```
 
 - **Parameters**: 7 (plus the residual's weights, not counted)
 - **Needs (new over its base)**: —

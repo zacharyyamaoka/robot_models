@@ -15,7 +15,7 @@ theme:
   # headings unless something came before it. docs/overrides/partials/toc.html keeps every H1 when a page has more than
   # one, so the page can open on # Parameters.
   custom_dir: docs/overrides
-  features: [navigation.tabs, navigation.sections, navigation.top, navigation.indexes, content.code.copy, search.suggest]
+  features: [navigation.tabs, navigation.sections, navigation.top, navigation.indexes, content.code.copy, content.tabs.link, search.suggest]
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
@@ -94,6 +94,10 @@ markdown_extensions:
           class: mermaid
           format: !!python/name:pymdownx.superfences.fence_code_format
   - pymdownx.tilde
+  # WHY tabbed + content.tabs.link (Zach 2026-12-10, reports/source-views-2026-12-10.html): a block's rendered view and
+  # its real source sit in Table | Source tabs; picking Source once flips every block on every page, remembered.
+  - pymdownx.tabbed:
+      alternate_style: true
   # WHY: the burger diagram is written once, in explanation/system.md between its snippet markers, and included where
   # else it is shown (--8<-- "docs/explanation/system.md:burger", the home page). Paths are read from the repository
   # root, where mkdocs runs.

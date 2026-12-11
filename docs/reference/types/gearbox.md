@@ -14,55 +14,37 @@ Projects the notes below name, and what they are: [MuJoCo](../index.md#name-mujo
 
 # Parameters
 
-The stock dataclass: `robot_models.actuators.servo.gearbox.gearbox.Gearbox`, one SI number per field, None when a part's datasheet states none. Its fields are what model `M1.datasheet` reads when stated. Source: [`src/robot_models/actuators/servo/gearbox/gearbox.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/gearbox/gearbox.py).
+The stock dataclass: `robot_models.actuators.servo.gearbox.gearbox.Gearbox`, one SI number per field, None when a part's datasheet states none. Its fields are what model `M1.datasheet` reads when stated. The Source tab shows [`src/robot_models/actuators/servo/gearbox/gearbox.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/gearbox/gearbox.py) as written.
 
-```python
-@dataclass(frozen=True)
-class Gearbox(PartParameters):
-    """A reducer's parameters. Torques at its output."""
+=== "Table"
 
-    gear_ratio: float | None = None  # [-] Input turns per output turn, > 0.
-    rated_torque: float | None = None  # [N·m] Continuous torque at the
-    #   output.
-    peak_torque: float | None = None  # [N·m] Peak torque at the output.
-    backlash: float | None = None  # [rad] Backlash at the output.
-    efficiency: float | None = None  # [-] Power out over power in, at the
-    #   source's operating point.
-    gearbox_input_inertia: float | None = None  # [kg·m²] Inertia referred
-    #   to the input shaft.
-    mass: float | None = None  # [kg] Mass as sold.
-    outer_diameter: float | None = None  # [m] Largest diameter of a round
-    #   housing.
-    axial_length: float | None = None  # [m] Overall length along the axis.
-    max_axial_load: float | None = None  # [N] Largest axial load on the
-    #   output (catalogue name).
-    max_radial_load: float | None = None  # [N] Largest radial load on the
-    #   output (catalogue name).
-```
+    Every parameter the ladder holds, by the model that first reads it, with every model that reads it, and the line that defines it. — as a unit: dimensionless (a ratio or a count).
 
-## Vocabulary
+    | name | SI unit | shape | meaning | read by models | source |
+    | --- | --- | --- | --- | --- | --- |
+    | <a id="param-gear_ratio"></a>`gear_ratio` | — | scalar | Input turns per output turn, > 0. | [`M0.ideal`](#rung-m0-ideal), [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.load`](#rung-m3-load), [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) | [L20](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/gearbox/gearbox.py#L20) |
+    | <a id="param-gearbox_input_inertia"></a>`gearbox_input_inertia` | kg·m² | scalar | Inertia referred to the input shaft. | [`M0.ideal`](#rung-m0-ideal), [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.load`](#rung-m3-load), [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) | [L26](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/gearbox/gearbox.py#L26) |
+    | <a id="param-rated_torque"></a>`rated_torque` | N·m | scalar | Continuous torque at the output. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.load`](#rung-m3-load), [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) | [L21](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/gearbox/gearbox.py#L21) |
+    | <a id="param-peak_torque"></a>`peak_torque` | N·m | scalar | Peak torque at the output. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.load`](#rung-m3-load), [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) | [L22](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/gearbox/gearbox.py#L22) |
+    | <a id="param-backlash"></a>`backlash` | rad | scalar | Backlash at the output. | [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual); when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.load`](#rung-m3-load) | [L23](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/gearbox/gearbox.py#L23) |
+    | <a id="param-efficiency"></a>`efficiency` | — | scalar | Power out over power in, at the source's operating point. | [`M3.load`](#rung-m3-load), [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual); when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous) | [L24](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/gearbox/gearbox.py#L24) |
+    | <a id="param-mass"></a>`mass` | kg | scalar | Mass as sold. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.load`](#rung-m3-load), [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) | [L27](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/gearbox/gearbox.py#L27) |
+    | <a id="param-outer_diameter"></a>`outer_diameter` | m | scalar | Largest diameter of a round housing. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.load`](#rung-m3-load), [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) | [L28](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/gearbox/gearbox.py#L28) |
+    | <a id="param-axial_length"></a>`axial_length` | m | scalar | Overall length along the axis. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.load`](#rung-m3-load), [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) | [L29](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/gearbox/gearbox.py#L29) |
+    | <a id="param-max_axial_load"></a>`max_axial_load` | N | scalar | Largest axial load on the output (catalogue name). | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.load`](#rung-m3-load), [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) | [L30](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/gearbox/gearbox.py#L30) |
+    | <a id="param-max_radial_load"></a>`max_radial_load` | N | scalar | Largest radial load on the output (catalogue name). | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.load`](#rung-m3-load), [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) | [L31](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/gearbox/gearbox.py#L31) |
+    | <a id="param-coulomb_friction"></a>`coulomb_friction` | N·m | scalar | Coulomb friction torque at the output: the constant torque that opposes motion. | [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.load`](#rung-m3-load), [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) | [L28](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/gearbox/ladder.py#L28) |
+    | <a id="param-viscous_friction"></a>`viscous_friction` | N·m·s/rad | scalar | Viscous friction coefficient at the output. | [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.load`](#rung-m3-load), [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) | [L33](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/gearbox/ladder.py#L33) |
+    | <a id="param-friction_load_coefficient"></a>`friction_load_coefficient` | — | scalar | Extra output friction per N·m of load torque the part transmits: Fc + μ·abs(τ_load). | when stated: [`M3.load`](#rung-m3-load), [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) | [L42](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/gearbox/ladder.py#L42) |
+    | <a id="param-output_friction_fraction"></a>`output_friction_fraction` | — | scalar | The share of the reducer's friction that acts on its output side. | [`M3.load`](#rung-m3-load), [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) | [L47](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/gearbox/ladder.py#L47) |
+    | <a id="param-torsional_stiffness"></a>`torsional_stiffness` | N·m/rad | scalar | Drivetrain stiffness at the output with the rotor held: output torque per radian of twist. | [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) | [L56](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/gearbox/ladder.py#L56) |
+    | <a id="param-backlash_wear"></a>`backlash_wear` | rad/(N·m·rev) | scalar | How fast backlash opens per torque-weighted output revolution (Archard). | [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) | [L65](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/gearbox/ladder.py#L65) |
 
-Every parameter the ladder holds, by the model that first reads it, with every model that reads it. — as a unit: dimensionless (a ratio or a count).
+=== "Source"
 
-| name | SI unit | shape | meaning | read by models |
-| --- | --- | --- | --- | --- |
-| <a id="param-gear_ratio"></a>`gear_ratio` | — | scalar | Input turns per output turn, > 0. | [`M0.ideal`](#rung-m0-ideal), [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.load`](#rung-m3-load), [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-gearbox_input_inertia"></a>`gearbox_input_inertia` | kg·m² | scalar | Inertia referred to the input shaft. | [`M0.ideal`](#rung-m0-ideal), [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.load`](#rung-m3-load), [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-rated_torque"></a>`rated_torque` | N·m | scalar | Continuous torque at the output. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.load`](#rung-m3-load), [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-peak_torque"></a>`peak_torque` | N·m | scalar | Peak torque at the output. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.load`](#rung-m3-load), [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-backlash"></a>`backlash` | rad | scalar | Backlash at the output. | [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual); when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.load`](#rung-m3-load) |
-| <a id="param-efficiency"></a>`efficiency` | — | scalar | Power out over power in, at the source's operating point. | [`M3.load`](#rung-m3-load), [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual); when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous) |
-| <a id="param-mass"></a>`mass` | kg | scalar | Mass as sold. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.load`](#rung-m3-load), [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-outer_diameter"></a>`outer_diameter` | m | scalar | Largest diameter of a round housing. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.load`](#rung-m3-load), [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-axial_length"></a>`axial_length` | m | scalar | Overall length along the axis. | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.load`](#rung-m3-load), [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-max_axial_load"></a>`max_axial_load` | N | scalar | Largest axial load on the output (catalogue name). | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.load`](#rung-m3-load), [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-max_radial_load"></a>`max_radial_load` | N | scalar | Largest radial load on the output (catalogue name). | when stated: [`M1.datasheet`](#rung-m1-datasheet), [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.load`](#rung-m3-load), [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-coulomb_friction"></a>`coulomb_friction` | N·m | scalar | Coulomb friction torque at the output: the constant torque that opposes motion. | [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.load`](#rung-m3-load), [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-viscous_friction"></a>`viscous_friction` | N·m·s/rad | scalar | Viscous friction coefficient at the output. | [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous), [`M3.load`](#rung-m3-load), [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-friction_load_coefficient"></a>`friction_load_coefficient` | — | scalar | Extra output friction per N·m of load torque the part transmits: Fc + μ·abs(τ_load). | when stated: [`M3.load`](#rung-m3-load), [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-output_friction_fraction"></a>`output_friction_fraction` | — | scalar | The share of the reducer's friction that acts on its output side. | [`M3.load`](#rung-m3-load), [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-torsional_stiffness"></a>`torsional_stiffness` | N·m/rad | scalar | Drivetrain stiffness at the output with the rotor held: output torque per radian of twist. | [`M4.drivetrain`](#rung-m4-drivetrain), [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-backlash_wear"></a>`backlash_wear` | rad/(N·m·rev) | scalar | How fast backlash opens per torque-weighted output revolution (Archard). | [`M4.wear`](#rung-m4-wear), [`M6.residual`](#rung-m6-residual) |
+    ```python title="src/robot_models/actuators/servo/gearbox/gearbox.py" linenums="16"
+    --8<-- "src/robot_models/actuators/servo/gearbox/gearbox.py:16:31"
+    ```
 
 ## Aliases
 
@@ -152,10 +134,18 @@ Spec: PEP 0004 §5.4 and §6.3.
 
 *the actuator's M0.ideal for a reducer.*
 
-```text
-q_out = q_in/gear_ratio; reflected inertia =
-gear_ratio²·gearbox_input_inertia
-```
+=== "Equation"
+
+    ```text
+    q_out = q_in/gear_ratio; reflected inertia =
+    gear_ratio²·gearbox_input_inertia
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/actuators/servo/gearbox/ladder.py" linenums="83"
+    --8<-- "src/robot_models/actuators/servo/gearbox/ladder.py:83:92"
+    ```
 
 - **Parameters**: 2
 - **Needs (new over its base)**: `gear_ratio`, `gearbox_input_inertia`
@@ -169,10 +159,18 @@ gear_ratio²·gearbox_input_inertia
 
 ## M1.datasheet — The datasheet: the stated values, nothing fitted { #rung-m1-datasheet }
 
-```text
-the ideal ratio, with τ_out = efficiency·gear_ratio·τ_in when efficiency is
-stated
-```
+=== "Equation"
+
+    ```text
+    the ideal ratio, with τ_out = efficiency·gear_ratio·τ_in when efficiency is
+    stated
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/actuators/servo/gearbox/ladder.py" linenums="93"
+    --8<-- "src/robot_models/actuators/servo/gearbox/ladder.py:93:105"
+    ```
 
 - **Parameters**: 11 (2 needed + 9 when stated)
 - **Needs (new over its base)**: —
@@ -187,9 +185,17 @@ stated
 
 *the actuator's M2 on a reducer, its no-load running torque: robotparts' load model requires both, and its coverage ruler asks a gearbox's M2 for coulomb_friction.*
 
-```text
-τ_r = coulomb_friction·sign(v) + viscous_friction·v at the output
-```
+=== "Equation"
+
+    ```text
+    τ_r = coulomb_friction·sign(v) + viscous_friction·v at the output
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/actuators/servo/gearbox/ladder.py" linenums="106"
+    --8<-- "src/robot_models/actuators/servo/gearbox/ladder.py:106:116"
+    ```
 
 - **Parameters**: 13 (4 needed + 9 when stated)
 - **Needs (new over its base)**: `coulomb_friction`, `viscous_friction`
@@ -205,10 +211,18 @@ stated
 
 *sim2real's gearbox M3. efficiency (η) is needed; friction_load_coefficient (μ) is read only when a source states μ, and then the two agree: driving forward μ = (1 − η)/η.*
 
-```text
-τ_out = efficiency·gear_ratio·τ_in; output_friction_fraction of the friction
-acts on the output side
-```
+=== "Equation"
+
+    ```text
+    τ_out = efficiency·gear_ratio·τ_in; output_friction_fraction of the friction
+    acts on the output side
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/actuators/servo/gearbox/ladder.py" linenums="117"
+    --8<-- "src/robot_models/actuators/servo/gearbox/ladder.py:117:133"
+    ```
 
 - **Parameters**: 15 (6 needed + 9 when stated)
 - **Needs (new over its base)**: `efficiency`, `output_friction_fraction`
@@ -224,9 +238,17 @@ acts on the output side
 
 Variants on rung M4: [`M4.wear`](#rung-m4-wear).
 
-```text
-q_out = q_in/gear_ratio + lash(τ, backlash) + τ/torsional_stiffness
-```
+=== "Equation"
+
+    ```text
+    q_out = q_in/gear_ratio + lash(τ, backlash) + τ/torsional_stiffness
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/actuators/servo/gearbox/ladder.py" linenums="134"
+    --8<-- "src/robot_models/actuators/servo/gearbox/ladder.py:134:142"
+    ```
 
 - **Parameters**: 16 (8 needed + 8 when stated)
 - **Needs (new over its base)**: `backlash`, `torsional_stiffness`
@@ -243,10 +265,18 @@ q_out = q_in/gear_ratio + lash(τ, backlash) + τ/torsional_stiffness
 
 Variants on rung M4: [`M4.drivetrain`](#rung-m4-drivetrain).
 
-```text
-backlash(u) = backlash + backlash_wear·Σ|τ|·Δrev, over the output
-revolutions Δrev
-```
+=== "Equation"
+
+    ```text
+    backlash(u) = backlash + backlash_wear·Σ|τ|·Δrev, over the output
+    revolutions Δrev
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/actuators/servo/gearbox/ladder.py" linenums="143"
+    --8<-- "src/robot_models/actuators/servo/gearbox/ladder.py:143:160"
+    ```
 
 - **Parameters**: 17 (9 needed + 8 when stated)
 - **Needs (new over its base)**: `backlash_wear`
@@ -261,10 +291,18 @@ revolutions Δrev
 
 ## M6.residual — Grey-box residual on M4.wear { #rung-m6-residual }
 
-```text
-M4.wear + an MLP residual transmission error from 3 samples of input angle,
-output torque and input speed
-```
+=== "Equation"
+
+    ```text
+    M4.wear + an MLP residual transmission error from 3 samples of input angle,
+    output torque and input speed
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/actuators/servo/gearbox/ladder.py" linenums="161"
+    --8<-- "src/robot_models/actuators/servo/gearbox/ladder.py:161:170"
+    ```
 
 - **Parameters**: 17 (9 needed + 8 when stated; plus the residual's weights, not counted)
 - **Needs (new over its base)**: —
@@ -278,10 +316,18 @@ output torque and input speed
 
 ## M7.learned — Black-box network { #rung-m7-learned }
 
-```text
-an MLP over 5 samples of input angle, input speed and output torque → output
-angle error
-```
+=== "Equation"
+
+    ```text
+    an MLP over 5 samples of input angle, input speed and output torque → output
+    angle error
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/actuators/servo/gearbox/ladder.py" linenums="171"
+    --8<-- "src/robot_models/actuators/servo/gearbox/ladder.py:171:180"
+    ```
 
 - **Parameters**: 0 (named; the net's weights are not counted)
 - **Needs (new over its base)**: —

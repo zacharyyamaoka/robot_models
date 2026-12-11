@@ -14,42 +14,27 @@ Projects the notes below name, and what they are: [robotparts](../index.md#name-
 
 # Parameters
 
-`foc_controller` has no datasheet class yet, so its stock parameters are its ladder's vocabulary, shown the same way. Source: [`src/robot_models/actuators/servo/foc_controller/ladder.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/foc_controller/ladder.py).
+`foc_controller` has no datasheet class yet, so its stock parameters are its ladder's vocabulary. The Source tab shows its definitions in [`src/robot_models/actuators/servo/foc_controller/ladder.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/foc_controller/ladder.py) as written.
 
-```python
-# foc_controller has no datasheet class yet: its parameters are its ladder's vocabulary,
-# robot_models.ladder.ladders()["foc_controller"].vocabulary, one line each:
-# name: Python type  # [SI unit] meaning
+=== "Table"
 
-command_latency: float  # [s] Time from a command reaching the drive to its
-#   first response: the transport delay before the current loop.
-current_loop_bandwidth: float  # [Hz] The drive's closed-loop current
-#   (torque) bandwidth: the corner of its first-order current loop.
-torque_scale: float  # [-] Torque the drive delivers over the torque it was
-#   commanded: its torque-constant calibration error.
-voltage_available: float  # [V] The largest phase voltage the drive can
-#   apply: its bus voltage times its modulation limit.
-board_thermal_resistance: float  # [K/W] The board's temperature rise per
-#   watt it dissipates.
-board_thermal_time_constant: float  # [s] Time constant of the board
-#   temperature's first-order rise.
-board_thermal_growth: float  # [K/W/h] How fast board_thermal_resistance
-#   grows per deployment hour (its cooling ageing).
-```
+    Every parameter the ladder holds, by the model that first reads it, with every model that reads it, and the line that defines it. — as a unit: dimensionless (a ratio or a count).
 
-## Vocabulary
+    | name | SI unit | shape | meaning | read by models | source |
+    | --- | --- | --- | --- | --- | --- |
+    | <a id="param-command_latency"></a>`command_latency` | s | scalar | Time from a command reaching the drive to its first response: the transport delay before the current loop. | [`M1.delay_loop`](#rung-m1-delay_loop), [`M2.ceiling_heat`](#rung-m2-ceiling_heat), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) | [L21](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/foc_controller/ladder.py#L21) |
+    | <a id="param-current_loop_bandwidth"></a>`current_loop_bandwidth` | Hz | scalar | The drive's closed-loop current (torque) bandwidth: the corner of its first-order current loop. | [`M1.delay_loop`](#rung-m1-delay_loop), [`M2.ceiling_heat`](#rung-m2-ceiling_heat), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) | [L28](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/foc_controller/ladder.py#L28) |
+    | <a id="param-torque_scale"></a>`torque_scale` | — | scalar | Torque the drive delivers over the torque it was commanded: its torque-constant calibration error. | [`M1.delay_loop`](#rung-m1-delay_loop), [`M2.ceiling_heat`](#rung-m2-ceiling_heat), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) | [L34](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/foc_controller/ladder.py#L34) |
+    | <a id="param-voltage_available"></a>`voltage_available` | V | scalar | The largest phase voltage the drive can apply: its bus voltage times its modulation limit. | [`M2.ceiling_heat`](#rung-m2-ceiling_heat), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) | [L42](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/foc_controller/ladder.py#L42) |
+    | <a id="param-board_thermal_resistance"></a>`board_thermal_resistance` | K/W | scalar | The board's temperature rise per watt it dissipates. | [`M2.ceiling_heat`](#rung-m2-ceiling_heat), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) | [L48](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/foc_controller/ladder.py#L48) |
+    | <a id="param-board_thermal_time_constant"></a>`board_thermal_time_constant` | s | scalar | Time constant of the board temperature's first-order rise. | [`M2.ceiling_heat`](#rung-m2-ceiling_heat), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) | [L54](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/foc_controller/ladder.py#L54) |
+    | <a id="param-board_thermal_growth"></a>`board_thermal_growth` | K/W/h | scalar | How fast board_thermal_resistance grows per deployment hour (its cooling ageing). | [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) | [L62](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/foc_controller/ladder.py#L62) |
 
-Every parameter the ladder holds, by the model that first reads it, with every model that reads it. — as a unit: dimensionless (a ratio or a count).
+=== "Source"
 
-| name | SI unit | shape | meaning | read by models |
-| --- | --- | --- | --- | --- |
-| <a id="param-command_latency"></a>`command_latency` | s | scalar | Time from a command reaching the drive to its first response: the transport delay before the current loop. | [`M1.delay_loop`](#rung-m1-delay_loop), [`M2.ceiling_heat`](#rung-m2-ceiling_heat), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-current_loop_bandwidth"></a>`current_loop_bandwidth` | Hz | scalar | The drive's closed-loop current (torque) bandwidth: the corner of its first-order current loop. | [`M1.delay_loop`](#rung-m1-delay_loop), [`M2.ceiling_heat`](#rung-m2-ceiling_heat), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-torque_scale"></a>`torque_scale` | — | scalar | Torque the drive delivers over the torque it was commanded: its torque-constant calibration error. | [`M1.delay_loop`](#rung-m1-delay_loop), [`M2.ceiling_heat`](#rung-m2-ceiling_heat), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-voltage_available"></a>`voltage_available` | V | scalar | The largest phase voltage the drive can apply: its bus voltage times its modulation limit. | [`M2.ceiling_heat`](#rung-m2-ceiling_heat), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-board_thermal_resistance"></a>`board_thermal_resistance` | K/W | scalar | The board's temperature rise per watt it dissipates. | [`M2.ceiling_heat`](#rung-m2-ceiling_heat), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-board_thermal_time_constant"></a>`board_thermal_time_constant` | s | scalar | Time constant of the board temperature's first-order rise. | [`M2.ceiling_heat`](#rung-m2-ceiling_heat), [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) |
-| <a id="param-board_thermal_growth"></a>`board_thermal_growth` | K/W/h | scalar | How fast board_thermal_resistance grows per deployment hour (its cooling ageing). | [`M2.wear`](#rung-m2-wear), [`M6.residual`](#rung-m6-residual) |
+    ```python title="src/robot_models/actuators/servo/foc_controller/ladder.py" linenums="21"
+    --8<-- "src/robot_models/actuators/servo/foc_controller/ladder.py:21:67"
+    ```
 
 ## Aliases
 
@@ -134,9 +119,17 @@ Spec: PEP 0004 §5.5 and §6.4. Sources: sim2real's `driver` card (its models, p
 
 ## M0.ideal — An ideal drive: the commanded current { #rung-m0-ideal }
 
-```text
-i_q = i_cmd (a deployment's torque cap clamps it)
-```
+=== "Equation"
+
+    ```text
+    i_q = i_cmd (a deployment's torque cap clamps it)
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/actuators/servo/foc_controller/ladder.py" linenums="82"
+    --8<-- "src/robot_models/actuators/servo/foc_controller/ladder.py:82:91"
+    ```
 
 - **Parameters**: 0
 - **Needs (new over its base)**: —
@@ -149,9 +142,17 @@ i_q = i_cmd (a deployment's torque cap clamps it)
 
 ## M1.delay_loop — Transport delay, a first-order current loop and its torque scale { #rung-m1-delay_loop }
 
-```text
-i_q = torque_scale·LPF(current_loop_bandwidth)[i_cmd(t − command_latency)]
-```
+=== "Equation"
+
+    ```text
+    i_q = torque_scale·LPF(current_loop_bandwidth)[i_cmd(t − command_latency)]
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/actuators/servo/foc_controller/ladder.py" linenums="92"
+    --8<-- "src/robot_models/actuators/servo/foc_controller/ladder.py:92:100"
+    ```
 
 - **Parameters**: 3
 - **Needs (new over its base)**: `command_latency`, `current_loop_bandwidth`, `torque_scale`
@@ -166,11 +167,19 @@ i_q = torque_scale·LPF(current_loop_bandwidth)[i_cmd(t − command_latency)]
 
 Variants on rung M2: [`M2.wear`](#rung-m2-wear).
 
-```text
-M1.delay_loop clamped to the voltage ceiling (voltage_available −
-ω·kt/1.5)/R of the motor it drives; board_thermal_time_constant·dΔT/dt =
-board_thermal_resistance·P_loss − ΔT, ΔT the board's rise over ambient
-```
+=== "Equation"
+
+    ```text
+    M1.delay_loop clamped to the voltage ceiling (voltage_available −
+    ω·kt/1.5)/R of the motor it drives; board_thermal_time_constant·dΔT/dt =
+    board_thermal_resistance·P_loss − ΔT, ΔT the board's rise over ambient
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/actuators/servo/foc_controller/ladder.py" linenums="101"
+    --8<-- "src/robot_models/actuators/servo/foc_controller/ladder.py:101:115"
+    ```
 
 - **Parameters**: 6
 - **Needs (new over its base)**: `voltage_available`, `board_thermal_resistance`, `board_thermal_time_constant`
@@ -186,10 +195,18 @@ board_thermal_resistance·P_loss − ΔT, ΔT the board's rise over ambient
 
 Variants on rung M2: [`M2.ceiling_heat`](#rung-m2-ceiling_heat).
 
-```text
-board_thermal_resistance(h) = board_thermal_resistance +
-board_thermal_growth·h
-```
+=== "Equation"
+
+    ```text
+    board_thermal_resistance(h) = board_thermal_resistance +
+    board_thermal_growth·h
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/actuators/servo/foc_controller/ladder.py" linenums="116"
+    --8<-- "src/robot_models/actuators/servo/foc_controller/ladder.py:116:133"
+    ```
 
 - **Parameters**: 7
 - **Needs (new over its base)**: `board_thermal_growth`
@@ -204,10 +221,18 @@ board_thermal_growth·h
 
 ## M6.residual — Grey-box residual on M2.wear { #rung-m6-residual }
 
-```text
-M2.wear + an MLP residual q-current from 3 samples of current command, rotor
-speed and bus voltage
-```
+=== "Equation"
+
+    ```text
+    M2.wear + an MLP residual q-current from 3 samples of current command, rotor
+    speed and bus voltage
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/actuators/servo/foc_controller/ladder.py" linenums="134"
+    --8<-- "src/robot_models/actuators/servo/foc_controller/ladder.py:134:142"
+    ```
 
 - **Parameters**: 7 (plus the residual's weights, not counted)
 - **Needs (new over its base)**: —
@@ -220,10 +245,18 @@ speed and bus voltage
 
 ## M7.learned — Black-box network { #rung-m7-learned }
 
-```text
-an MLP over 3 samples of current command, rotor speed, bus voltage and board
-temperature → q-current
-```
+=== "Equation"
+
+    ```text
+    an MLP over 3 samples of current command, rotor speed, bus voltage and board
+    temperature → q-current
+    ```
+
+=== "Source"
+
+    ```python title="src/robot_models/actuators/servo/foc_controller/ladder.py" linenums="143"
+    --8<-- "src/robot_models/actuators/servo/foc_controller/ladder.py:143:152"
+    ```
 
 - **Parameters**: 0 (named; the net's weights are not counted)
 - **Needs (new over its base)**: —
