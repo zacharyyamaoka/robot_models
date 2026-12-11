@@ -24,8 +24,8 @@ is to stop using so many wrapper and just compose at run time". `JointModel.step
 WHY rungs chosen by name (Zach, same note): "you need to kinda like has a bunch of named models that it can switch
 between ... you are basically just swithcing what you pass in".
 
-Not here yet (PEP 0015 step 2, after robot_msgs' `JointCommand` mode "current", step 1): the `servo_model` signature,
-the `ServoModel` protocol and `servo_model_from_parts`; they compose these same functions.
+PEP 0015 step 2 on top of this core: the `servo_model` signature and the `ServoModel` protocol
+(`interfaces/signatures.py`), and `servo_model_from_parts` (`servo_model.py`), which steps these same functions.
 """
 
 from __future__ import annotations

@@ -28,13 +28,14 @@ they become like_keras components per part type (Zach, 2026-12-10), a like_keras
 from __future__ import annotations
 
 import dataclasses
+import functools
 import inspect
 import math
 import time
 import typing
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
 from robot_msgs.control import JointCommand, JointPhysics, SwitchCommand, SwitchSettings, SwitchState
@@ -102,8 +103,42 @@ def switch_model(command: SwitchCommand | None, /, *, dt_s: float, switching: Sw
 
 switch_model.utilities = SWITCH_MODEL_UTILITIES  # check_comms, reset
 
+SERVO_MODEL_UTILITIES = (
+    Utility("reset", "Reset…", "put the servo back where it was built (position, velocity, internal state)",
+            "interrupts"),
+)
+
+
+# WHY current, not torque (Zach, 2026-12-11: "the contract should actually be set at the current level. as that is what
+# the driver really controls. the physics starts where that stops") — see docs/peps/0015-the-servo-s-inner-seam-is-current-and.md.
+# WHY no settings parameter: the parts are bound when the model is built (servo_model_from_parts, a class's __init__, or
+# functools.partial), so a model is anything callable with this signature.
+def servo_model(current: JointCommand, /, *, dt_s: float) -> JointState:
+    """q-axis current in (mode "current", `q_axis_current` A, optional `d_axis_current` A), the output shaft `dt_s`
+    later out: position rad, velocity rad/s, effort = output torque N.m (the model's truth)."""
+
+
+servo_model.utilities = SERVO_MODEL_UTILITIES  # reset
+
+
+@runtime_checkable
+class ServoModel(Protocol):
+    """Anything callable as `servo_model`: a function (`functools.partial` binding its parts) or a class (PEP 544's
+    callback protocol). WHY a protocol, not a base class (PEP 0015): the strategy is a value passed in, never inherited.
+    `isinstance` checks only that it is callable; `conforms(model, servo_model)` checks the signature."""
+
+    def __call__(self, current: JointCommand, /, *, dt_s: float) -> JointState: ...
+
+
+@runtime_checkable
+class ResettableServoModel(ServoModel, Protocol):
+    """A `ServoModel` with state that can go back to where it was built."""
+
+    def reset(self) -> None: ...
+
+
 SIGNATURES: dict[str, Callable[..., Any]] = {"joint_model": joint_model, "camera_model": camera_model,
-                                             "switch_model": switch_model}
+                                             "switch_model": switch_model, "servo_model": servo_model}
 """The inner signatures by name."""
 
 # ---------------------------------------------------------------------------------- reading a signature
@@ -132,14 +167,20 @@ class Block:
 def block_of_signature(signature, title: str | None = None) -> Block:
     """Positional parameters are input ports, keyword-only `dt_s` the clock, other keyword-only ones settings, the
     return the output port. Read with `inspect.signature`: nothing runs."""
-    hints = typing.get_type_hints(signature)
-    parameters = [p for p in inspect.signature(signature).parameters.values() if p.name != "self"]
+    bound: set[str] = set()
+    named = signature
+    if isinstance(signature, functools.partial):
+        # WHY: a partial binds a pure function's parts (PEP 0015); its bound keywords are no longer settings.
+        bound, named = set(signature.keywords), signature.func
+    hints = typing.get_type_hints(named)
+    parameters = [p for p in inspect.signature(signature).parameters.values()
+                  if p.name != "self" and p.name not in bound]
     inputs = tuple(Port(p.name, hints[p.name]) for p in parameters if p.kind is p.POSITIONAL_ONLY)
     keywords = [Port(p.name, hints[p.name]) for p in parameters if p.kind is p.KEYWORD_ONLY]
     clock = next((port for port in keywords if port.name == CLOCK), None)
     settings = tuple(port for port in keywords if port.name != CLOCK)
-    utilities = tuple(utility.name for utility in getattr(signature, "utilities", ()))
-    return Block(signature.__name__ if title is None else title, inputs, (Port("returns", hints["return"]),),
+    utilities = tuple(utility.name for utility in getattr(named, "utilities", ()))
+    return Block(named.__name__ if title is None else title, inputs, (Port("returns", hints["return"]),),
                  settings, clock, utilities)
 
 
@@ -482,6 +523,7 @@ def __getattr__(name: str) -> Any:
 
 __all__ = [
     "CAMERA_MODEL_UTILITIES", "CLOCK", "DERIVED_CONTRACTS", "Block", "FreeRunning", "InnerModel",
-    "JOINT_MODEL_UTILITIES", "Port", "SIGNATURES", "SteppedCamera", "SteppedRigidJoint", "block_of_signature",
-    "camera_model", "conforms", "contract_from_signature", "joint_model",
+    "JOINT_MODEL_UTILITIES", "Port", "ResettableServoModel", "SERVO_MODEL_UTILITIES", "SIGNATURES", "ServoModel",
+    "SteppedCamera", "SteppedRigidJoint", "block_of_signature", "camera_model", "conforms", "contract_from_signature",
+    "joint_model", "servo_model",
 ]

@@ -200,3 +200,20 @@ driver: `models = {"analytic": servo_model_from_parts(...), "mujoco": world.serv
    itself; its torque-model stage moves into the motor model. Ruler: the twin's existing acceptance numbers unchanged
    at matching Kt.
 4. **robotparts:** `ServoAssembly` for the Pendulum arm's joint and `controller.driver(backend=..., model=...)`.
+
+## Steps 1-2 done (2026-12-11; robot_msgs 0.36.0, robot_models 0.12.0)
+
+- **Step 1** (robot_msgs 7d4cbed): `JointCommand` mode `"current"`, `q_axis_current` (A, signed) beside an optional
+  `d_axis_current`; `JointCommand.current(joint, q, d)`. Both `JointCommandController`s reject it at submit (a servo
+  model's input, not a drive).
+- **Step 2**: the M0 core is `drivetrain.py` (`Drivetrain`, `step_current`) over `bldc/models.py` and
+  `gearbox/models.py` (f7b9a69, b8da502). On top of it: the `servo_model` signature, `ServoModel` /
+  `ResettableServoModel` in `interfaces/signatures.py` (`block_of_signature` / `conforms` read a `functools.partial`:
+  its bound keywords are not settings); `servo_model_from_parts` and its shell `ServoModelFromParts` in
+  `actuators/servo/servo_model.py` (`__call__`, `reset`, the float fast path `step_current(q, dt_s)` for a twin's hot
+  loop). Ruler: `tests/test_pep0015_servo_model.py`, frozen before the build.
+- Calls made while building: the reflected inertia counts the gearbox's input inertia too
+  (`J_load + N²·(J_rotor + J_gearbox_input)`, `gearbox.models.reflected_inertia`); no gearbox = an ideal 1:1 stage; a
+  load given WITH `armature_kg_m2` is refused (the parts give it; taking it too would count the rotor twice); rungs are
+  picked by ladder key (`motor_model`, `gearbox_model`, `Drivetrain.from_parts`' defaults) rather than one `rung="M0"`;
+  `d_axis_current` is accepted and makes no torque.
