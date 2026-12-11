@@ -1,0 +1,454 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Robot Part Stack</title><style>
+:root{--bg:#fbfaf7;--fg:#1d2430;--muted:#5b6575;--card:#ffffff;--line:#8a93a3;--rule:#e3e0d8;
+--ok:#2f8f57;--ok-bg:#dff2e6;--part:#a46a00;--part-bg:#fbeccb;--miss:#5b6575;--miss-bg:#e7e9ee;--con:#1f7f7f;--con-bg:#d8f0ef;--bad:#c23b3b}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#14171c;--fg:#e6e9ef;--muted:#9aa4b2;--card:#1d222a;
+--line:#7d8796;--rule:#2c323c;--ok:#6fd39a;--ok-bg:#183626;--part:#f0bd5a;--part-bg:#3b2e12;--miss:#b4bcc8;--miss-bg:#2b313a;--con:#6fd1cf;--con-bg:#123433;--bad:#ff7b7b}}
+:root[data-theme="dark"]{--bg:#14171c;--fg:#e6e9ef;--muted:#9aa4b2;--card:#1d222a;--line:#7d8796;--rule:#2c323c;--ok:#6fd39a;--ok-bg:#183626;
+--part:#f0bd5a;--part-bg:#3b2e12;--miss:#b4bcc8;--miss-bg:#2b313a;--con:#6fd1cf;--con-bg:#123433;--bad:#ff7b7b}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 Inter,system-ui,sans-serif;margin:0;padding:24px 16px}
+main{max-width:1180px;margin:0 auto} h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:34px 0 10px;border-bottom:1px solid var(--rule);padding-bottom:4px}
+.verdict{font-size:16px;background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:14px 16px}
+.fig{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:8px;overflow-x:auto}
+.fig svg{width:100%;min-width:900px;height:auto;display:block}
+.node{fill:var(--card)} .ntitle{font-size:13.5px;font-weight:650;fill:var(--fg)} .nbody{font-size:11.5px;fill:var(--fg)}
+.cite{font-size:10px;fill:var(--muted);font-family:ui-monospace,Menlo,monospace} .his{font-size:10.5px;font-style:italic;fill:var(--muted)}
+.glabel{font-size:12.5px;font-weight:700;letter-spacing:.02em}
+.edge{fill:none;stroke:var(--line);stroke-width:1.3} .edge.proposed{stroke-dasharray:6 4} .edge.problem{stroke:var(--bad);stroke-width:1.8}
+.ah{fill:var(--line)} .ahp{fill:var(--bad)} .lbg{fill:var(--bg);opacity:.92} .elabel{font-size:10.5px;fill:var(--muted)} .elabel.problem{fill:var(--bad);font-weight:600}
+.st{stroke:none} .sttext{font-size:9px;font-weight:700;letter-spacing:.04em}
+.st-built{fill:var(--ok-bg)} .st-built-t{fill:var(--ok)} .st-partial{fill:var(--part-bg)} .st-partial-t{fill:var(--part)}
+.st-leak{fill:var(--bad)} .st-leak-t{fill:var(--bg)} .st-missing{fill:var(--miss-bg)} .st-missing-t{fill:var(--miss)} .st-concept{fill:var(--con-bg)} .st-concept-t{fill:var(--con)}
+.dbadge{fill:var(--fg)} .dtext{fill:var(--bg);font-size:11px;font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:13px} th,td{border-bottom:1px solid var(--rule);padding:6px 8px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600} code{font-size:12px} .tbl{overflow-x:auto}
+.pill{display:inline-block;padding:1px 8px;border-radius:9px;font-size:11px;font-weight:700}
+.pill.st-built{background:var(--ok-bg);color:var(--ok)} .pill.st-partial{background:var(--part-bg);color:var(--part)}
+
+.pill.st-leak{background:var(--bad);color:var(--bg)} .pill.st-missing{background:var(--miss-bg);color:var(--miss)} .pill.st-concept{background:var(--con-bg);color:var(--con)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:5px;margin-right:6px} .his2{color:var(--muted);font-style:italic;font-size:12px}
+ol li,ul li{margin:6px 0} .legend{font-size:13px;color:var(--muted);margin:8px 2px}
+</style></head><body><main>
+<h1>Robot part stack: RobotPart → model → driver → component → deployment</h1>
+<p class="legend">2026-12-10 · read from the main checkouts of robotparts, robot_models, driver_moteus, robot_components,
+like_keras, robot_msgs, sim2real and io-diagnostics; robot_drivers as it is being built · canvas twin:
+<code>Projects/BAM Robotics/Notes/Robot Part Stack — System Diagram (2026-12-10).canvas</code></p>
+<div class="verdict"><b>Most of the chain is built and runs today in sim</b> (datasheet → model → MoteusServoPart on its
+firmware twin → component, per robotparts <code>docs/explanation/part-to-component.md</code>). The missing pieces are the
+<b>part → driver registry</b> (the home of <code>part.component(backend=)</code> and of RobotDx's plug-in launch), and
+<b>one</b> deployment-level hardware interface in place of today's two. The hardware interface sits above the components,
+because it owns the shared world, bus, clock and recorder.</div>
+
+<h2>The diagram</h2>
+<p class="legend">Data flows <b>up</b>. Boxes are coloured by package. Black badges are where each D-level is judged.
+Dashed arrow = proposed, red = a problem today, dashed box = not built. <i>Italic</i> = your name where it differs from the code.</p>
+<div class="fig"><svg viewBox="0 0 1600 1300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Robot part stack system diagram" font-family="Inter, system-ui, sans-serif">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker><marker id="arrp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ahp"/></marker></defs>
+<rect x="22" y="48" width="586" height="311" rx="10" fill="#1f9e9e" fill-opacity="0.07" stroke="#1f9e9e" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="34" y="68" class="glabel" fill="#1f9e9e">deployment level (like_keras Deployment)</text>
+<rect x="662" y="48" width="266" height="311" rx="10" fill="#64748b" fill-opacity="0.07" stroke="#64748b" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="674" y="68" class="glabel" fill="#64748b">robot_msgs</text>
+<rect x="1302" y="48" width="266" height="311" rx="10" fill="#9a6b3f" fill-opacity="0.07" stroke="#9a6b3f" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="1314" y="68" class="glabel" fill="#9a6b3f">sim2real</text>
+<rect x="982" y="198" width="266" height="161" rx="10" fill="#c0567d" fill-opacity="0.07" stroke="#c0567d" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="994" y="218" class="glabel" fill="#c0567d">io-diagnostics (RobotDx)</text>
+<rect x="22" y="388" width="586" height="311" rx="10" fill="#b59a1c" fill-opacity="0.07" stroke="#b59a1c" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="34" y="408" class="glabel" fill="#b59a1c">robot_components</text>
+<rect x="662" y="388" width="906" height="311" rx="10" fill="#7c5cc4" fill-opacity="0.07" stroke="#7c5cc4" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="674" y="408" class="glabel" fill="#7c5cc4">robot_drivers (new, being built)</text>
+<rect x="22" y="728" width="1546" height="161" rx="10" fill="#d9782b" fill-opacity="0.07" stroke="#d9782b" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="34" y="748" class="glabel" fill="#d9782b">driver_moteus</text>
+<rect x="22" y="918" width="1546" height="161" rx="10" fill="#2b84c6" fill-opacity="0.07" stroke="#2b84c6" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="34" y="938" class="glabel" fill="#2b84c6">robot_models (inside)</text>
+<rect x="22" y="1108" width="1546" height="161" rx="10" fill="#2f9d5d" fill-opacity="0.07" stroke="#2f9d5d" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="34" y="1128" class="glabel" fill="#2f9d5d">robotparts (pure data)</text>
+<path d="M1000,1198 C955,1198 955,1198 910,1198" class="edge" marker-end="url(#arr)"/>
+<path d="M680,1198 C635,1198 635,1198 590,1198" class="edge" marker-end="url(#arr)"/>
+<path d="M360,1198 C315,1198 315,1198 270,1198" class="edge" marker-end="url(#arr)"/>
+<path d="M155,1140 C155,1102 155,1102 155,1065" class="edge" marker-end="url(#arr)"/>
+<path d="M270,1008 C315,1008 315,1008 360,1008" class="edge" marker-end="url(#arr)"/>
+<path d="M590,1008 C635,1008 635,1008 680,1008" class="edge" marker-end="url(#arr)"/>
+<path d="M475,950 C475,912 155,912 155,875" class="edge" marker-end="url(#arr)"/>
+<path d="M910,1008 C955,1008 955,1008 1000,1008" class="edge" marker-end="url(#arr)"/>
+<path d="M1320,1008 C1275,1008 1275,1008 1230,1008" class="edge" marker-end="url(#arr)"/>
+<path d="M1115,875 C1115,912 1115,912 1115,950" class="edge" marker-end="url(#arr)"/>
+<path d="M270,818 C315,818 315,818 360,818" class="edge" marker-end="url(#arr)"/>
+<path d="M590,818 C635,818 635,818 680,818" class="edge" marker-end="url(#arr)"/>
+<path d="M910,818 C955,818 955,818 1000,818" class="edge" marker-end="url(#arr)"/>
+<path d="M1230,818 C1275,818 1275,818 1320,818" class="edge" marker-end="url(#arr)"/>
+<path d="M475,760 C475,722 795,722 795,685" class="edge" marker-end="url(#arr)"/>
+<path d="M1000,628 C955,628 955,628 910,628" class="edge" marker-end="url(#arr)"/>
+<path d="M475,535 C475,648 475,648 475,760" class="edge" marker-end="url(#arr)"/>
+<path d="M360,478 C315,478 315,478 270,478" class="edge" marker-end="url(#arr)"/>
+<path d="M680,478 C635,478 635,478 590,478" class="edge" marker-end="url(#arr)"/>
+<path d="M1000,478 C955,478 955,478 910,478" class="edge proposed" marker-end="url(#arr)"/>
+<path d="M795,345 C795,382 1115,382 1115,420" class="edge proposed" marker-end="url(#arr)"/>
+<path d="M475,345 C475,382 475,382 475,420" class="edge" marker-end="url(#arr)"/>
+<path d="M360,288 C315,288 315,288 270,288" class="edge" marker-end="url(#arr)"/>
+<path d="M475,195 C475,212 475,212 475,230" class="edge" marker-end="url(#arr)"/>
+<path d="M270,138 C315,138 315,138 360,138" class="edge" marker-end="url(#arr)"/>
+<path d="M680,138 C635,138 635,288 590,288" class="edge proposed" marker-end="url(#arr)"/>
+<path d="M1320,138 C1115,138 1115,138 910,138" class="edge problem" marker-end="url(#arrp)"/>
+<path d="M1435,230 C1435,212 1435,212 1435,195" class="edge" marker-end="url(#arr)"/>
+<path d="M1000,288 C955,288 955,288 910,288" class="edge" marker-end="url(#arr)"/>
+<g id="n-attach"><rect x="40" y="80" width="230" height="115" rx="8" class="node" stroke="#1f9e9e" stroke-width="1.6"/>
+<rect x="40" y="80" width="5" height="115" rx="2" fill="#1f9e9e"/>
+<text x="53" y="100" class="ntitle">serve / attach_hardware</text>
+<rect x="53" y="108" width="47" height="15" rx="7" class="st st-built"/><text x="76" y="119" text-anchor="middle" class="sttext st-built-t">BUILT</text>
+<text x="53" y="142" class="nbody">the remote hardware interface: a</text>
+<text x="53" y="157" class="nbody">script or RobotDx attaches</text>
+<text x="53" y="186" class="cite"><title>like_keras/part.py:553 · :661</title>like_keras/part.py:553 · :661</text>
+</g>
+<g id="n-shared"><rect x="360" y="80" width="230" height="115" rx="8" class="node" stroke="#1f9e9e" stroke-width="1.6"/>
+<rect x="360" y="80" width="5" height="115" rx="2" fill="#1f9e9e"/>
+<text x="373" y="100" class="ntitle">Deployment: shared things</text>
+<rect x="373" y="108" width="80" height="15" rx="7" class="st st-concept"/><text x="413" y="119" text-anchor="middle" class="sttext st-concept-t">OWNED HERE</text>
+<text x="373" y="142" class="nbody">one MujocoWorld · the CAN bus</text>
+<text x="373" y="157" class="nbody">clock · data recorder · threads</text>
+<text x="373" y="186" class="cite"><title>like_keras/deployment.py:160</title>like_keras/deployment.py:160</text>
+</g>
+<g id="n-lkpart"><rect x="40" y="230" width="230" height="115" rx="8" class="node" stroke="#1f9e9e" stroke-width="1.6"/>
+<rect x="40" y="230" width="5" height="115" rx="2" fill="#1f9e9e"/>
+<text x="53" y="250" class="ntitle">part_component() (old path)</text>
+<rect x="53" y="258" width="60" height="15" rx="7" class="st st-partial"/><text x="83" y="269" text-anchor="middle" class="sttext st-partial-t">PARTIAL</text>
+<text x="53" y="292" class="nbody">generated 7-port wrapper; stays</text>
+<text x="53" y="307" class="nbody">until robot_components replaces it</text>
+<text x="53" y="336" class="cite"><title>like_keras/part.py:273</title>like_keras/part.py:273</text>
+</g>
+<g id="n-hw"><rect x="360" y="230" width="230" height="115" rx="8" class="node" stroke="#1f9e9e" stroke-width="1.6"/>
+<rect x="360" y="230" width="5" height="115" rx="2" fill="#1f9e9e"/>
+<text x="373" y="250" class="ntitle">HardwareInterface</text>
+<rect x="373" y="258" width="60" height="15" rx="7" class="st st-partial"/><text x="403" y="269" text-anchor="middle" class="sttext st-partial-t">PARTIAL</text>
+<text x="440" y="269" class="his">his part.to_hardware_interface()</text>
+<text x="373" y="292" class="nbody">hardware(rd, parts) -&gt; PartTree:</text>
+<text x="373" y="307" class="nbody">every part&#x27;s component, ONE robot</text>
+<text x="373" y="336" class="cite"><title>like_keras/part.py:456 · :309</title>like_keras/part.py:456 · :309</text>
+</g>
+<g id="n-rmhi"><rect x="680" y="80" width="230" height="115" rx="8" class="node" stroke="#64748b" stroke-width="1.6"/>
+<rect x="680" y="80" width="5" height="115" rx="2" fill="#64748b"/>
+<text x="693" y="100" class="ntitle">HardwareInterface (joints)</text>
+<rect x="693" y="108" width="47" height="15" rx="7" class="st st-built"/><text x="716" y="119" text-anchor="middle" class="sttext st-built-t">BUILT</text>
+<text x="693" y="142" class="nbody">joint-named read()/write() over ONE</text>
+<text x="693" y="157" class="nbody">backend, per HardwareDeployment</text>
+<text x="693" y="186" class="cite"><title>robot_msgs/control/hardware_interface.py:120</title>robot_msgs/control/hardware_interfa…</text>
+</g>
+<g id="n-devaddr"><rect x="680" y="230" width="230" height="115" rx="8" class="node" stroke="#64748b" stroke-width="1.6"/>
+<rect x="680" y="230" width="5" height="115" rx="2" fill="#64748b"/>
+<text x="693" y="250" class="ntitle">DeviceAddress</text>
+<rect x="693" y="258" width="47" height="15" rx="7" class="st st-built"/><text x="716" y="269" text-anchor="middle" class="sttext st-built-t">BUILT</text>
+<text x="693" y="292" class="nbody">Usb | Can | Serial | Ethernet ...</text>
+<text x="693" y="307" class="nbody">what plug-in detection hands over</text>
+<text x="693" y="336" class="cite"><title>robot_msgs/control/device_address.py:237</title>robot_msgs/control/device_address.p…</text>
+</g>
+<g id="n-dx"><rect x="1000" y="230" width="230" height="115" rx="8" class="node" stroke="#c0567d" stroke-width="1.6"/>
+<rect x="1000" y="230" width="5" height="115" rx="2" fill="#c0567d"/>
+<text x="1013" y="250" class="ntitle">RobotDx</text>
+<rect x="1013" y="258" width="60" height="15" rx="7" class="st st-partial"/><text x="1043" y="269" text-anchor="middle" class="sttext st-partial-t">PARTIAL</text>
+<text x="1013" y="292" class="nbody">plugins open the port themselves;</text>
+<text x="1013" y="307" class="nbody">no registry; Command tab on a lane</text>
+<text x="1013" y="336" class="cite"><title>io-diagnostics/plugins.d/moteus_servo.toml</title>io-diagnostics/plugins.d/moteus_ser…</text>
+<rect x="1190" y="237" width="32" height="20" rx="10" class="dbadge"/><text x="1206" y="251" text-anchor="middle" class="dtext">D4</text>
+</g>
+<g id="n-s2rback"><rect x="1320" y="80" width="230" height="115" rx="8" class="node" stroke="#9a6b3f" stroke-width="1.6"/>
+<rect x="1320" y="80" width="5" height="115" rx="2" fill="#9a6b3f"/>
+<text x="1333" y="100" class="ntitle">Rack backends</text>
+<rect x="1333" y="108" width="40" height="15" rx="7" class="st st-leak"/><text x="1353" y="119" text-anchor="middle" class="sttext st-leak-t">LEAK</text>
+<text x="1333" y="142" class="nbody">reach CAN 11 WITHOUT driver_moteus,</text>
+<text x="1333" y="157" class="nbody">so no D1/D2 ruler covers them</text>
+<text x="1333" y="186" class="cite"><title>sim2real/hardware/mujoco.py:160 · real.py:127</title>sim2real/hardware/mujoco.py:160 · r…</text>
+</g>
+<g id="n-s2rtwin"><rect x="1320" y="230" width="230" height="115" rx="8" class="node" stroke="#9a6b3f" stroke-width="1.6"/>
+<rect x="1320" y="230" width="5" height="115" rx="2" fill="#9a6b3f"/>
+<text x="1333" y="250" class="ntitle">RobotTwin.calibrate()</text>
+<rect x="1333" y="258" width="47" height="15" rx="7" class="st st-built"/><text x="1356" y="269" text-anchor="middle" class="sttext st-built-t">BUILT</text>
+<text x="1333" y="292" class="nbody">fits THIS copy&#x27;s parameters</text>
+<text x="1333" y="307" class="nbody">(instance data, not part data)</text>
+<text x="1333" y="336" class="cite"><title>sim2real/twin.py:802</title>sim2real/twin.py:802</text>
+</g>
+<g id="n-rcrobot"><rect x="40" y="420" width="230" height="115" rx="8" class="node" stroke="#b59a1c" stroke-width="1.6"/>
+<rect x="40" y="420" width="5" height="115" rx="2" fill="#b59a1c"/>
+<text x="53" y="440" class="ntitle">RobotComponent: the cell</text>
+<rect x="53" y="448" width="47" height="15" rx="7" class="st st-built"/><text x="76" y="459" text-anchor="middle" class="sttext st-built-t">BUILT</text>
+<text x="53" y="482" class="nbody">ports, status transition(), control</text>
+<text x="53" y="497" class="nbody">input, diagnostics every 1 s</text>
+<text x="53" y="526" class="cite"><title>robot_components/robot.py:87 · status.py:52</title>robot_components/robot.py:87 · stat…</text>
+</g>
+<g id="n-rcservo"><rect x="360" y="420" width="230" height="115" rx="8" class="node" stroke="#b59a1c" stroke-width="1.6"/>
+<rect x="360" y="420" width="5" height="115" rx="2" fill="#b59a1c"/>
+<text x="373" y="440" class="ntitle">ServoComponent(driver=)</text>
+<rect x="373" y="448" width="47" height="15" rx="7" class="st st-built"/><text x="396" y="459" text-anchor="middle" class="sttext st-built-t">BUILT</text>
+<text x="427" y="459" class="his">his RobotComponent</text>
+<text x="373" y="482" class="nbody">ONE per part; reaches the driver</text>
+<text x="373" y="497" class="nbody">only through ServoDriver</text>
+<text x="373" y="526" class="cite"><title>robot_components/servo.py:28</title>robot_components/servo.py:28</text>
+<rect x="550" y="427" width="32" height="20" rx="10" class="dbadge"/><text x="566" y="441" text-anchor="middle" class="dtext">D3</text>
+</g>
+<g id="n-rcproto"><rect x="40" y="570" width="230" height="115" rx="8" class="node" stroke="#b59a1c" stroke-width="1.6"/>
+<rect x="40" y="570" width="5" height="115" rx="2" fill="#b59a1c"/>
+<text x="53" y="590" class="ntitle">ServoDriver / CameraDriver</text>
+<rect x="53" y="598" width="60" height="15" rx="7" class="st st-partial"/><text x="83" y="609" text-anchor="middle" class="sttext st-partial-t">PARTIAL</text>
+<text x="53" y="632" class="nbody">a SECOND copy of the SERVO contract</text>
+<text x="53" y="647" class="nbody">(minus diagnostics)</text>
+<text x="53" y="676" class="cite"><title>robot_components/driver_protocols.py:61</title>robot_components/driver_protocols.p…</text>
+</g>
+<g id="n-rdcomp"><rect x="680" y="420" width="230" height="115" rx="8" class="node" stroke="#7c5cc4" stroke-width="1.6"/>
+<rect x="680" y="420" width="5" height="115" rx="2" fill="#7c5cc4"/>
+<text x="693" y="440" class="ntitle">component(driver)</text>
+<rect x="693" y="448" width="60" height="15" rx="7" class="st st-partial"/><text x="723" y="459" text-anchor="middle" class="sttext st-partial-t">PARTIAL</text>
+<text x="693" y="482" class="nbody">driver -&gt; robot_components class</text>
+<text x="693" y="497" class="nbody">of its type (else the lk wrapper)</text>
+<text x="693" y="526" class="cite"><title>robot_drivers/component.py:47 (in progress)</title>robot_drivers/component.py:47 (in p…</text>
+</g>
+<g id="n-rdreg"><rect x="1000" y="420" width="230" height="115" rx="8" class="node" stroke="#7c5cc4" stroke-width="1.6" stroke-dasharray="5 4"/>
+<rect x="1000" y="420" width="5" height="115" rx="2" fill="#7c5cc4"/>
+<text x="1013" y="440" class="ntitle">registry: part -&gt; driver</text>
+<rect x="1013" y="448" width="73" height="15" rx="7" class="st st-missing"/><text x="1050" y="459" text-anchor="middle" class="sttext st-missing-t">NOT BUILT</text>
+<text x="1093" y="459" class="his">home of part.component()</text>
+<text x="1013" y="482" class="nbody">each driver declares the part ids /</text>
+<text x="1013" y="497" class="nbody">types it drives (entry point)</text>
+<text x="1013" y="526" class="cite"><title>proposed</title>proposed</text>
+</g>
+<g id="n-rdladder"><rect x="1320" y="420" width="230" height="115" rx="8" class="node" stroke="#7c5cc4" stroke-width="1.6"/>
+<rect x="1320" y="420" width="5" height="115" rx="2" fill="#7c5cc4"/>
+<text x="1333" y="440" class="ntitle">ladder D0-D4 + DriverRulers</text>
+<rect x="1333" y="448" width="60" height="15" rx="7" class="st st-partial"/><text x="1363" y="459" text-anchor="middle" class="sttext st-partial-t">PARTIAL</text>
+<text x="1333" y="482" class="nbody">one ruler set per contract; each</text>
+<text x="1333" y="497" class="nbody">driver names a DriverSpec</text>
+<text x="1333" y="526" class="cite"><title>robot_drivers/ladder.py:37 · driver_rulers.py</title>robot_drivers/ladder.py:37 · driver…</text>
+</g>
+<g id="n-rdcontract"><rect x="680" y="570" width="230" height="115" rx="8" class="node" stroke="#7c5cc4" stroke-width="1.6"/>
+<rect x="680" y="570" width="5" height="115" rx="2" fill="#7c5cc4"/>
+<text x="693" y="590" class="ntitle">SERVO · CAMERA_RGBD</text>
+<rect x="693" y="598" width="60" height="15" rx="7" class="st st-partial"/><text x="723" y="609" text-anchor="middle" class="sttext st-partial-t">PARTIAL</text>
+<text x="760" y="609" class="his">his RobotDriver</text>
+<text x="693" y="632" class="nbody">the outside contract: a Protocol a</text>
+<text x="693" y="647" class="nbody">driver satisfies, not a layer</text>
+<text x="693" y="676" class="cite"><title>robot_models/interfaces/servo.py:28 · :45</title>robot_models/interfaces/servo.py:28…</text>
+</g>
+<g id="n-rdgeneric"><rect x="1000" y="570" width="230" height="115" rx="8" class="node" stroke="#7c5cc4" stroke-width="1.6"/>
+<rect x="1000" y="570" width="5" height="115" rx="2" fill="#7c5cc4"/>
+<text x="1013" y="590" class="ntitle">GenericServo</text>
+<rect x="1013" y="598" width="47" height="15" rx="7" class="st st-built"/><text x="1036" y="609" text-anchor="middle" class="sttext st-built-t">BUILT</text>
+<text x="1013" y="632" class="nbody">the stock driver over any model</text>
+<text x="1013" y="647" class="nbody">(not moteus&#x27; base class today)</text>
+<text x="1013" y="676" class="cite"><title>robot_models/interfaces/generic.py:268</title>robot_models/interfaces/generic.py:…</text>
+</g>
+<g id="n-dmcfg"><rect x="40" y="760" width="230" height="115" rx="8" class="node" stroke="#d9782b" stroke-width="1.6"/>
+<rect x="40" y="760" width="5" height="115" rx="2" fill="#d9782b"/>
+<text x="53" y="780" class="ntitle">MoteusConfig.from_servo()</text>
+<rect x="53" y="788" width="47" height="15" rx="7" class="st st-built"/><text x="76" y="799" text-anchor="middle" class="sttext st-built-t">BUILT</text>
+<text x="107" y="799" class="his">his set_cfg_from_part</text>
+<text x="53" y="822" class="nbody">limits from the composed servo;</text>
+<text x="53" y="837" class="nbody">gains passed in (a tuning result)</text>
+<text x="53" y="866" class="cite"><title>driver_moteus/config.py:72</title>driver_moteus/config.py:72</text>
+</g>
+<g id="n-dmpart"><rect x="360" y="760" width="230" height="115" rx="8" class="node" stroke="#d9782b" stroke-width="1.6"/>
+<rect x="360" y="760" width="5" height="115" rx="2" fill="#d9782b"/>
+<text x="373" y="780" class="ntitle">MoteusServoPart(backend=)</text>
+<rect x="373" y="788" width="47" height="15" rx="7" class="st st-built"/><text x="396" y="799" text-anchor="middle" class="sttext st-built-t">BUILT</text>
+<text x="427" y="799" class="his">his MoteusDriver</text>
+<text x="373" y="822" class="nbody">implements SERVO; backend twin|real</text>
+<text x="373" y="837" class="nbody">(real is read-only today)</text>
+<text x="373" y="866" class="cite"><title>driver_moteus/part.py:108 · :442</title>driver_moteus/part.py:108 · :442</text>
+</g>
+<g id="n-dmcodec"><rect x="680" y="760" width="230" height="115" rx="8" class="node" stroke="#d9782b" stroke-width="1.6"/>
+<rect x="680" y="760" width="5" height="115" rx="2" fill="#d9782b"/>
+<text x="693" y="780" class="ntitle">messages.py</text>
+<rect x="693" y="788" width="47" height="15" rx="7" class="st st-built"/><text x="716" y="799" text-anchor="middle" class="sttext st-built-t">BUILT</text>
+<text x="693" y="822" class="nbody">ServoCommand &lt;-&gt; MoteusCommand</text>
+<text x="693" y="837" class="nbody">MoteusFeedback -&gt; ServoState</text>
+<text x="693" y="866" class="cite"><title>driver_moteus/messages.py:83 · :115</title>driver_moteus/messages.py:83 · :115</text>
+<rect x="870" y="767" width="32" height="20" rx="10" class="dbadge"/><text x="886" y="781" text-anchor="middle" class="dtext">D1</text>
+</g>
+<g id="n-dmtwin"><rect x="1000" y="760" width="230" height="115" rx="8" class="node" stroke="#d9782b" stroke-width="1.6"/>
+<rect x="1000" y="760" width="5" height="115" rx="2" fill="#d9782b"/>
+<text x="1013" y="780" class="ntitle">FirmwareTwin</text>
+<rect x="1013" y="788" width="47" height="15" rx="7" class="st st-built"/><text x="1036" y="799" text-anchor="middle" class="sttext st-built-t">BUILT</text>
+<text x="1013" y="822" class="nbody">the board&#x27;s firmware, copied: conf</text>
+<text x="1013" y="837" class="nbody">table, modes, limits, faults</text>
+<text x="1013" y="866" class="cite"><title>driver_moteus/firmware_twin.py:305</title>driver_moteus/firmware_twin.py:305</text>
+<rect x="1190" y="767" width="32" height="20" rx="10" class="dbadge"/><text x="1206" y="781" text-anchor="middle" class="dtext">D2</text>
+</g>
+<g id="n-dmsdk"><rect x="1320" y="760" width="230" height="115" rx="8" class="node" stroke="#d9782b" stroke-width="1.6"/>
+<rect x="1320" y="760" width="5" height="115" rx="2" fill="#d9782b"/>
+<text x="1333" y="780" class="ntitle">moteus SDK -&gt; fdcanusb</text>
+<rect x="1333" y="788" width="47" height="15" rx="7" class="st st-built"/><text x="1356" y="799" text-anchor="middle" class="sttext st-built-t">BUILT</text>
+<text x="1333" y="822" class="nbody">the vendor path (real backend),</text>
+<text x="1333" y="837" class="nbody">under a query-only transport</text>
+<text x="1333" y="866" class="cite"><title>driver_moteus/part.py:227</title>driver_moteus/part.py:227</text>
+<rect x="1510" y="767" width="32" height="20" rx="10" class="dbadge"/><text x="1526" y="781" text-anchor="middle" class="dtext">D0</text>
+</g>
+<g id="n-rmmodel"><rect x="40" y="950" width="230" height="115" rx="8" class="node" stroke="#2b84c6" stroke-width="1.6"/>
+<rect x="40" y="950" width="5" height="115" rx="2" fill="#2b84c6"/>
+<text x="53" y="970" class="ntitle">Model rungs .from_part()</text>
+<rect x="53" y="978" width="47" height="15" rx="7" class="st st-built"/><text x="76" y="989" text-anchor="middle" class="sttext st-built-t">BUILT</text>
+<text x="107" y="989" class="his">his RobotModel</text>
+<text x="53" y="1012" class="nbody">BldcMotor / Gearbox / FocController</text>
+<text x="53" y="1027" class="nbody">.from_part(datasheet, mapping)</text>
+<text x="53" y="1056" class="cite"><title>robot_models/model_family.py:94 · :244</title>robot_models/model_family.py:94 · :…</text>
+</g>
+<g id="n-rmcompose"><rect x="360" y="950" width="230" height="115" rx="8" class="node" stroke="#2b84c6" stroke-width="1.6"/>
+<rect x="360" y="950" width="5" height="115" rx="2" fill="#2b84c6"/>
+<text x="373" y="970" class="ntitle">compose_servo(m, g, d)</text>
+<rect x="373" y="978" width="47" height="15" rx="7" class="st st-built"/><text x="396" y="989" text-anchor="middle" class="sttext st-built-t">BUILT</text>
+<text x="373" y="1012" class="nbody">three catalog parts -&gt; one</text>
+<text x="373" y="1027" class="nbody">IntegratedServo: what a driver runs</text>
+<text x="373" y="1056" class="cite"><title>robot_models/actuators/servo/compose.py:115</title>robot_models/actuators/servo/compos…</text>
+</g>
+<g id="n-rmjoint"><rect x="680" y="950" width="230" height="115" rx="8" class="node" stroke="#2b84c6" stroke-width="1.6"/>
+<rect x="680" y="950" width="5" height="115" rx="2" fill="#2b84c6"/>
+<text x="693" y="970" class="ntitle">standard joint model</text>
+<rect x="693" y="978" width="47" height="15" rx="7" class="st st-built"/><text x="716" y="989" text-anchor="middle" class="sttext st-built-t">BUILT</text>
+<text x="693" y="1012" class="nbody">RigidJointModel (twin default) or</text>
+<text x="693" y="1027" class="nbody">a servo rung&#x27;s .joint_model()</text>
+<text x="693" y="1056" class="cite"><title>robot_models/joint_model.py:43 · :149</title>robot_models/joint_model.py:43 · :1…</text>
+</g>
+<g id="n-rminner"><rect x="1000" y="950" width="230" height="115" rx="8" class="node" stroke="#2b84c6" stroke-width="1.6"/>
+<rect x="1000" y="950" width="5" height="115" rx="2" fill="#2b84c6"/>
+<text x="1013" y="970" class="ntitle">JOINT_MODEL · CAMERA_MODEL</text>
+<rect x="1013" y="978" width="47" height="15" rx="7" class="st st-built"/><text x="1036" y="989" text-anchor="middle" class="sttext st-built-t">BUILT</text>
+<text x="1013" y="1012" class="nbody">the inner contract: the twin pushes</text>
+<text x="1013" y="1027" class="nbody">on physics through it, nothing else</text>
+<text x="1013" y="1056" class="cite"><title>robot_models/interfaces/joint_model.py:178</title>robot_models/interfaces/joint_model…</text>
+</g>
+<g id="n-rmworld"><rect x="1320" y="950" width="230" height="115" rx="8" class="node" stroke="#2b84c6" stroke-width="1.6"/>
+<rect x="1320" y="950" width="5" height="115" rx="2" fill="#2b84c6"/>
+<text x="1333" y="970" class="ntitle">MujocoWorld</text>
+<rect x="1333" y="978" width="47" height="15" rx="7" class="st st-built"/><text x="1356" y="989" text-anchor="middle" class="sttext st-built-t">BUILT</text>
+<text x="1333" y="1012" class="nbody">ONE world per deployment;</text>
+<text x="1333" y="1027" class="nbody">.joint(name) feeds each servo twin</text>
+<text x="1333" y="1056" class="cite"><title>robot_models/mujoco_world.py:61 · :88</title>robot_models/mujoco_world.py:61 · :…</text>
+</g>
+<g id="n-rppart"><rect x="40" y="1140" width="230" height="115" rx="8" class="node" stroke="#2f9d5d" stroke-width="1.6"/>
+<rect x="40" y="1140" width="5" height="115" rx="2" fill="#2f9d5d"/>
+<text x="53" y="1160" class="ntitle">RobotPart(id, datasheet=)</text>
+<rect x="53" y="1168" width="47" height="15" rx="7" class="st st-built"/><text x="76" y="1179" text-anchor="middle" class="sttext st-built-t">BUILT</text>
+<text x="53" y="1202" class="nbody">pure data: datasheet, ports, views,</text>
+<text x="53" y="1217" class="nbody">measured. No factories on it</text>
+<text x="53" y="1246" class="cite"><title>robotparts/types.py:646 · :680</title>robotparts/types.py:646 · :680</text>
+</g>
+<g id="n-rpcombine"><rect x="360" y="1140" width="230" height="115" rx="8" class="node" stroke="#2f9d5d" stroke-width="1.6"/>
+<rect x="360" y="1140" width="5" height="115" rx="2" fill="#2f9d5d"/>
+<text x="373" y="1160" class="ntitle">Datasheet.combine()</text>
+<rect x="373" y="1168" width="47" height="15" rx="7" class="st st-built"/><text x="396" y="1179" text-anchor="middle" class="sttext st-built-t">BUILT</text>
+<text x="373" y="1202" class="nbody">prefer / pick / why -&gt; datasheet</text>
+<text x="373" y="1217" class="nbody">of record; disagreements kept</text>
+<text x="373" y="1246" class="cite"><title>robotparts/datasheet/datasheet.py:121</title>robotparts/datasheet/datasheet.py:1…</text>
+</g>
+<g id="n-rpextract"><rect x="680" y="1140" width="230" height="115" rx="8" class="node" stroke="#2f9d5d" stroke-width="1.6"/>
+<rect x="680" y="1140" width="5" height="115" rx="2" fill="#2f9d5d"/>
+<text x="693" y="1160" class="ntitle">extract per source</text>
+<rect x="693" y="1168" width="60" height="15" rx="7" class="st st-partial"/><text x="723" y="1179" text-anchor="middle" class="sttext st-partial-t">PARTIAL</text>
+<text x="693" y="1202" class="nbody">sources/&lt;name&gt;.py beside the raw</text>
+<text x="693" y="1217" class="nbody">file; moteus transcribed by hand</text>
+<text x="693" y="1246" class="cite"><title>.../sources/moteus_hardware_specs.py</title>.../sources/moteus_hardware_specs.py</text>
+</g>
+<g id="n-rpraw"><rect x="1000" y="1140" width="230" height="115" rx="8" class="node" stroke="#2f9d5d" stroke-width="1.6"/>
+<rect x="1000" y="1140" width="5" height="115" rx="2" fill="#2f9d5d"/>
+<text x="1013" y="1160" class="ntitle">raw sources</text>
+<rect x="1013" y="1168" width="47" height="15" rx="7" class="st st-built"/><text x="1036" y="1179" text-anchor="middle" class="sttext st-built-t">BUILT</text>
+<text x="1013" y="1202" class="nbody">sources/&lt;name&gt;.html .step .webp</text>
+<text x="1013" y="1217" class="nbody">each pinned by sha256</text>
+<text x="1013" y="1246" class="cite"><title>user/parts/.../mjbots-moteus-r4-11/sources/</title>user/parts/.../mjbots-moteus-r4-11/…</text>
+</g>
+<g id="n-rpinst"><rect x="1320" y="1140" width="230" height="115" rx="8" class="node" stroke="#2f9d5d" stroke-width="1.6" stroke-dasharray="5 4"/>
+<rect x="1320" y="1140" width="5" height="115" rx="2" fill="#2f9d5d"/>
+<text x="1333" y="1160" class="ntitle">this copy&#x27;s facts</text>
+<rect x="1333" y="1168" width="73" height="15" rx="7" class="st st-missing"/><text x="1370" y="1179" text-anchor="middle" class="sttext st-missing-t">NOT BUILT</text>
+<text x="1413" y="1179" class="his">not on RobotPart</text>
+<text x="1333" y="1202" class="nbody">CAN id, adapter, gains, homing,</text>
+<text x="1333" y="1217" class="nbody">calibration: deployment folder</text>
+<text x="1333" y="1246" class="cite"><title>today: RobotConfig / HardwareFolder</title>today: RobotConfig / HardwareFolder</text>
+</g>
+<rect x="929" y="1176" width="52" height="15" rx="4" class="lbg"/><text x="955" y="1186" text-anchor="middle" class="elabel">extract</text>
+<rect x="609" y="1176" width="52" height="15" rx="4" class="lbg"/><text x="635" y="1186" text-anchor="middle" class="elabel">combine</text>
+<rect x="280" y="1176" width="70" height="15" rx="4" class="lbg"/><text x="315" y="1186" text-anchor="middle" class="elabel">slots into</text>
+<rect x="161" y="1086" width="106" height="15" rx="4" class="lbg"/><text x="214" y="1098" text-anchor="middle" class="elabel">from_part builds</text>
+<rect x="286" y="986" width="58" height="15" rx="4" class="lbg"/><text x="315" y="996" text-anchor="middle" class="elabel">composes</text>
+<rect x="612" y="986" width="46" height="15" rx="4" class="lbg"/><text x="635" y="996" text-anchor="middle" class="elabel">builds</text>
+<rect x="321" y="906" width="88" height="15" rx="4" class="lbg"/><text x="365" y="916" text-anchor="middle" class="elabel">builds config</text>
+<rect x="920" y="986" width="70" height="15" rx="4" class="lbg"/><text x="955" y="996" text-anchor="middle" class="elabel">implements</text>
+<rect x="1240" y="986" width="70" height="15" rx="4" class="lbg"/><text x="1275" y="996" text-anchor="middle" class="elabel">implements</text>
+<rect x="1121" y="906" width="52" height="15" rx="4" class="lbg"/><text x="1147" y="916" text-anchor="middle" class="elabel">runs on</text>
+<rect x="280" y="796" width="70" height="15" rx="4" class="lbg"/><text x="315" y="806" text-anchor="middle" class="elabel">configures</text>
+<rect x="618" y="796" width="34" height="15" rx="4" class="lbg"/><text x="635" y="806" text-anchor="middle" class="elabel">uses</text>
+<rect x="938" y="796" width="34" height="15" rx="4" class="lbg"/><text x="955" y="806" text-anchor="middle" class="elabel">twin</text>
+<rect x="1252" y="796" width="46" height="15" rx="4" class="lbg"/><text x="1275" y="806" text-anchor="middle" class="elabel">copies</text>
+<rect x="641" y="716" width="70" height="15" rx="4" class="lbg"/><text x="676" y="726" text-anchor="middle" class="elabel">implements</text>
+<rect x="920" y="606" width="70" height="15" rx="4" class="lbg"/><text x="955" y="616" text-anchor="middle" class="elabel">implements</text>
+<rect x="481" y="640" width="40" height="15" rx="4" class="lbg"/><text x="501" y="652" text-anchor="middle" class="elabel">wraps</text>
+<rect x="298" y="456" width="34" height="15" rx="4" class="lbg"/><text x="315" y="466" text-anchor="middle" class="elabel">is a</text>
+<rect x="612" y="456" width="46" height="15" rx="4" class="lbg"/><text x="635" y="466" text-anchor="middle" class="elabel">builds</text>
+<rect x="935" y="456" width="40" height="15" rx="4" class="lbg"/><text x="955" y="466" text-anchor="middle" class="elabel">calls</text>
+<rect x="961" y="376" width="82" height="15" rx="4" class="lbg"/><text x="1002" y="386" text-anchor="middle" class="elabel">maps to part</text>
+<rect x="481" y="376" width="118" height="15" rx="4" class="lbg"/><text x="540" y="386" text-anchor="middle" class="elabel">holds one per part</text>
+<rect x="271" y="266" width="88" height="15" rx="4" class="lbg"/><text x="315" y="276" text-anchor="middle" class="elabel">holds (today)</text>
+<rect x="481" y="206" width="34" height="15" rx="4" class="lbg"/><text x="498" y="216" text-anchor="middle" class="elabel">owns</text>
+<rect x="292" y="116" width="46" height="15" rx="4" class="lbg"/><text x="315" y="126" text-anchor="middle" class="elabel">serves</text>
+<rect x="588" y="190" width="94" height="15" rx="4" class="lbg"/><text x="635" y="202" text-anchor="middle" class="elabel">becomes a view</text>
+<rect x="1095" y="116" width="40" height="15" rx="4" class="lbg"/><text x="1115" y="126" text-anchor="middle" class="elabel problem">backs</text>
+<rect x="1441" y="206" width="70" height="15" rx="4" class="lbg"/><text x="1476" y="216" text-anchor="middle" class="elabel">parameters</text>
+<rect x="929" y="266" width="52" height="15" rx="4" class="lbg"/><text x="955" y="276" text-anchor="middle" class="elabel">detects</text>
+</svg></div>
+
+<h2>What I'd change in your frame</h2>
+<ol><li><b>There is no <code>RobotDriver</code> layer.</b> Your chain RobotModel → MoteusDriver → RobotDriver → RobotComponent reads as four boxes, but in code "RobotDriver" is the <i>contract</i> (SERVO, a Protocol) that <code>MoteusServoPart</code> satisfies. Draw it as a socket the driver plugs into, not a box it passes through. Real chain: <b>model → MoteusServoPart ⊨ SERVO → ServoComponent</b>.</li>
+<li><b>The part stops at <code>part.component(backend=real|twin)</code> (your call today).</b> The hardware interface is per deployment: <code>like_keras.part.hardware(rd, parts)</code> already says it is "the hardware interface of rd as a System of part components", and robot_msgs' docstring quotes you on 11-28: "a HardwareInterface to a Particular Deployment". So the shared MuJoCo world, CAN bus, clock and recorder hang off the deployment, never off a part.</li>
+<li><b><code>part.component()</code> can't be a method on <code>RobotPart</code>.</b> robotparts is pure data, and the rule is that the arrows only point up (driver_moteus never imports robotparts; robot_models duck-types it). A method would make robotparts import every driver. Put it in robot_drivers as a <b>registry</b>: each driver package declares the part ids and types it drives. The same registry is what RobotDx D4 needs (DeviceAddress → part → driver → component). One lookup serves both.</li>
+<li><b>A catalog part isn't what gets a component. An assembly is.</b> The moteus r4.11 can't build a twin by itself: the twin needs <code>compose_servo(motor, gearbox, drive)</code>. So the thing with a driver is the servo assembly (three RobotParts), and its driver is chosen by its drive.</li>
+<li><b>Type data and this-copy data are different.</b> RobotPart is the model number: datasheet, bench measurements. CAN id, adapter serial, PID gains (a TuneGains result), homed offsets and the calibrated parameters (<code>RobotTwin.calibrate()</code>) belong to one copy, so they live in the deployment folder (<code>RobotConfig</code> / <code>HardwareFolder</code> today). "The part knows its measurements" holds for the type only.</li>
+<li><b>Three things exist twice. Each should be one:</b> (1) the outside contract: robot_models' <code>Servo</code> and robot_components' <code>ServoDriver</code>. robot_components should import it from robot_drivers. (2) the component: like_keras' generated <code>part_component</code> and <code>ServoComponent</code>. (3) the hardware interface: robot_msgs' joint table over sim2real backends, and the like_keras PartTree. The joint table should become a joint-named <i>view</i> of the PartTree.</li>
+<li><b>The sim2real rack backends are the main leak.</b> <code>RackBoardBackend</code> / <code>RackTwinBackend</code> reach CAN 11 without driver_moteus, so they skip the D1/D2 rulers. While they exist, a green ladder doesn't cover the path the rig actually runs. Retiring them into "PartTree on backend X" is what makes the ladder mean something.</li></ol>
+
+<h2>Where each D-level sits</h2>
+<div class="tbl"><table><tr><th>level</th><th>what</th><th>passes when</th><th>on the stack</th><th>oracle</th><th>ruler today</th></tr>
+<tr><td><b>D0</b></td><td>vendor only</td><td>the maker&#x27;s SDK alone</td><td>moteus SDK -&gt; fdcanusb (driver_moteus/part.py:227)</td><td>the device</td><td>skipped off-device (driver&#x27;s own gated example)</td></tr>
+<tr><td><b>D1</b></td><td>our driver</td><td>robot_msgs &lt;-&gt; vendor types, lossless</td><td>messages.py (driver_moteus/messages.py:83)</td><td>the round trip</td><td>robot_drivers/ladder.py: round_trip_mismatches (in progress)</td></tr>
+<tr><td><b>D2</b></td><td>firmware twin</td><td>recorded real session replays: accept / reject / clamp identical</td><td>FirmwareTwin (firmware_twin.py:305) on the standard model via JOINT_MODEL</td><td>the device&#x27;s recorded replies</td><td>DriverRulers replay + model_is_standard (built in robot_models, moving)</td></tr>
+<tr><td><b>D3</b></td><td>like_keras component</td><td>driver inside its type&#x27;s component</td><td>ServoComponent (robot_components/servo.py:28)</td><td>the component&#x27;s ports</td><td>robot_drivers component.check_component (in progress)</td></tr>
+<tr><td><b>D4</b></td><td>RobotDx</td><td>plug in -&gt; type -&gt; registry -&gt; component; every tab fills, Command included</td><td>RobotDx through attach_hardware (deployment level)</td><td>io-diagnostics&#x27; host</td><td>not built: plugins still open the port directly</td></tr></table></div>
+
+<h2>Every box: built / partial / not built</h2>
+<div class="tbl"><table><tr><th>package</th><th>box</th><th>status</th><th>what it is</th><th>code</th><th>D</th></tr>
+<tr><td><span class="dot" style="background:#1f9e9e"></span>deployment level</td><td><b>serve / attach_hardware</b></td><td><span class="pill st-built">BUILT</span></td><td>the remote hardware interface: a script or RobotDx attaches</td><td><code>like_keras/part.py:553 · :661</code></td><td></td></tr>
+<tr><td><span class="dot" style="background:#1f9e9e"></span>deployment level</td><td><b>Deployment: shared things</b></td><td><span class="pill st-concept">OWNED HERE</span></td><td>one MujocoWorld · the CAN bus clock · data recorder · threads</td><td><code>like_keras/deployment.py:160</code></td><td></td></tr>
+<tr><td><span class="dot" style="background:#1f9e9e"></span>deployment level</td><td><b>part_component() (old path)</b></td><td><span class="pill st-partial">PARTIAL</span></td><td>generated 7-port wrapper; stays until robot_components replaces it</td><td><code>like_keras/part.py:273</code></td><td></td></tr>
+<tr><td><span class="dot" style="background:#1f9e9e"></span>deployment level</td><td><b>HardwareInterface</b><br><span class=his2>his part.to_hardware_interface()</span></td><td><span class="pill st-partial">PARTIAL</span></td><td>hardware(rd, parts) -&gt; PartTree: every part&#x27;s component, ONE robot</td><td><code>like_keras/part.py:456 · :309</code></td><td></td></tr>
+<tr><td><span class="dot" style="background:#64748b"></span>robot_msgs</td><td><b>HardwareInterface (joints)</b></td><td><span class="pill st-built">BUILT</span></td><td>joint-named read()/write() over ONE backend, per HardwareDeployment</td><td><code>robot_msgs/control/hardware_interface.py:120</code></td><td></td></tr>
+<tr><td><span class="dot" style="background:#64748b"></span>robot_msgs</td><td><b>DeviceAddress</b></td><td><span class="pill st-built">BUILT</span></td><td>Usb | Can | Serial | Ethernet ... what plug-in detection hands over</td><td><code>robot_msgs/control/device_address.py:237</code></td><td></td></tr>
+<tr><td><span class="dot" style="background:#c0567d"></span>io-diagnostics</td><td><b>RobotDx</b></td><td><span class="pill st-partial">PARTIAL</span></td><td>plugins open the port themselves; no registry; Command tab on a lane</td><td><code>io-diagnostics/plugins.d/moteus_servo.toml</code></td><td>D4</td></tr>
+<tr><td><span class="dot" style="background:#9a6b3f"></span>sim2real</td><td><b>Rack backends</b></td><td><span class="pill st-leak">LEAK</span></td><td>reach CAN 11 WITHOUT driver_moteus, so no D1/D2 ruler covers them</td><td><code>sim2real/hardware/mujoco.py:160 · real.py:127</code></td><td></td></tr>
+<tr><td><span class="dot" style="background:#9a6b3f"></span>sim2real</td><td><b>RobotTwin.calibrate()</b></td><td><span class="pill st-built">BUILT</span></td><td>fits THIS copy&#x27;s parameters (instance data, not part data)</td><td><code>sim2real/twin.py:802</code></td><td></td></tr>
+<tr><td><span class="dot" style="background:#b59a1c"></span>robot_components</td><td><b>RobotComponent: the cell</b></td><td><span class="pill st-built">BUILT</span></td><td>ports, status transition(), control input, diagnostics every 1 s</td><td><code>robot_components/robot.py:87 · status.py:52</code></td><td></td></tr>
+<tr><td><span class="dot" style="background:#b59a1c"></span>robot_components</td><td><b>ServoComponent(driver=)</b><br><span class=his2>his RobotComponent</span></td><td><span class="pill st-built">BUILT</span></td><td>ONE per part; reaches the driver only through ServoDriver</td><td><code>robot_components/servo.py:28</code></td><td>D3</td></tr>
+<tr><td><span class="dot" style="background:#b59a1c"></span>robot_components</td><td><b>ServoDriver / CameraDriver</b></td><td><span class="pill st-partial">PARTIAL</span></td><td>a SECOND copy of the SERVO contract (minus diagnostics)</td><td><code>robot_components/driver_protocols.py:61</code></td><td></td></tr>
+<tr><td><span class="dot" style="background:#7c5cc4"></span>robot_drivers</td><td><b>component(driver)</b></td><td><span class="pill st-partial">PARTIAL</span></td><td>driver -&gt; robot_components class of its type (else the lk wrapper)</td><td><code>robot_drivers/component.py:47 (in progress)</code></td><td></td></tr>
+<tr><td><span class="dot" style="background:#7c5cc4"></span>robot_drivers</td><td><b>registry: part -&gt; driver</b><br><span class=his2>home of part.component()</span></td><td><span class="pill st-missing">NOT BUILT</span></td><td>each driver declares the part ids / types it drives (entry point)</td><td><code>proposed</code></td><td></td></tr>
+<tr><td><span class="dot" style="background:#7c5cc4"></span>robot_drivers</td><td><b>ladder D0-D4 + DriverRulers</b></td><td><span class="pill st-partial">PARTIAL</span></td><td>one ruler set per contract; each driver names a DriverSpec</td><td><code>robot_drivers/ladder.py:37 · driver_rulers.py</code></td><td></td></tr>
+<tr><td><span class="dot" style="background:#7c5cc4"></span>robot_drivers</td><td><b>SERVO · CAMERA_RGBD</b><br><span class=his2>his RobotDriver</span></td><td><span class="pill st-partial">PARTIAL</span></td><td>the outside contract: a Protocol a driver satisfies, not a layer</td><td><code>robot_models/interfaces/servo.py:28 · :45</code></td><td></td></tr>
+<tr><td><span class="dot" style="background:#7c5cc4"></span>robot_drivers</td><td><b>GenericServo</b></td><td><span class="pill st-built">BUILT</span></td><td>the stock driver over any model (not moteus&#x27; base class today)</td><td><code>robot_models/interfaces/generic.py:268</code></td><td></td></tr>
+<tr><td><span class="dot" style="background:#d9782b"></span>driver_moteus</td><td><b>MoteusConfig.from_servo()</b><br><span class=his2>his set_cfg_from_part</span></td><td><span class="pill st-built">BUILT</span></td><td>limits from the composed servo; gains passed in (a tuning result)</td><td><code>driver_moteus/config.py:72</code></td><td></td></tr>
+<tr><td><span class="dot" style="background:#d9782b"></span>driver_moteus</td><td><b>MoteusServoPart(backend=)</b><br><span class=his2>his MoteusDriver</span></td><td><span class="pill st-built">BUILT</span></td><td>implements SERVO; backend twin|real (real is read-only today)</td><td><code>driver_moteus/part.py:108 · :442</code></td><td></td></tr>
+<tr><td><span class="dot" style="background:#d9782b"></span>driver_moteus</td><td><b>messages.py</b></td><td><span class="pill st-built">BUILT</span></td><td>ServoCommand &lt;-&gt; MoteusCommand MoteusFeedback -&gt; ServoState</td><td><code>driver_moteus/messages.py:83 · :115</code></td><td>D1</td></tr>
+<tr><td><span class="dot" style="background:#d9782b"></span>driver_moteus</td><td><b>FirmwareTwin</b></td><td><span class="pill st-built">BUILT</span></td><td>the board&#x27;s firmware, copied: conf table, modes, limits, faults</td><td><code>driver_moteus/firmware_twin.py:305</code></td><td>D2</td></tr>
+<tr><td><span class="dot" style="background:#d9782b"></span>driver_moteus</td><td><b>moteus SDK -&gt; fdcanusb</b></td><td><span class="pill st-built">BUILT</span></td><td>the vendor path (real backend), under a query-only transport</td><td><code>driver_moteus/part.py:227</code></td><td>D0</td></tr>
+<tr><td><span class="dot" style="background:#2b84c6"></span>robot_models</td><td><b>Model rungs .from_part()</b><br><span class=his2>his RobotModel</span></td><td><span class="pill st-built">BUILT</span></td><td>BldcMotor / Gearbox / FocController .from_part(datasheet, mapping)</td><td><code>robot_models/model_family.py:94 · :244</code></td><td></td></tr>
+<tr><td><span class="dot" style="background:#2b84c6"></span>robot_models</td><td><b>compose_servo(m, g, d)</b></td><td><span class="pill st-built">BUILT</span></td><td>three catalog parts -&gt; one IntegratedServo: what a driver runs</td><td><code>robot_models/actuators/servo/compose.py:115</code></td><td></td></tr>
+<tr><td><span class="dot" style="background:#2b84c6"></span>robot_models</td><td><b>standard joint model</b></td><td><span class="pill st-built">BUILT</span></td><td>RigidJointModel (twin default) or a servo rung&#x27;s .joint_model()</td><td><code>robot_models/joint_model.py:43 · :149</code></td><td></td></tr>
+<tr><td><span class="dot" style="background:#2b84c6"></span>robot_models</td><td><b>JOINT_MODEL · CAMERA_MODEL</b></td><td><span class="pill st-built">BUILT</span></td><td>the inner contract: the twin pushes on physics through it, nothing else</td><td><code>robot_models/interfaces/joint_model.py:178</code></td><td></td></tr>
+<tr><td><span class="dot" style="background:#2b84c6"></span>robot_models</td><td><b>MujocoWorld</b></td><td><span class="pill st-built">BUILT</span></td><td>ONE world per deployment; .joint(name) feeds each servo twin</td><td><code>robot_models/mujoco_world.py:61 · :88</code></td><td></td></tr>
+<tr><td><span class="dot" style="background:#2f9d5d"></span>robotparts</td><td><b>RobotPart(id, datasheet=)</b></td><td><span class="pill st-built">BUILT</span></td><td>pure data: datasheet, ports, views, measured. No factories on it</td><td><code>robotparts/types.py:646 · :680</code></td><td></td></tr>
+<tr><td><span class="dot" style="background:#2f9d5d"></span>robotparts</td><td><b>Datasheet.combine()</b></td><td><span class="pill st-built">BUILT</span></td><td>prefer / pick / why -&gt; datasheet of record; disagreements kept</td><td><code>robotparts/datasheet/datasheet.py:121</code></td><td></td></tr>
+<tr><td><span class="dot" style="background:#2f9d5d"></span>robotparts</td><td><b>extract per source</b></td><td><span class="pill st-partial">PARTIAL</span></td><td>sources/&lt;name&gt;.py beside the raw file; moteus transcribed by hand</td><td><code>.../sources/moteus_hardware_specs.py</code></td><td></td></tr>
+<tr><td><span class="dot" style="background:#2f9d5d"></span>robotparts</td><td><b>raw sources</b></td><td><span class="pill st-built">BUILT</span></td><td>sources/&lt;name&gt;.html .step .webp each pinned by sha256</td><td><code>user/parts/.../mjbots-moteus-r4-11/sources/</code></td><td></td></tr>
+<tr><td><span class="dot" style="background:#2f9d5d"></span>robotparts</td><td><b>this copy&#x27;s facts</b><br><span class=his2>not on RobotPart</span></td><td><span class="pill st-missing">NOT BUILT</span></td><td>CAN id, adapter, gains, homing, calibration: deployment folder</td><td><code>today: RobotConfig / HardwareFolder</code></td><td></td></tr></table></div>
+
+<h2>Your call</h2>
+<ul><li><b>Which hardware interface survives at the deployment level?</b><br>The like_keras PartTree is the object. robot_msgs' <code>HardwareInterface</code> stays as its joint-named view, so scripts keep <code>hw.read()/hw.write()</code>. Default if you don't pick: this.</li>
+<li><b>Is the unit that gets a component an assembly (servo = motor + gearbox + drive) or a single catalog part?</b><br>Assembly, with its driver chosen by its drive part. Default: assembly.</li>
+<li><b>Where does the part → driver binding live?</b><br>A registry in robot_drivers that each driver package fills (decentralized self-description), not RobotPart. Default: that.</li></ul>
+<p class="legend">Already decided today, drawn as such: no <code>part.to_hardware_interface()</code>, the part stops at
+<code>part.component(backend=)</code>; robot_drivers owns the outside contracts, rulers, generic driver and component
+wrapper; every driver has a firmware twin on the standard robot_models model; ladder D0 → D4.</p>
+<p class="legend">Built by <code>/home/bam/robot_models/tools/build_robot_part_stack_report.py</code> (one spec → this page and the canvas).</p>
+</main></body></html>
