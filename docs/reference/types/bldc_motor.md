@@ -412,7 +412,7 @@ Variants on rung M5: [`M5.dcmotor`](#rung-m5-dcmotor).
 
 # Outside
 
-`bldc_motor` **has no outside**: a motor sits inside an integrated_servo, whose driver is the one talked to ([PEP 0009](../../peps/0009-which-types-have-an-outside.md)). So it has parameters, models and a generic part only. The part types with an outside: [`camera`](camera.md), [`conveyor`](conveyor.md), [`depth_camera`](depth_camera.md), [`encoder`](encoder.md), [`gripper`](gripper.md), [`hyperspectral_camera`](hyperspectral_camera.md), [`integrated_servo`](integrated_servo.md), [`light`](light.md).
+`bldc_motor` **has no outside**: a motor sits inside an integrated_servo, whose driver is the one talked to ([PEP 0009](../../peps/0009-which-types-have-an-outside.md)). So it has parameters, models and a generic part only. The part types with an outside: [`camera`](camera.md), [`conveyor`](conveyor.md), [`depth_camera`](depth_camera.md), [`encoder`](encoder.md), [`gripper`](gripper.md), [`hyperspectral_camera`](hyperspectral_camera.md), [`integrated_servo`](integrated_servo.md), `light`.
 
 # Generic
 

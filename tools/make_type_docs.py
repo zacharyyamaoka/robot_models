@@ -1179,7 +1179,11 @@ def outside_section(type_: str, out: PurePosixPath) -> list[str]:
     if key is None:
         if type_ not in NO_OUTSIDE_WHY:
             raise KeyError(f"{type_} has no outside: add the reason to NO_OUTSIDE_WHY (PEP 0009)")
-        others = ", ".join(link(code(other, False), f"{other}.md") for other in sorted(CONTRACT_OF))
+        # WHY link only types with a page here: robot_drivers' outsides include types robot_models has no ladder for
+        # ("light", a switched part), and a link to a missing page fails `mkdocs build --strict`.
+        has_page = {other for other in CONTRACT_OF if (ROOT / SITE_TYPES / f"{other}.md").is_file()}
+        others = ", ".join(link(code(other, False), f"{other}.md") if other in has_page else code(other, False)
+                           for other in sorted(CONTRACT_OF))
         return [(f"{code(type_, False)} **has no outside**: {prose(NO_OUTSIDE_WHY[type_])} ({pep_0009}). So it has "
                  f"parameters, models and a generic part only. The part types with an outside: {others}."), ""]
     contract = CONTRACTS[key]

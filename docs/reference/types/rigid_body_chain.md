@@ -401,7 +401,7 @@ Variants on rung M6: [`M6.residual`](#rung-m6-residual).
 
 # Outside
 
-`rigid_body_chain` **has no outside**: an arm is a robot description assembled from parts, owned by robot_descriptions and sim2real; its joints' servos have the outsides ([PEP 0009](../../peps/0009-which-types-have-an-outside.md)). So it has parameters, models and a generic part only. The part types with an outside: [`camera`](camera.md), [`conveyor`](conveyor.md), [`depth_camera`](depth_camera.md), [`encoder`](encoder.md), [`gripper`](gripper.md), [`hyperspectral_camera`](hyperspectral_camera.md), [`integrated_servo`](integrated_servo.md).
+`rigid_body_chain` **has no outside**: an arm is a robot description assembled from parts, owned by robot_descriptions and sim2real; its joints' servos have the outsides ([PEP 0009](../../peps/0009-which-types-have-an-outside.md)). So it has parameters, models and a generic part only. The part types with an outside: [`camera`](camera.md), [`conveyor`](conveyor.md), [`depth_camera`](depth_camera.md), [`encoder`](encoder.md), [`gripper`](gripper.md), [`hyperspectral_camera`](hyperspectral_camera.md), [`integrated_servo`](integrated_servo.md), `light`.
 
 # Generic
 

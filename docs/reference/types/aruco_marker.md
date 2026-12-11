@@ -187,7 +187,7 @@ Spec: PEP 0004 §5.13 and §6.12.
 
 # Outside
 
-`aruco_marker` **has no outside**: a marker is seen through a camera's outside; no driver talks to the marker itself ([PEP 0009](../../peps/0009-which-types-have-an-outside.md)). So it has parameters, models and a generic part only. The part types with an outside: [`camera`](camera.md), [`conveyor`](conveyor.md), [`depth_camera`](depth_camera.md), [`encoder`](encoder.md), [`gripper`](gripper.md), [`hyperspectral_camera`](hyperspectral_camera.md), [`integrated_servo`](integrated_servo.md).
+`aruco_marker` **has no outside**: a marker is seen through a camera's outside; no driver talks to the marker itself ([PEP 0009](../../peps/0009-which-types-have-an-outside.md)). So it has parameters, models and a generic part only. The part types with an outside: [`camera`](camera.md), [`conveyor`](conveyor.md), [`depth_camera`](depth_camera.md), [`encoder`](encoder.md), [`gripper`](gripper.md), [`hyperspectral_camera`](hyperspectral_camera.md), [`integrated_servo`](integrated_servo.md), `light`.
 
 # Generic
 
