@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "robot-models-lib"
-version = "0.10.0"
+version = "0.11.0"
 description = "Generic physical models of robot part types (no maker, no SKU): each type a ladder of models from ideal to learned, every rung with its parameters, equation and references."
 readme = "README.md"
 authors = [{ name = "Zach Yamaoka" }]
@@ -43,7 +43,7 @@ requires-python = ">=3.11"
 # WHY >=0.27.0: interfaces.servo re-exports robot_msgs.control.ServoSettings, first released in 0.27.0 (2026-12-09).
 # WHY >=0.34.0: interfaces.signatures' joint_model takes robot_msgs.control.JointPhysics, first released in 0.34.0
 # (2026-12-10, PEP 0013 step 2); camera_model's command is CameraSettings + Pose, no longer CameraCommand.
-dependencies = ["robot-msgs>=0.34.0", "numpy>=1.26"]
+dependencies = ["robot-msgs>=0.35.0", "numpy>=1.26"]
 
 [project.optional-dependencies]
 # WHY coal (the hpp-fcl successor) and trimesh: the exact-mesh first contact of the kinematic homing

@@ -37,7 +37,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
-from robot_msgs.control import JointCommand, JointPhysics
+from robot_msgs.control import JointCommand, JointPhysics, SwitchCommand, SwitchSettings, SwitchState
 from robot_msgs.geometry import Pose
 from robot_msgs.sensor import CameraInfo, CameraSettings, Image, JointState, RgbdFrame
 from robot_msgs.std import Header
@@ -85,7 +85,25 @@ def camera_model(settings: CameraSettings, pose: Pose | None, /, *, dt_s: float,
 
 camera_model.utilities = CAMERA_MODEL_UTILITIES  # check_comms, reset
 
-SIGNATURES: dict[str, Callable[..., Any]] = {"joint_model": joint_model, "camera_model": camera_model}
+SWITCH_MODEL_UTILITIES = (
+    Utility("check_comms", "Check communication", "read the switch once and report whether it is on", "query"),
+    Utility("reset", "Reset…", "switch it off at its built settings; the clock starts again", "changes"),
+)
+
+
+# WHY a model for a part this simple (robot_drivers PEP 0001: every driver's twin runs on robot_models' standard model
+# for its type) and WHY the watchdog lives in it: the dead-man is the one behaviour a relay-switched halogen has besides
+# on and off, so every twin (robot_drivers' IdealSwitch, driver_iot_relay's) times out the same way.
+def switch_model(command: SwitchCommand | None, /, *, dt_s: float, switching: SwitchSettings) -> SwitchState:
+    """A relay: on or off as commanded (None = no command this tick), the switch `dt_s` later out. With
+    `switching.watchdog_timeout` > 0 it switches off on its own once that long passes with no command; any command is
+    the keep-alive; 0 = latched. Zach, 2026-12-03: "its very simple interface just supports on and off"."""
+
+
+switch_model.utilities = SWITCH_MODEL_UTILITIES  # check_comms, reset
+
+SIGNATURES: dict[str, Callable[..., Any]] = {"joint_model": joint_model, "camera_model": camera_model,
+                                             "switch_model": switch_model}
 """The inner signatures by name."""
 
 # ---------------------------------------------------------------------------------- reading a signature
@@ -164,11 +182,20 @@ def contract_from_signature(signature, *, protocol: type, part_type: str | None 
                     signature=signature)
 
 
+def _required(kind: Any) -> Any:
+    """`X | None` -> X: a port that may be None on the stepped call ("no command this tick", switch_model) is still
+    commanded with an X through a part behind the record."""
+    arguments = typing.get_args(kind)
+    if arguments and type(None) in arguments and len(arguments) == 2:
+        return next(argument for argument in arguments if argument is not type(None))
+    return kind
+
+
 def _command_type(block: Block, bundle: type | None, port_name: str | None) -> type | None:
     if not block.inputs:
         return None
     if len(block.inputs) == 1 and bundle is None:
-        return block.inputs[0].type
+        return _required(block.inputs[0].type)
     if port_name is not None and bundle is None:
         named = [port for port in block.inputs if port.name == port_name]
         if not named:
@@ -240,6 +267,38 @@ class SteppedCamera:
     def reset(self) -> None:
         """Back to its clock's start; the optics and the scene are as built."""
         self.time_s = 0.0
+
+
+class SteppedSwitch:
+    """`switch_model` in stepped mode: a relay with its watchdog. The settings (`switching`, robot_msgs
+    SwitchSettings) go to `__init__`; one command or None (no command this tick) and the clock to `__call__`.
+
+    Any command is the keep-alive: it sets the switch and restarts the watchdog. With `watchdog_timeout` > 0 the switch
+    goes off once that long has passed with no command; 0 or None = latched (never times out)."""
+
+    def __init__(self, *, switching: SwitchSettings, name: str = "switch"):
+        if not isinstance(switching, SwitchSettings):
+            raise TypeError(f"a switch model takes robot_msgs SwitchSettings, got {type(switching).__name__}")
+        self.switching, self.name = switching, name
+        self.reset()
+
+    def __call__(self, command: SwitchCommand | None, /, *, dt_s: float) -> SwitchState:
+        if command is not None:
+            if tuple(command.name) != (self.name,):
+                raise ValueError(f"{self.name!r} takes a command naming ({self.name!r},), got {tuple(command.name)}")
+            self.on, self.quiet_s = command.on, 0.0
+        else:
+            self.quiet_s += dt_s
+        self.time_s += dt_s
+        timeout = self.switching.watchdog_timeout or 0.0
+        # WHY 1e-9: whole ticks summed in floats (ten 0.1 s ticks are 0.9999999999999999 s) still reach the timeout
+        if timeout > 0.0 and self.quiet_s >= timeout - 1e-9:
+            self.on = False
+        return SwitchState(name=(self.name,), on=self.on, header=Header(stamp=self.time_s))
+
+    def reset(self) -> None:
+        """Off, at its built settings; the clock and the watchdog start again."""
+        self.on, self.quiet_s, self.time_s = False, 0.0, 0.0
 
 
 class FreeRunning:
@@ -337,12 +396,12 @@ class InnerModel:
 
     def settings(self) -> Any:
         """The model's one settings dataclass, as it holds it (a part: `settings()`; a callable: the attribute named
-        like the setting, `physics` or `optics`)."""
+        like the setting, `physics`, `optics` or `switching`)."""
         settings = getattr(self.model, "settings", None)
         if callable(settings):
             return settings()
         held = getattr(self.model, "stepped", self.model)
-        for name in ("physics", "optics"):
+        for name in ("physics", "optics", "switching"):
             if hasattr(held, name):
                 return getattr(held, name)
         return None

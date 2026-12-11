@@ -46,10 +46,12 @@ from robot_models.interfaces.backlash_transmission import BacklashTransmission
 # WHY apart from CONTRACTS (docs/peps/0011): these are the INNER seams, twin -> physics model, not part outsides.
 from robot_models.interfaces.camera_model import CAMERA_MODEL, camera_model_part
 from robot_models.interfaces.joint_model import JOINT_MODEL, JointPhysics, joint_model_part
+from robot_models.interfaces.switch_model import SWITCH_MODEL, SteppedSwitch
 
-INNER_CONTRACTS: dict[str, Contract] = {c.key: c for c in (JOINT_MODEL, CAMERA_MODEL)}
+INNER_CONTRACTS: dict[str, Contract] = {c.key: c for c in (JOINT_MODEL, CAMERA_MODEL, SWITCH_MODEL)}
 """The inner seams by key: ``joint_model`` (JointCommand effort in, JointState out, JointPhysics settings) and
-``camera_model`` (CameraSettings + Pose in, RgbdFrame out, CameraInfo optics). A driver's firmware twin pushes on a model
+``camera_model`` (CameraSettings + Pose in, RgbdFrame out, CameraInfo optics) and ``switch_model`` (SwitchCommand in,
+SwitchState out, SwitchSettings with the watchdog; 0.11). A driver's firmware twin pushes on a model
 through one of these; both are derived from typed function signatures (``interfaces.signatures``, docs/peps/0013)."""
 
 
@@ -71,5 +73,5 @@ def __getattr__(name: str):
 __all__ = [
     "ActuatorBase", "BacklashTransmission", "Contract", "PART_CALLS", "Part", "PartBase", "SIDE_EFFECTS",
     "STANDARD_TITLES", "Utility", "UtilityResult", "same_value", "settings_changes", "settings_values",
-    "CAMERA_MODEL", "INNER_CONTRACTS", "JOINT_MODEL", "JointPhysics", "camera_model_part", "joint_model_part",
+    "CAMERA_MODEL", "INNER_CONTRACTS", "JOINT_MODEL", "SWITCH_MODEL", "SteppedSwitch", "JointPhysics", "camera_model_part", "joint_model_part",
 ]
