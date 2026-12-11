@@ -1,7 +1,7 @@
 """Current in, joint out: a motor rung and a gearbox rung, composed as data and run as pure functions (PEP 0015).
 
 The FOC drive commands a q-axis current, not a torque. Today every joint model takes `step(torque_nm, dt_s)` and the
-drive's twin multiplies by ITS OWN belief of kt before it pushes (driver_moteus firmware_twin.advance_to), so the motor's
+drive's firmware twin multiplies by ITS OWN belief of kt before it pushes (PEP 0015, Context), so the motor's
 physics never runs. PEP 0015 moves the servo's inner seam to current; this module is its pure core:
 
     from robot_models.actuators.servo import BldcMotor, Gearbox
@@ -51,8 +51,8 @@ class Drivetrain:
                    gearbox_model: str = "M1.datasheet") -> Drivetrain:
         """Both rungs from their parts (robotparts datasheets or bound `BldcMotor` / `Gearbox`), picked by ladder key.
 
-        WHY these defaults: the highest rungs the pendulum's JMC 60ASM200 and AD60 datasheets fill (the motor states no
-        friction, so its M1 equals M0; the box states its efficiency, read at M1)."""
+        WHY these defaults: the highest rungs a bare motor's and a reducer's datasheets usually fill (makers state no
+        motor friction, so its M1 equals M0; a reducer's efficiency is stated and read at M1)."""
         return cls(MOTOR_MODELS[motor_model].from_part(motor), GEARBOX_MODELS[gearbox_model].from_part(gearbox))
 
     def output_torque(self, current_a: Any, output_velocity_rad_s: Any = 0.0) -> Any:

@@ -18,7 +18,7 @@ torque [N·m]; a bare motor's output is its shaft. Every function takes numpy ar
 
 Switching rungs by name: `MOTOR_MODELS["M2.coulomb_viscous"].from_part(datasheet)`, keys = the ladder's (`LADDER.keys`).
 
-WHY current in, not torque (Zach, Daily Note 2026-12-11, "JMC motor end to end"): "the physical model for an FOC driver
+WHY current in, not torque (Zach, Daily Note 2026-12-11; PEP 0015): "the physical model for an FOC driver
 I think should actually be Current in... the driver cannot directly control torque right? in the simplest then model
 you find torque by just multiple by its torque constant but I think you can do much more complex things". So every rung
 here takes the current; τ = kt·i is only M0's answer, and richer rungs (saturation, ripple, temperature) replace it
@@ -200,13 +200,13 @@ def kt_from_rms(kt_per_ampere_rms: float) -> float:
     """A torque constant stated per ampere RMS, as kt [N·m/A] per ampere of AMPLITUDE: ÷ √2.
 
     The registry's kt rule ("A source quoting torque per RMS ampere is divided by sqrt(2), with its definition cited")
-    as a function, so a part's estimate of it can be checked against its stated figure (JMC 60ASM200: 0.09 → 0.0636)."""
+    as a function, so a part's estimate of it can be checked against its stated figure (0.09 → 0.0636)."""
     return kt_per_ampere_rms / math.sqrt(2.0)
 
 
 def kv_from_back_emf_rms(back_emf_line_to_line_rms: float) -> float:
     """kv [rad/(s·V)] from a line-to-line RMS back-EMF constant [V·s/rad]: kv = 1/(√2·ke_rms), the registry's kv being
-    per volt of line-to-line PEAK back-EMF (JMC 60ASM200: 5.5 V/krpm rms → 128.6 rpm/V)."""
+    per volt of line-to-line PEAK back-EMF (5.5 V/krpm rms → 128.6 rpm/V)."""
     return 1.0 / (math.sqrt(2.0) * back_emf_line_to_line_rms)
 
 
