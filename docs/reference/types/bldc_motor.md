@@ -149,10 +149,10 @@ Read it bottom up: each solid arrow runs from a model's base to the model that e
 
 | rung | model | parameters | adds | runs code |
 | --- | --- | ---: | --- | --- |
-| M0 | [`M0.ideal`](#rung-m0-ideal) An ideal torque source: kt·i on the rotor inertia | 2 | `kt`, `rotor_inertia` | no |
-| M1 | [`M1.datasheet`](#rung-m1-datasheet) The datasheet: the stated values, nothing fitted | 28 (2 needed + 26 when stated) | — (+26 when stated) | no |
-| M2 | [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous) Coulomb and viscous bearing friction | 28 (4 needed + 24 when stated) | `coulomb_friction`, `viscous_friction` | no |
-| M3 | [`M3.stribeck`](#rung-m3-stribeck) Stribeck friction: breakaway falling to Coulomb with shaft speed | 31 (6 needed + 25 when stated) | `breakaway_torque`, `stribeck_velocity` (+1 when stated) | no |
+| M0 | [`M0.ideal`](#rung-m0-ideal) An ideal torque source: kt·i on the rotor inertia | 2 | `kt`, `rotor_inertia` | **yes**: [`models.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/models.py) |
+| M1 | [`M1.datasheet`](#rung-m1-datasheet) The datasheet: the stated values, nothing fitted | 28 (2 needed + 26 when stated) | — (+26 when stated) | **yes**: [`models.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/models.py) |
+| M2 | [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous) Coulomb and viscous bearing friction | 28 (4 needed + 24 when stated) | `coulomb_friction`, `viscous_friction` | **yes**: [`models.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/models.py) |
+| M3 | [`M3.stribeck`](#rung-m3-stribeck) Stribeck friction: breakaway falling to Coulomb with shaft speed | 31 (6 needed + 25 when stated) | `breakaway_torque`, `stribeck_velocity` (+1 when stated) | **yes**: [`models.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/models.py) |
 | M4 | [`M4.ripple`](#rung-m4-ripple) Cogging: rotor-periodic ripple | 32 (7 needed + 25 when stated) | `harmonics` | no |
 | M5 | [`M5.dcmotor`](#rung-m5-dcmotor) DC motor electrics and heat | 34 (11 needed + 23 when stated) | `resistance_line_to_line`, `inductance_line_to_line`, `thermal_resistance`, `thermal_time_constant` | no |
 | M5 | [`M5.wear`](#rung-m5-wear) Bearing friction that grows with hours | 35 (12 needed + 23 when stated) | `friction_growth` | no |
@@ -189,7 +189,7 @@ Spec: PEP 0004 §5.3 and §6.2.
 - **Reads when stated**: —
 - **Base**: none: the root of the ladder
 - **Fallback chain**: [`M0.ideal`](#rung-m0-ideal)
-- **Runs code**: no: the model is data (its names, equation and references) that a twin or a fit implements elsewhere
+- **Runs code**: **yes**: [`actuators/servo/bldc/models.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/models.py), the forward model and its fit: `IdealMotor`, `shaft_torque`, `current_for_torque`, `back_emf`
 - **References**:
     - **SICILIANO_2009**: Siciliano, Sciavicco, Villani, Oriolo (2009). Robotics: Modelling, Planning and Control. Springer. [doi:10.1007/978-1-84628-642-1](https://doi.org/10.1007/978-1-84628-642-1) (book). What the model uses: rigid-body joint dynamics and reflected inertia
     - **KRAUSE_2013**: Krause, Wasynczuk, Sudhoff, Pekarek (2013). Analysis of Electric Machinery and Drive Systems, 3rd ed. Wiley-IEEE Press. [doi:10.1002/9781118524336](https://doi.org/10.1002/9781118524336) (book). What the model uses: the PM machine's electrical model: R, L, back-EMF, the voltage ceiling
@@ -214,7 +214,7 @@ Spec: PEP 0004 §5.3 and §6.2.
 - **Reads when stated**: every `BldcMotor` field its base does not hold (26 names; see [Parameters](#parameters))
 - **Base**: [`M0.ideal`](#rung-m0-ideal)
 - **Fallback chain**: [`M1.datasheet`](#rung-m1-datasheet) → [`M0.ideal`](#rung-m0-ideal)
-- **Runs code**: no: the model is data (its names, equation and references) that a twin or a fit implements elsewhere
+- **Runs code**: **yes**: [`actuators/servo/bldc/models.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/models.py), the forward model and its fit: `DatasheetMotor`, `friction_torque`, `shaft_torque`, `current_for_torque`
 - **References**:
     - **KRAUSE_2013**: Krause, Wasynczuk, Sudhoff, Pekarek (2013). Analysis of Electric Machinery and Drive Systems, 3rd ed. Wiley-IEEE Press. [doi:10.1002/9781118524336](https://doi.org/10.1002/9781118524336) (book). What the model uses: the PM machine's electrical model: R, L, back-EMF, the voltage ceiling
     - **ARMSTRONG_1994**: Armstrong-Hélouvry, Dupont, Canudas de Wit (1994). A survey of models, analysis tools and compensation methods for the control of machines with friction. Automatica. [doi:10.1016/0005-1098(94)90209-7](https://doi.org/10.1016/0005-1098%2894%2990209-7). What the model uses: Coulomb, viscous and Stribeck friction
@@ -240,7 +240,7 @@ Spec: PEP 0004 §5.3 and §6.2.
 - **Reads when stated**: —
 - **Base**: [`M1.datasheet`](#rung-m1-datasheet)
 - **Fallback chain**: [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous) → [`M1.datasheet`](#rung-m1-datasheet) → [`M0.ideal`](#rung-m0-ideal)
-- **Runs code**: no: the model is data (its names, equation and references) that a twin or a fit implements elsewhere
+- **Runs code**: **yes**: [`actuators/servo/bldc/models.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/models.py), the forward model and its fit: `CoulombViscousMotor`, `friction_torque`, `shaft_torque`, `current_for_torque`
 - **References**:
     - **ARMSTRONG_1994**: Armstrong-Hélouvry, Dupont, Canudas de Wit (1994). A survey of models, analysis tools and compensation methods for the control of machines with friction. Automatica. [doi:10.1016/0005-1098(94)90209-7](https://doi.org/10.1016/0005-1098%2894%2990209-7). What the model uses: Coulomb, viscous and Stribeck friction
     - **OLSSON_1998**: Olsson, Åström, Canudas de Wit, Gäfvert, Lischinsky (1998). Friction models and friction compensation. European Journal of Control. [doi:10.1016/S0947-3580(98)70113-X](https://doi.org/10.1016/S0947-3580%2898%2970113-X). What the model uses: static friction models from Coulomb + viscous to Stribeck
@@ -268,7 +268,7 @@ Spec: PEP 0004 §5.3 and §6.2.
 - **Reads when stated**: `stribeck_exponent`
 - **Base**: [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous)
 - **Fallback chain**: [`M3.stribeck`](#rung-m3-stribeck) → [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous) → [`M1.datasheet`](#rung-m1-datasheet) → [`M0.ideal`](#rung-m0-ideal)
-- **Runs code**: no: the model is data (its names, equation and references) that a twin or a fit implements elsewhere
+- **Runs code**: **yes**: [`actuators/servo/bldc/models.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/models.py), the forward model and its fit: `StribeckMotor`, `friction_torque`, `shaft_torque`, `current_for_torque`
 - **References**:
     - **ARMSTRONG_1994**: Armstrong-Hélouvry, Dupont, Canudas de Wit (1994). A survey of models, analysis tools and compensation methods for the control of machines with friction. Automatica. [doi:10.1016/0005-1098(94)90209-7](https://doi.org/10.1016/0005-1098%2894%2990209-7). What the model uses: Coulomb, viscous and Stribeck friction
     - **OLSSON_1998**: Olsson, Åström, Canudas de Wit, Gäfvert, Lischinsky (1998). Friction models and friction compensation. European Journal of Control. [doi:10.1016/S0947-3580(98)70113-X](https://doi.org/10.1016/S0947-3580%2898%2970113-X). What the model uses: static friction models from Coulomb + viscous to Stribeck
@@ -412,7 +412,7 @@ Variants on rung M5: [`M5.dcmotor`](#rung-m5-dcmotor).
 
 # Outside
 
-`bldc_motor` **has no outside**: a motor sits inside an integrated_servo, whose driver is the one talked to ([PEP 0009](../../peps/0009-which-types-have-an-outside.md)). So it has parameters, models and a generic part only. The part types with an outside: [`camera`](camera.md), [`conveyor`](conveyor.md), [`depth_camera`](depth_camera.md), [`encoder`](encoder.md), [`gripper`](gripper.md), [`hyperspectral_camera`](hyperspectral_camera.md), [`integrated_servo`](integrated_servo.md).
+`bldc_motor` **has no outside**: a motor sits inside an integrated_servo, whose driver is the one talked to ([PEP 0009](../../peps/0009-which-types-have-an-outside.md)). So it has parameters, models and a generic part only. The part types with an outside: [`camera`](camera.md), [`conveyor`](conveyor.md), [`depth_camera`](depth_camera.md), [`encoder`](encoder.md), [`gripper`](gripper.md), [`hyperspectral_camera`](hyperspectral_camera.md), [`integrated_servo`](integrated_servo.md), [`light`](light.md).
 
 # Generic
 

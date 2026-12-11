@@ -110,9 +110,9 @@ Read it bottom up: each solid arrow runs from a model's base to the model that e
 
 | rung | model | parameters | adds | runs code |
 | --- | --- | ---: | --- | --- |
-| M0 | [`M0.ideal`](#rung-m0-ideal) An ideal ratio and its reflected inertia | 2 | `gear_ratio`, `gearbox_input_inertia` | no |
-| M1 | [`M1.datasheet`](#rung-m1-datasheet) The datasheet: the stated values, nothing fitted | 11 (2 needed + 9 when stated) | — (+9 when stated) | no |
-| M2 | [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous) Coulomb and viscous friction at the output | 13 (4 needed + 9 when stated) | `coulomb_friction`, `viscous_friction` | no |
+| M0 | [`M0.ideal`](#rung-m0-ideal) An ideal ratio and its reflected inertia | 2 | `gear_ratio`, `gearbox_input_inertia` | **yes**: [`models.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/gearbox/models.py) |
+| M1 | [`M1.datasheet`](#rung-m1-datasheet) The datasheet: the stated values, nothing fitted | 11 (2 needed + 9 when stated) | — (+9 when stated) | **yes**: [`models.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/gearbox/models.py) |
+| M2 | [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous) Coulomb and viscous friction at the output | 13 (4 needed + 9 when stated) | `coulomb_friction`, `viscous_friction` | **yes**: [`models.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/gearbox/models.py) |
 | M3 | [`M3.load`](#rung-m3-load) Mesh friction that grows with the transmitted load | 15 (6 needed + 9 when stated) | `efficiency`, `output_friction_fraction` (+1 when stated) | no |
 | M4 | [`M4.drivetrain`](#rung-m4-drivetrain) Backlash and torsional stiffness | 16 (8 needed + 8 when stated) | `backlash`, `torsional_stiffness` | **yes**: [`backlash.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/gearbox/backlash.py) |
 | M4 | [`M4.wear`](#rung-m4-wear) Backlash that opens with use (Archard) | 17 (9 needed + 8 when stated) | `backlash_wear` | no |
@@ -152,7 +152,7 @@ Spec: PEP 0004 §5.4 and §6.3.
 - **Reads when stated**: —
 - **Base**: none: the root of the ladder
 - **Fallback chain**: [`M0.ideal`](#rung-m0-ideal)
-- **Runs code**: no: the model is data (its names, equation and references) that a twin or a fit implements elsewhere
+- **Runs code**: **yes**: [`actuators/servo/gearbox/models.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/gearbox/models.py), the forward model and its fit: `IdealGearbox`, `output_speed`, `reflected_inertia`, `output_torque`, `input_torque_for`
 - **References**:
     - **SICILIANO_2009**: Siciliano, Sciavicco, Villani, Oriolo (2009). Robotics: Modelling, Planning and Control. Springer. [doi:10.1007/978-1-84628-642-1](https://doi.org/10.1007/978-1-84628-642-1) (book). What the model uses: rigid-body joint dynamics and reflected inertia
     - **MUJOCO_ARMATURE**: MuJoCo (2026). XML reference: joint armature. [https://mujoco.readthedocs.io/en/stable/XMLreference.html#body-joint-armature](https://mujoco.readthedocs.io/en/stable/XMLreference.html#body-joint-armature) (doc). What the model uses: the rotor's inertia reflected through the gear, as the simulator takes it
@@ -177,7 +177,7 @@ Spec: PEP 0004 §5.4 and §6.3.
 - **Reads when stated**: every `Gearbox` field its base does not hold (9 names; see [Parameters](#parameters))
 - **Base**: [`M0.ideal`](#rung-m0-ideal)
 - **Fallback chain**: [`M1.datasheet`](#rung-m1-datasheet) → [`M0.ideal`](#rung-m0-ideal)
-- **Runs code**: no: the model is data (its names, equation and references) that a twin or a fit implements elsewhere
+- **Runs code**: **yes**: [`actuators/servo/gearbox/models.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/gearbox/models.py), the forward model and its fit: `DatasheetGearbox`, `output_speed`, `output_torque`, `input_torque_for`
 - **References**:
     - **SICILIANO_2009**: Siciliano, Sciavicco, Villani, Oriolo (2009). Robotics: Modelling, Planning and Control. Springer. [doi:10.1007/978-1-84628-642-1](https://doi.org/10.1007/978-1-84628-642-1) (book). What the model uses: rigid-body joint dynamics and reflected inertia
 
@@ -202,7 +202,7 @@ Spec: PEP 0004 §5.4 and §6.3.
 - **Reads when stated**: —
 - **Base**: [`M1.datasheet`](#rung-m1-datasheet)
 - **Fallback chain**: [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous) → [`M1.datasheet`](#rung-m1-datasheet) → [`M0.ideal`](#rung-m0-ideal)
-- **Runs code**: no: the model is data (its names, equation and references) that a twin or a fit implements elsewhere
+- **Runs code**: **yes**: [`actuators/servo/gearbox/models.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/gearbox/models.py), the forward model and its fit: `CoulombViscousGearbox`, `output_speed`, `output_torque`, `input_torque_for`
 - **References**:
     - **ARMSTRONG_1994**: Armstrong-Hélouvry, Dupont, Canudas de Wit (1994). A survey of models, analysis tools and compensation methods for the control of machines with friction. Automatica. [doi:10.1016/0005-1098(94)90209-7](https://doi.org/10.1016/0005-1098%2894%2990209-7). What the model uses: Coulomb, viscous and Stribeck friction
     - **OLSSON_1998**: Olsson, Åström, Canudas de Wit, Gäfvert, Lischinsky (1998). Friction models and friction compensation. European Journal of Control. [doi:10.1016/S0947-3580(98)70113-X](https://doi.org/10.1016/S0947-3580%2898%2970113-X). What the model uses: static friction models from Coulomb + viscous to Stribeck
@@ -341,7 +341,7 @@ Variants on rung M4: [`M4.drivetrain`](#rung-m4-drivetrain).
 
 # Outside
 
-`gearbox` **has no outside**: a gearbox sits inside an integrated_servo, whose driver is the one talked to ([PEP 0009](../../peps/0009-which-types-have-an-outside.md)). So it has parameters, models and a generic part only. The part types with an outside: [`camera`](camera.md), [`conveyor`](conveyor.md), [`depth_camera`](depth_camera.md), [`encoder`](encoder.md), [`gripper`](gripper.md), [`hyperspectral_camera`](hyperspectral_camera.md), [`integrated_servo`](integrated_servo.md).
+`gearbox` **has no outside**: a gearbox sits inside an integrated_servo, whose driver is the one talked to ([PEP 0009](../../peps/0009-which-types-have-an-outside.md)). So it has parameters, models and a generic part only. The part types with an outside: [`camera`](camera.md), [`conveyor`](conveyor.md), [`depth_camera`](depth_camera.md), [`encoder`](encoder.md), [`gripper`](gripper.md), [`hyperspectral_camera`](hyperspectral_camera.md), [`integrated_servo`](integrated_servo.md), [`light`](light.md).
 
 # Generic
 
