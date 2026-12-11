@@ -136,6 +136,26 @@ one argument.</p>
 <div class="grid">{''.join(f'<figure>{image(path)}<figcaption>{html.escape(caption)}</figcaption></figure>'
                           for caption, path in FIGURES if path.exists())}</div>
 
+<h2>Later the same day</h2>
+<ul>
+<li><b>Generic driver</b> (PEP 0012, robot_models <code>9a84575</code>): <code>GenericServo</code> /
+<code>GenericCamera</code> are an ideal firmware (PD + feedforward, max_effort / max_velocity / watchdog, trip reported
+as data) between the outside contract and any model. <code>IdealServo</code> / <code>IdealCamera</code> are now it over
+M0, numbers unchanged. A vendor driver is this driver with the vendor's firmware copied in.</li>
+<li><b>Your contract pick, built</b> (PEP 0013 step 2): the inner seam is a plain callable, stepped or free-running.
+robot_msgs <code>c55e861</code> (0.34.0) adds <code>JointPhysics</code> and deprecates <code>CameraCommand</code>;
+robot_models <code>241e248</code> (0.9.0) derives JOINT_MODEL / CAMERA_MODEL from the signatures, ships
+<code>SteppedCamera</code>, and the generic driver takes any callable through one adapter; all three twins push through
+the signatures and driver_obsbot's <code>GimbalJoints</code> is gone (pan, tilt = two plain joint models + a kinematics
+function). Gaps the verifiers found were closed with red-first tests (moteus <code>a1c640e</code> / <code>f9b777c</code>,
+obsbot <code>36157f3</code>, realsense <code>f54a7c6</code> / <code>cf15727</code>).</li>
+<li><b>Messages got cheaper</b> (robot_msgs <code>a4bc6c3</code>, 0.33.0): single-joint <code>JointState</code> 6.9 →
+2.1 µs (3.3×), Servo* ~2×, identical behaviour proven by a 305-case fixture recorded from 0.32.0. The cost was the
+read-only-array bookkeeping, not the message.</li>
+<li><b>Milestone 2 asks</b> (driver_moteus <code>b420c3c</code>): a limp command is the board's stop on the twin too;
+moteus limit codes 96–105 no longer read as faults (and no longer stop the real part); true faults still do.</li>
+</ul>
+
 <h2>Inner seam cost (decided with numbers)</h2>
 <p>Building messages costs ~8.5 µs per joint tick: 1% of a core at 1 kHz, but half the budget for six joints at 10 kHz.
 So the inner part <i>is</i> the contract and also a float fast path on the same clock (<code>part.step</code>, same
