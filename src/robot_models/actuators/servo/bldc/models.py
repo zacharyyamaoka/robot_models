@@ -11,9 +11,9 @@ the functions that drive's model calls, and during development they run alone, s
 i is the phase-current amplitude [A] (the q-axis current a FOC drive commands), ω the shaft speed [rad/s], τ the shaft
 torque [N·m]; a bare motor's output is its shaft. Every function takes numpy arrays or floats.
 
-    from robot_models.actuators.servo.bldc.models import IdealMotor, shaft_torque, back_emf
+    from robot_models.actuators.servo.bldc.models import IdealMotor, motor_torque, back_emf
     motor = IdealMotor.from_part(datasheet)          # a robotparts datasheet, or a BldcMotor already bound
-    shaft_torque(motor, 5.0)                         # N·m at 5 A
+    motor_torque(motor, 5.0)                         # N·m at 5 A
     IdealMotor.missing(datasheet)                    # what this rung needs that the datasheet does not state
 
 Switching rungs by name: `MOTOR_MODELS["M2.coulomb_viscous"].from_part(datasheet)`, keys = the ladder's (`LADDER.keys`).
@@ -158,16 +158,17 @@ def friction_torque(motor: MotorModel, speed_rad_s: Any) -> Any:
     return float(result) if np.ndim(result) == 0 else result
 
 
-def shaft_torque(motor: MotorModel, current_a: Any, speed_rad_s: Any = 0.0) -> Any:
-    """M0.ideal, M1.datasheet, M2.coulomb_viscous, M3.stribeck: shaft torque [N·m] = kt·i − friction(ω).
+def motor_torque(motor: MotorModel, current_a: Any, rotor_velocity_rad_s: Any = 0.0) -> Any:
+    """M0.ideal, M1.datasheet, M2.coulomb_viscous, M3.stribeck: rotor (shaft) torque [N·m] = kt·i − friction(ω).
 
-    `current_a` is the phase-current amplitude (the q-axis current the drive commands)."""
-    torque = motor.kt * np.asarray(current_a, dtype=float) - friction_torque(motor, speed_rad_s)
+    `current_a` is the phase-current amplitude (the q-axis current the drive commands). The signature is PEP 0015's
+    `motor_torque(params, current, rotor_velocity)`."""
+    torque = motor.kt * np.asarray(current_a, dtype=float) - friction_torque(motor, rotor_velocity_rad_s)
     return float(torque) if np.ndim(torque) == 0 else torque
 
 
 def current_for_torque(motor: MotorModel, torque_nm: Any, speed_rad_s: Any = 0.0) -> Any:
-    """M0.ideal, M1.datasheet, M2.coulomb_viscous, M3.stribeck: the inverse of `shaft_torque`, the current [A] that
+    """M0.ideal, M1.datasheet, M2.coulomb_viscous, M3.stribeck: the inverse of `motor_torque`, the current [A] that
     gives `torque_nm` at the shaft while turning at ω: i = (τ + friction(ω))/kt. What a feedforward asks."""
     current = (np.asarray(torque_nm, dtype=float) + friction_torque(motor, speed_rad_s)) / motor.kt
     return float(current) if np.ndim(current) == 0 else current
@@ -211,4 +212,4 @@ def kv_from_back_emf_rms(back_emf_line_to_line_rms: float) -> float:
 
 __all__ = ["CoulombViscousMotor", "DatasheetMotor", "IdealMotor", "MOTOR_MODELS", "MotorModel", "NOT_RUNNABLE",
            "StribeckMotor", "back_emf", "current_for_torque", "friction_torque", "kt_from_rms", "kv_from_back_emf_rms",
-           "phase_voltage", "shaft_torque"]
+           "phase_voltage", "motor_torque"]

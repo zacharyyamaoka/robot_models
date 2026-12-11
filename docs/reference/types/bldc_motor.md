@@ -189,7 +189,7 @@ Spec: PEP 0004 §5.3 and §6.2.
 - **Reads when stated**: —
 - **Base**: none: the root of the ladder
 - **Fallback chain**: [`M0.ideal`](#rung-m0-ideal)
-- **Runs code**: **yes**: [`actuators/servo/bldc/models.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/models.py), the forward model and its fit: `IdealMotor`, `shaft_torque`, `current_for_torque`, `back_emf`
+- **Runs code**: **yes**: [`actuators/servo/bldc/models.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/models.py), the forward model and its fit: `IdealMotor`, `motor_torque`, `current_for_torque`, `back_emf`
 - **References**:
     - **SICILIANO_2009**: Siciliano, Sciavicco, Villani, Oriolo (2009). Robotics: Modelling, Planning and Control. Springer. [doi:10.1007/978-1-84628-642-1](https://doi.org/10.1007/978-1-84628-642-1) (book). What the model uses: rigid-body joint dynamics and reflected inertia
     - **KRAUSE_2013**: Krause, Wasynczuk, Sudhoff, Pekarek (2013). Analysis of Electric Machinery and Drive Systems, 3rd ed. Wiley-IEEE Press. [doi:10.1002/9781118524336](https://doi.org/10.1002/9781118524336) (book). What the model uses: the PM machine's electrical model: R, L, back-EMF, the voltage ceiling
@@ -214,7 +214,7 @@ Spec: PEP 0004 §5.3 and §6.2.
 - **Reads when stated**: every `BldcMotor` field its base does not hold (26 names; see [Parameters](#parameters))
 - **Base**: [`M0.ideal`](#rung-m0-ideal)
 - **Fallback chain**: [`M1.datasheet`](#rung-m1-datasheet) → [`M0.ideal`](#rung-m0-ideal)
-- **Runs code**: **yes**: [`actuators/servo/bldc/models.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/models.py), the forward model and its fit: `DatasheetMotor`, `friction_torque`, `shaft_torque`, `current_for_torque`
+- **Runs code**: **yes**: [`actuators/servo/bldc/models.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/models.py), the forward model and its fit: `DatasheetMotor`, `friction_torque`, `motor_torque`, `current_for_torque`
 - **References**:
     - **KRAUSE_2013**: Krause, Wasynczuk, Sudhoff, Pekarek (2013). Analysis of Electric Machinery and Drive Systems, 3rd ed. Wiley-IEEE Press. [doi:10.1002/9781118524336](https://doi.org/10.1002/9781118524336) (book). What the model uses: the PM machine's electrical model: R, L, back-EMF, the voltage ceiling
     - **ARMSTRONG_1994**: Armstrong-Hélouvry, Dupont, Canudas de Wit (1994). A survey of models, analysis tools and compensation methods for the control of machines with friction. Automatica. [doi:10.1016/0005-1098(94)90209-7](https://doi.org/10.1016/0005-1098%2894%2990209-7). What the model uses: Coulomb, viscous and Stribeck friction
@@ -240,7 +240,7 @@ Spec: PEP 0004 §5.3 and §6.2.
 - **Reads when stated**: —
 - **Base**: [`M1.datasheet`](#rung-m1-datasheet)
 - **Fallback chain**: [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous) → [`M1.datasheet`](#rung-m1-datasheet) → [`M0.ideal`](#rung-m0-ideal)
-- **Runs code**: **yes**: [`actuators/servo/bldc/models.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/models.py), the forward model and its fit: `CoulombViscousMotor`, `friction_torque`, `shaft_torque`, `current_for_torque`
+- **Runs code**: **yes**: [`actuators/servo/bldc/models.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/models.py), the forward model and its fit: `CoulombViscousMotor`, `friction_torque`, `motor_torque`, `current_for_torque`
 - **References**:
     - **ARMSTRONG_1994**: Armstrong-Hélouvry, Dupont, Canudas de Wit (1994). A survey of models, analysis tools and compensation methods for the control of machines with friction. Automatica. [doi:10.1016/0005-1098(94)90209-7](https://doi.org/10.1016/0005-1098%2894%2990209-7). What the model uses: Coulomb, viscous and Stribeck friction
     - **OLSSON_1998**: Olsson, Åström, Canudas de Wit, Gäfvert, Lischinsky (1998). Friction models and friction compensation. European Journal of Control. [doi:10.1016/S0947-3580(98)70113-X](https://doi.org/10.1016/S0947-3580%2898%2970113-X). What the model uses: static friction models from Coulomb + viscous to Stribeck
@@ -268,7 +268,7 @@ Spec: PEP 0004 §5.3 and §6.2.
 - **Reads when stated**: `stribeck_exponent`
 - **Base**: [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous)
 - **Fallback chain**: [`M3.stribeck`](#rung-m3-stribeck) → [`M2.coulomb_viscous`](#rung-m2-coulomb_viscous) → [`M1.datasheet`](#rung-m1-datasheet) → [`M0.ideal`](#rung-m0-ideal)
-- **Runs code**: **yes**: [`actuators/servo/bldc/models.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/models.py), the forward model and its fit: `StribeckMotor`, `friction_torque`, `shaft_torque`, `current_for_torque`
+- **Runs code**: **yes**: [`actuators/servo/bldc/models.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/actuators/servo/bldc/models.py), the forward model and its fit: `StribeckMotor`, `friction_torque`, `motor_torque`, `current_for_torque`
 - **References**:
     - **ARMSTRONG_1994**: Armstrong-Hélouvry, Dupont, Canudas de Wit (1994). A survey of models, analysis tools and compensation methods for the control of machines with friction. Automatica. [doi:10.1016/0005-1098(94)90209-7](https://doi.org/10.1016/0005-1098%2894%2990209-7). What the model uses: Coulomb, viscous and Stribeck friction
     - **OLSSON_1998**: Olsson, Åström, Canudas de Wit, Gäfvert, Lischinsky (1998). Friction models and friction compensation. European Journal of Control. [doi:10.1016/S0947-3580(98)70113-X](https://doi.org/10.1016/S0947-3580%2898%2970113-X). What the model uses: static friction models from Coulomb + viscous to Stribeck

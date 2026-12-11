@@ -9,9 +9,9 @@ their own, straight from a datasheet:
 
 N is gear_ratio (input turns per output turn), η efficiency. Every function takes numpy arrays or floats.
 
-    from robot_models.actuators.servo.gearbox.models import GEARBOX_MODELS, output_torque
+    from robot_models.actuators.servo.gearbox.models import GEARBOX_MODELS, gearbox_torque
     gearbox = GEARBOX_MODELS["M1.datasheet"].from_part(datasheet)   # robotparts datasheet, or a bound Gearbox
-    output_torque(gearbox, 0.5, 100.0)                              # N·m at the output, 0.5 N·m in at 100 rad/s
+    gearbox_torque(gearbox, 0.5, 10.0)                              # N·m at the output: 0.5 N·m in, output at 10 rad/s
 
 Backlash: the datasheet's figure runs as homing's dead zone through `backlash.py` (`backlash_model(gearbox)` builds
 it); the ladder's M4.drivetrain also needs friction and torsional_stiffness, which no source here states.
@@ -138,23 +138,25 @@ def _output_friction(gearbox: GearboxModel, output_speed_rad_s: Any) -> Any:
     return gearbox.coulomb_friction * np.sign(speed) + gearbox.viscous_friction * speed
 
 
-def output_torque(gearbox: GearboxModel, input_torque_nm: Any, input_speed_rad_s: Any = 0.0) -> Any:
-    """M0.ideal, M1.datasheet, M2.coulomb_viscous: the output torque [N·m] for a torque on the input shaft turning at
-    ω_in: N·τ_in·η when the input drives (τ_in·ω_in ≥ 0), N·τ_in/η when the load back-drives it, less M2's friction.
+def gearbox_torque(gearbox: GearboxModel, rotor_torque_nm: Any, output_velocity_rad_s: Any = 0.0) -> Any:
+    """M0.ideal, M1.datasheet, M2.coulomb_viscous: the output torque [N·m] for a torque on the input (rotor) shaft,
+    the output turning at ω_out: N·τ_in·η when the input drives (τ_in·ω_out ≥ 0), N·τ_in/η when the load back-drives
+    it, less M2's friction at the output. The signature is PEP 0015's `gearbox_torque(params, rotor_torque,
+    output_velocity)`.
 
     WHY one η both ways: a datasheet states one efficiency at an unstated point; back-driving loses at least as much,
     and N·τ/η is the simplest law that loses power in both directions (M3.load is where a fit refines it). At rest
-    (ω_in = 0) the input is taken as driving."""
-    torque = np.asarray(input_torque_nm, dtype=float)
-    speed = np.asarray(input_speed_rad_s, dtype=float)
+    (ω_out = 0) the input is taken as driving."""
+    torque = np.asarray(rotor_torque_nm, dtype=float)
+    speed = np.asarray(output_velocity_rad_s, dtype=float)
     efficiency = _efficiency(gearbox)
     driving = torque * speed >= 0.0
     through = np.where(driving, efficiency, 1.0 / efficiency) * gearbox.gear_ratio * torque
-    return _out(through - _output_friction(gearbox, speed / gearbox.gear_ratio))
+    return _out(through - _output_friction(gearbox, speed))
 
 
 def input_torque_for(gearbox: GearboxModel, output_torque_nm: Any, output_speed_rad_s: Any = 0.0) -> Any:
-    """M0.ideal, M1.datasheet, M2.coulomb_viscous: the inverse of `output_torque`, the input torque [N·m] that
+    """M0.ideal, M1.datasheet, M2.coulomb_viscous: the inverse of `gearbox_torque`, the input torque [N·m] that
     delivers `output_torque_nm` at the output turning at ω_out. What a feedforward asks of the gearbox."""
     torque = np.asarray(output_torque_nm, dtype=float) + _output_friction(gearbox, output_speed_rad_s)
     speed = np.asarray(output_speed_rad_s, dtype=float)
@@ -172,4 +174,4 @@ def backlash_model(gearbox: Gearbox | DatasheetGearbox) -> BacklashModel:
 
 
 __all__ = ["CoulombViscousGearbox", "DatasheetGearbox", "GEARBOX_MODELS", "GearboxModel", "IdealGearbox",
-           "NOT_RUNNABLE", "backlash_model", "input_torque_for", "output_speed", "output_torque", "reflected_inertia"]
+           "NOT_RUNNABLE", "backlash_model", "gearbox_torque", "input_torque_for", "output_speed", "reflected_inertia"]
