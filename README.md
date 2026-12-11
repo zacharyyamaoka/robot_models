@@ -270,6 +270,8 @@ or velocity loop is firmware, so another mode is refused. In a twin's tick loop 
 they record. A driver declares its inner seam with `DriverSpec(..., inner=lambda: joint_model_part(...))`, and
 `DriverRulers` runs the conformance suite there too.
 
+**0.9.2: a fixed camera's ray cast keeps what the static geoms show.** `MujocoScene`'s ray cast (the backend with no OpenGL) casts the static geoms (bodies welded to the world) once while the camera, their poses and the model are unchanged, and each frame re-casts only the rays whose pixel box can reach a moving geom's bounding sphere, keeping the nearer hit (the lower geom id on a tie, as `mj_multiRay` does). driver_realsense's mounted sort cell, 640x480: ~37 -> ~6 ms CPU a frame over all threads. `tests/test_ray_cast_split.py` holds it to one whole `mj_multiRay`, byte for byte, through every way the kept cast could go stale.
+
 **0.9.1: the camera model renders with fewer frame-sized passes, byte for byte the same.** A MuJoCo scene's look is an `IndexedSceneView` (each geom's albedo + which geom each pixel sees), so `render` applies the response to the palette and looks up once; `render(..., dtype=np.float32)` rounds the float64 response once instead of storing a float64 frame, and `SteppedCamera` uses it. Main-thread CPU of a 640x480 `SteppedCamera` frame over the sort cell: ray cast 2.7 -> 1.7 ms, OpenGL 4.7 -> 3.4 ms (best of 40, interleaved). `tests/test_camera_render_parity.py` holds every output to the 0.9.0 code's bytes.
 
 **0.9.0: an inner contract is a typed function signature** ([PEP 0013](docs/peps/0013-a-contract-is-a-typed-function-signature-contract.md),

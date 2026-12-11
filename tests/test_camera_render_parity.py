@@ -52,9 +52,17 @@ def mujoco_look_0_9_0(scene, camera: PinholeCameraModel, camera_pose: Pose | Non
         view = scene._opengl_view(camera)
         with scene._cache()["lock"]:
             geom_ids, depth = view.draw(scene.world.data, camera, pose)
-    if geom_ids is None:
-        with scene._cache()["ray_lock"]:
-            geom_ids, depth = scene._ray_cast(camera, pose)
+    if geom_ids is None:                                  # 0.9.0's ray cast: every ray, one mj_multiRay over every geom
+        rays = camera.rays().reshape(-1, 3)
+        lengths = np.linalg.norm(rays, axis=1)
+        directions = np.einsum("ij,kj->ik", rays / lengths[:, None], np.ascontiguousarray(pose[:3, :3]))
+        count = len(rays)
+        geom_ids, distances = np.empty(count, dtype=np.int32), np.empty(count)
+        mujoco.mj_multiRay(scene.world.model, scene.world.data, np.ascontiguousarray(pose[:3, 3]), directions.reshape(-1),
+                           None, True, -1, geom_ids, distances, None, count, scene.max_depth_m)
+        depth = distances * (1.0 / lengths)
+        depth[distances < 0.0] = 0.0
+        geom_ids, depth = geom_ids.reshape(camera.height, camera.width), depth.reshape(camera.height, camera.width)
     hit = (geom_ids >= 0) & (depth > 0.0) & (depth <= scene.max_depth_m)
     geom_ids = np.where(hit, geom_ids, -1)
     radiance = np.take(scene._albedo(), geom_ids, axis=0)   # row -1 of the table is black: no return

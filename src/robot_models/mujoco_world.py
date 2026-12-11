@@ -207,6 +207,15 @@ def _default_ray_threads() -> int:
     return max(1, min(8, cores))
 
 
+def _pixel_bound(coordinate: float, size: int) -> int:
+    """A pixel-grid coordinate (pixel centres on integers) clamped into ``[-1, size]`` as an integer (floor)."""
+    if not coordinate > -1.0:                         # -inf, NaN-free by construction
+        return -1
+    if not coordinate < size:
+        return size
+    return int(math.floor(coordinate))
+
+
 def opengl_frustum(camera: PinholeCameraModel, near_m: float) -> tuple[float, float, float]:
     """``(frustum_center, frustum_bottom, frustum_top)`` at ``near_m`` that put OpenGL's pixel centres on the pinhole's
     grid (pixel ``(row, col)`` looks along ``((col - cx) / f, (row - cy) / f, 1)``, ``f = fy``). Pure."""
@@ -233,6 +242,52 @@ class _RayGrid:
         self.z_per_metre = 1.0 / lengths
         self.world_directions = np.empty_like(self.unit_directions)   # for ``rotation``, filled by the ray cast
         self.rotation: np.ndarray | None = None
+        self.static: _StaticRays | None = None        # what the static geoms alone show, while it holds
+        self.seen: tuple | None = None                # the last cast's cheap static key (origin, rotation, poses, ...)
+
+
+# Everything mj_multiRay reads from the model about a geom (its shape, where its mesh / height field lives, whether
+# it is skipped): a static cast is reused only while all of it is unchanged. Names missing in a MuJoCo version are
+# skipped. The small ones are compared every frame through the cheap key; the large ones (mesh, BVH, height field
+# data) against a copy taken when the static cast was made.
+_RAY_MODEL_SMALL = ("geom_type", "geom_size", "geom_rgba", "geom_dataid", "geom_bodyid", "geom_aabb", "geom_rbound",
+                    "geom_group", "body_weldid", "mesh_vertadr", "mesh_vertnum", "mesh_faceadr", "mesh_facenum",
+                    "mesh_bvhadr", "mesh_bvhnum", "mesh_scale", "hfield_size", "hfield_nrow", "hfield_ncol",
+                    "hfield_adr")
+_RAY_MODEL_LARGE = ("mesh_vert", "mesh_face", "mesh_normal", "bvh_aabb", "bvh_child", "bvh_nodeid", "bvh_depth",
+                    "hfield_data")
+# WHY 1e5 m: a dynamic geom is moved 1e6 m behind the camera for the static cast; one this large could still reach
+# the rays from there (and a plane, rbound 0, always can), so such a world is always cast whole.
+_MOVABLE_RBOUND_LIMIT_M = 1e5
+
+
+class _StaticRays:
+    """One static cast: per ray the nearest STATIC geom (body welded to the world) and its distance and z-depth, for
+    the cheap key it was made under and a copy of the large model arrays it read."""
+
+    def __init__(self, key: tuple, large: dict, geom_ids: np.ndarray, distances: np.ndarray, depth: np.ndarray):
+        self.key, self.large = key, large
+        self.geom_ids, self.distances, self.depth = geom_ids, distances, depth
+
+    def holds(self, key: tuple, model: mujoco.MjModel) -> bool:
+        return key == self.key and all(np.array_equal(getattr(model, name), copy)
+                                       for name, copy in self.large.items())
+
+
+def _angular_span(offset: float, ahead: float, radius: float) -> tuple[float, float] | None:
+    """The tangents ``a`` (x / z of a ray) for which the ray (a, 1) from the origin, t >= 0, can come within ``radius``
+    of the point (offset, ahead) in one plane: ``(lo, hi)``, +-inf for unbounded, None for none.
+
+    Conservative for a sphere in 3D: projecting onto the plane shortens every distance, so a ray that meets the sphere
+    passes within ``radius`` of its projected centre."""
+    reach = math.hypot(offset, ahead)
+    if reach <= radius:
+        return -math.inf, math.inf
+    centre, half = math.atan2(offset, ahead), math.asin(radius / reach)
+    low, high = max(centre - half, -math.pi / 2), min(centre + half, math.pi / 2)
+    if low >= high:
+        return None
+    return (-math.inf if low <= -math.pi / 2 else math.tan(low)), (math.inf if high >= math.pi / 2 else math.tan(high))
 
 
 def opengl_unavailable_reason(environment: dict[str, str] | None = None) -> str | None:
@@ -506,42 +561,143 @@ class MujocoScene:
         return grids[key]
 
     def _ray_cast(self, camera: PinholeCameraModel, pose: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Each pixel's nearest geom (-1: none) and z-depth (0: none), exactly what one ``mj_multiRay`` over every geom
+        gives.
+
+        WHY two casts when the static part holds (0.9.2, driver_realsense at load 60+: a whole 640 x 480 cast is 35-70 ms
+        CPU over the ray threads): the static geoms (bodies welded to the world) of a fixed camera show the same thing
+        every frame, so that cast is kept, and each frame casts only the rays that can reach a moving geom's bounding
+        sphere (``flg_static=0``), keeping the nearer hit, the lower geom id on a tie, which is how ``mj_multiRay``
+        picks among geoms. Each ray's distance to each geom is computed the same way in both, so the result is the
+        same bytes (tests/test_camera_render_parity.py holds it to one whole cast). The static cast is reused only
+        while the camera pose, the static geoms' poses, ``max_depth_m`` and every model array the ray cast reads are
+        unchanged; a camera that moves every frame casts whole every frame, as before."""
         model, data = self.world.model, self.world.data
         grid = self._rays(camera)
         rotation = np.ascontiguousarray(pose[:3, :3])
+        origin = np.ascontiguousarray(pose[:3, 3], dtype=float)
+        count = grid.unit_directions.shape[0]
+        key = self._static_key(origin, rotation)
+        static = grid.static
+        if key is not None and (static is None or not static.holds(key, model)) and grid.seen == key:
+            # the second frame in a row with this static part: cast it once and keep it
+            static = grid.static = self._static_cast(grid, origin, rotation, key)
+        elif static is not None and (key is None or not static.holds(key, model)):
+            static = grid.static = None
+        grid.seen = key
+        if static is None:
+            geom_ids, depth = np.empty(count, dtype=np.int32), np.empty(count)
+            self._cast(data, origin, grid, rotation, True, geom_ids, np.empty(count), depth)
+            return geom_ids.reshape(camera.height, camera.width), depth.reshape(camera.height, camera.width)
+
+        geom_ids, depth = static.geom_ids.copy(), static.depth.copy()
+        rays = self._dynamic_rays(camera, origin, rotation)
+        if rays.size:
+            moving_ids, moving_distances = np.empty(rays.size, dtype=np.int32), np.empty(rays.size)
+            directions = np.ascontiguousarray(grid.world_directions[rays])
+            self._cast_directions(data, origin, directions, False, moving_ids, moving_distances)
+            still_ids, still_distances = static.geom_ids[rays], static.distances[rays]
+            nearer = moving_distances >= 0.0
+            nearer &= (still_distances < 0.0) | (moving_distances < still_distances) | (
+                (moving_distances == still_distances) & (moving_ids < still_ids))
+            chosen = rays[nearer]
+            geom_ids[chosen] = moving_ids[nearer]
+            depth[chosen] = moving_distances[nearer] * grid.z_per_metre[chosen]   # the whole cast's product
+        return geom_ids.reshape(camera.height, camera.width), depth.reshape(camera.height, camera.width)
+
+    def _static_key(self, origin: np.ndarray, rotation: np.ndarray) -> tuple | None:
+        """What the static cast depends on, cheaply compared (None: this world is always cast whole)."""
+        model, data = self.world.model, self.world.data
+        if getattr(model, "nflex", 0):                # flexes move with the physics and are not geoms
+            return None
+        static = model.body_weldid[model.geom_bodyid] == 0
+        moving_bounds = model.geom_rbound[~static]
+        if moving_bounds.size and not ((moving_bounds > 0.0) & (moving_bounds < _MOVABLE_RBOUND_LIMIT_M)).all():
+            return None
+        small = tuple(getattr(model, name).tobytes() for name in _RAY_MODEL_SMALL if hasattr(model, name))
+        return (id(model), self.max_depth_m, origin.tobytes(), rotation.tobytes(), data.geom_xpos[static].tobytes(),
+                data.geom_xmat[static].tobytes(), small)
+
+    def _static_cast(self, grid: _RayGrid, origin: np.ndarray, rotation: np.ndarray, key: tuple) -> _StaticRays:
+        """The whole frame against the static geoms only: a private copy of the data with every moving geom put 1e6 m
+        behind the camera (out of every ray's reach; mj_multiRay has no "static only" switch)."""
+        model, data = self.world.model, self.world.data
+        cache = self._cache()
+        private = cache.get("static_data")
+        if private is None or cache.get("static_data_model") is not model:
+            private = cache["static_data"] = mujoco.MjData(model)
+            cache["static_data_model"] = model
+        mujoco.mj_copyData(private, model, data)
+        moving = model.body_weldid[model.geom_bodyid] != 0
+        private.geom_xpos[moving] = origin - 1e6 * rotation[:, 2]          # the optical axis points away from them
+        count = grid.unit_directions.shape[0]
+        geom_ids, distances, depth = np.empty(count, dtype=np.int32), np.empty(count), np.empty(count)
+        self._cast(private, origin, grid, rotation, True, geom_ids, distances, depth)
+        large = {name: np.array(getattr(model, name), copy=True) for name in _RAY_MODEL_LARGE if hasattr(model, name)}
+        return _StaticRays(key, large, geom_ids, distances, depth)
+
+    def _dynamic_rays(self, camera: PinholeCameraModel, origin: np.ndarray, rotation: np.ndarray) -> np.ndarray:
+        """Flat indices of the rays that can reach a moving geom: the pixel boxes around each one's bounding sphere,
+        one pixel wider each side (sorted)."""
+        model, data = self.world.model, self.world.data
+        moving = np.flatnonzero(model.body_weldid[model.geom_bodyid] != 0)
+        reach = np.zeros((camera.height, camera.width), dtype=bool)
+        centres = (data.geom_xpos[moving] - origin) @ rotation            # optical frame: R^T (p - o), row-wise
+        radii = model.geom_rbound[moving] * (1.0 + 1e-9) + 1e-12
+        for (across, down, ahead), radius in zip(centres, radii):
+            columns = _angular_span(across, ahead, radius)
+            rows = _angular_span(down, ahead, radius)
+            if columns is None or rows is None:
+                continue
+            left, right = (_pixel_bound(camera.cx + camera.fx * a, camera.width) for a in columns)
+            top, bottom = (_pixel_bound(camera.cy + camera.fy * b, camera.height) for b in rows)
+            reach[max(top - 1, 0):bottom + 2, max(left - 1, 0):right + 2] = True
+        return np.flatnonzero(reach)
+
+    def _cast(self, source: mujoco.MjData, origin: np.ndarray, grid: _RayGrid, rotation: np.ndarray, flg_static: bool,
+              geom_ids: np.ndarray, distances: np.ndarray, depth: np.ndarray) -> None:
+        """Every ray of ``grid`` from ``origin`` against ``source``'s geom poses, across the ray threads; rotates the
+        grid's world directions first when ``rotation`` is new (in the same threads)."""
         # WHY cache the world directions per rotation: a fixed or slowly moving camera re-casts the same rays, and
         # rotating ~1 M directions costs more than casting them.
         rotate = grid.rotation is None or not np.array_equal(grid.rotation, rotation)
-        count = grid.unit_directions.shape[0]
-        geom_ids = np.empty(count, dtype=np.int32)
-        distances = np.empty(count)
-        depth = np.empty(count)
-        origin = np.ascontiguousarray(pose[:3, 3], dtype=float)
-        threads = max(1, min(getattr(self, "ray_threads", 1), count // 4096 or 1))
-        bounds = np.linspace(0, count, threads + 1).astype(int)
 
-        def cast(part: int) -> None:
-            start, stop = bounds[part], bounds[part + 1]
-            if rotate:
-                np.einsum("ij,kj->ik", grid.unit_directions[start:stop], rotation,
-                          out=grid.world_directions[start:stop])
-            part_data = data if part == 0 else self._worker_data(part - 1)
-            mujoco.mj_multiRay(model, part_data, origin, grid.world_directions[start:stop].reshape(-1), None, True, -1,
-                               geom_ids[start:stop], distances[start:stop], None, stop - start, self.max_depth_m)
+        def finish(start: int, stop: int) -> None:
             hit = distances[start:stop] >= 0.0
             np.multiply(distances[start:stop], grid.z_per_metre[start:stop], out=depth[start:stop])
             depth[start:stop][~hit] = 0.0
 
         if rotate:
             grid.rotation = None                       # half-rotated until every chunk is done
+        self._cast_directions(source, origin, grid.world_directions, flg_static, geom_ids, distances,
+                              rotate_from=grid.unit_directions if rotate else None, rotation=rotation, finish=finish)
+        grid.rotation = rotation
+
+    def _cast_directions(self, source: mujoco.MjData, origin: np.ndarray, directions: np.ndarray, flg_static: bool,
+                         geom_ids: np.ndarray, distances: np.ndarray, *, rotate_from: np.ndarray | None = None,
+                         rotation: np.ndarray | None = None, finish=None) -> None:
+        """``mj_multiRay`` of ``directions`` (N, 3), split across the ray threads (each chunk on its own data copy)."""
+        model = self.world.model
+        count = len(geom_ids)
+        threads = max(1, min(getattr(self, "ray_threads", 1), count // 4096 or 1))
+        bounds = np.linspace(0, count, threads + 1).astype(int)
+
+        def cast(part: int) -> None:
+            start, stop = bounds[part], bounds[part + 1]
+            if rotate_from is not None:
+                np.einsum("ij,kj->ik", rotate_from[start:stop], rotation, out=directions[start:stop])
+            part_data = source if part == 0 else self._worker_data(part - 1)
+            mujoco.mj_multiRay(model, part_data, origin, directions[start:stop].reshape(-1), None, flg_static, -1,
+                               geom_ids[start:stop], distances[start:stop], None, stop - start, self.max_depth_m)
+            if finish is not None:
+                finish(start, stop)
+
         if threads == 1:
             cast(0)
         else:
             for index in range(threads - 1):           # WHY a copy per worker: mj_multiRay borrows its data's stack
-                mujoco.mj_copyData(self._worker_data(index), model, data)
+                mujoco.mj_copyData(self._worker_data(index), model, source)
             list(_ray_pool().map(cast, range(threads)))
-        grid.rotation = rotation
-        return geom_ids.reshape(camera.height, camera.width), depth.reshape(camera.height, camera.width)
 
     def _worker_data(self, index: int) -> mujoco.MjData:
         workers = self._cache()["worker_data"]
