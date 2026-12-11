@@ -154,6 +154,13 @@ obsbot <code>36157f3</code>, realsense <code>f54a7c6</code> / <code>cf15727</cod
 read-only-array bookkeeping, not the message.</li>
 <li><b>Milestone 2 asks</b> (driver_moteus <code>b420c3c</code>): a limp command is the board's stop on the twin too;
 moteus limit codes 96–105 no longer read as faults (and no longer stop the real part); true faults still do.</li>
+<li><b>Cheaper camera render, byte-identical</b> (robot_models <code>b3d28c4</code> 0.9.1 / <code>0dc1732</code> 0.9.2,
+driver_realsense <code>7019f4e</code>): independently checked — 0 of 1200 arrays differ old vs new over 6 scene setups ×
+10 settings with a spinning carousel exercising the cached static ray cast; parity/contract/twin tests unedited. The
+calibrated-mount ray cast costs ~3× less CPU (≈100 → 34 ms/frame); the GPU-path tests gain only 5–10 % because in the
+device-free sandbox they run Mesa's software renderer. The 30 fps wall-clock tests pass at ambient load 40–54 but fail
+at ~60 on old and new code alike: at that oversubscription no per-frame trick fits 33 ms, so making the noise
+non-identical (the other option) would not fix it and was not done.</li>
 </ul>
 
 <h2>Inner seam cost (decided with numbers)</h2>
