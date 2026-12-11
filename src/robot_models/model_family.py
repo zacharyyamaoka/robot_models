@@ -35,7 +35,7 @@ import numpy as np
 
 import robot_models
 from robot_models import ladder as v1
-from robot_models.part_parameters import part_value
+from robot_models.part_parameters import from_part_source, part_value
 
 PACKAGE = Path(robot_models.__file__).resolve().parent
 RUNG_CODE = "actuators/rungs"
@@ -242,14 +242,15 @@ class Model(metaclass=_ModelType):
 
     @classmethod
     def from_part(cls, datasheet: Any, mapping: Mapping[str, str] | None = None) -> Any:
-        """Every parameter of this model a part's datasheet states, in SI: a robotparts datasheet's specs (Spec values),
-        or a type's parameters already bound (`IntegratedServo.from_part(...)`). `mapping={parameter: part field}` reads a
+        """Every parameter of this model a part's datasheet states, in SI: a robotparts part (its datasheet, read
+        through its own `parameter_mapping`), a robotparts datasheet's specs (Spec values), or a type's parameters already bound (`IntegratedServo.from_part(...)`). `mapping={parameter: part field}` reads a
         parameter from a differently named part field (robotparts PEP 0012); duck-typed, robotparts is never imported.
         A parameter the rung's datasheet class declares is checked and converted with that class's units (its unit,
         kind and sign), exactly as `<Type>.from_part` does."""
-        mapping = dict(mapping or {})
         kinds = {"integer": "integer", "text": "text"}
         fields = cls._datasheet.typed_fields() if getattr(cls, "_datasheet", None) is not None else {}
+        # a robotparts part: its datasheet, through the part's own parameter_mapping (part_parameters.from_part_source)
+        datasheet, mapping = from_part_source(datasheet, mapping, cls.parameters)
         values = {}
         for name, parameter in cls.parameters.items():
             key = mapping.get(name, name)

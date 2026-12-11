@@ -3,6 +3,7 @@
     from robot_models.actuators.servo import BldcMotor
     motor = BldcMotor.from_part(datasheet)                                  # every field the datasheet states, in SI
     motor = BldcMotor.from_part(datasheet, mapping={"peak_torque": "rated_torque"})   # model field <- part key
+    drive = FocController.from_part(part)       # a robotparts part: its datasheet, through its own parameter_mapping
     motor.kv                                                                # 13.5 (rad/(s·V)), from 129 rpm/V
     BldcMotor.missing(datasheet)                                            # ["mass", ...]: fields it lacks
 
@@ -49,6 +50,26 @@ def Field(units: Mapping[str, float], definition: str, *, kind: str = "number", 
     """Declare a parameter of a part type. WHY a capitalised function returning a dataclass field: the pydantic /
     SQLModel spelling (`x: T = Field(...)`), read as a declaration."""
     return field(default=None, kw_only=True, metadata={"parameter": FieldSpec(dict(units), definition, kind, positive)})
+
+
+def from_part_source(source: Any, mapping: Mapping[str, str] | None, fields: Any) -> tuple[Any, dict[str, str]]:
+    """(datasheet, mapping) for `from_part(source, mapping)`. `source` is a robotparts part (it has `parameter_mapping`:
+    its datasheet, then the part's own {standard parameter: datasheet key}, the entries for `fields` only, with an
+    explicit `mapping` laid over it) or anything else from_part reads (a datasheet, a mapping, bound parameters),
+    passed through with `mapping` as given.
+
+    WHY the part carries the mapping (Zach, 2026-12-11): "each robot part has its own datasheet, and it can just hold an
+    internal mapping from its datasheet to our standard parameters". WHY only `fields`: one part's mapping serves
+    every type that reads it (a moteus board's model and its driver config), so a name another type reads is no error
+    here, while an explicit `mapping=` still refuses a name this type does not have."""
+    part_mapping = getattr(source, "parameter_mapping", None)
+    explicit = dict(mapping or {})
+    if part_mapping is None or isinstance(source, Mapping):
+        return source, explicit
+    sheet = getattr(source, "datasheet", None)
+    merged = {name: key for name, key in dict(part_mapping).items() if name in fields}
+    merged.update(explicit)
+    return (sheet if sheet is not None else source), merged
 
 
 def part_specs(datasheet: Any) -> Mapping[str, Any] | None:
@@ -125,11 +146,18 @@ class PartParameters:
         return mapping
 
     @classmethod
+    def _source(cls, datasheet: Any, mapping: Mapping[str, str] | None) -> tuple[Any, dict[str, str]]:
+        cls._mapping(mapping)  # an explicit mapping naming no field refuses, as before
+        return from_part_source(datasheet, mapping, cls.typed_fields())
+
+    @classmethod
     def from_part(cls, datasheet: Any, mapping: Mapping[str, str] | None = None) -> PartParameters:
-        """Every parameter the part's datasheet states, in SI. `mapping={model field: part key}` reads a model field
-        from a differently named part key; every other field is read under its own name. A value in a unit the field
-        does not take, of the wrong kind, or ≤ 0 where it must be positive refuses, naming the field."""
-        mapping = cls._mapping(mapping)
+        """Every parameter the part's datasheet states, in SI. `datasheet` is a robotparts part (its datasheet, read
+        through the part's own `parameter_mapping`) or a datasheet. `mapping={model field: part key}` reads a model
+        field from a differently named part key, over the part's own mapping; every other field is read under its own
+        name. A value in a unit the field does not take, of the wrong kind, or ≤ 0 where it must be positive refuses,
+        naming the field."""
+        datasheet, mapping = cls._source(datasheet, mapping)
         values = {}
         for name, spec in cls.typed_fields().items():
             key = mapping.get(name, name)
@@ -141,7 +169,7 @@ class PartParameters:
     def missing(cls, datasheet: Any, mapping: Mapping[str, str] | None = None) -> list[str]:
         """The fields of this type the part's datasheet states nothing for, in declaration order: so "N of M fields
         stated" is `len(fields) - len(missing)`, computed where the type lives."""
-        mapping = cls._mapping(mapping)
+        datasheet, mapping = cls._source(datasheet, mapping)
         return [name for name in cls.typed_fields() if part_value(datasheet, mapping.get(name, name)) is None]
 
     @classmethod
@@ -149,8 +177,8 @@ class PartParameters:
         """{part key: field} for each key the type does not read that is spelled almost like one of its fields
         (`nominal_votlage` -> nominal_voltage): a free-form datasheet takes any key, so a typo shows up here, even
         when another source states the field under its right name."""
+        datasheet, mapping = cls._source(datasheet, mapping)
         specs = part_specs(datasheet) or {}
-        mapping = cls._mapping(mapping)
         fields = list(cls.typed_fields())
         read = {mapping.get(name, name) for name in fields}
         out = {}
@@ -162,4 +190,4 @@ class PartParameters:
         return out
 
 
-__all__ = ["Field", "FieldSpec", "PartParameters", "converted", "part_specs", "part_value"]
+__all__ = ["Field", "FieldSpec", "PartParameters", "converted", "from_part_source", "part_specs", "part_value"]

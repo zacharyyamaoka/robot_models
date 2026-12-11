@@ -130,3 +130,60 @@ def test_missing_counts_the_fields_a_part_states_none_of_and_near_misses_catch_a
         .count("peak_torque") == 0
     # a free-form datasheet takes any key, so a typo is caught here, beside the field it was meant for
     assert BldcMotor.near_misses(FREE) == {"nominal_votlage": "nominal_voltage"}
+
+
+# --- a part carries its own parameter_mapping (Zach, 2026-12-11) -------------------------------------------------------
+
+class _Stated:  # a robotparts Spec, duck-typed: a value and a unit (and .si; these tests state SI units only)
+    def __init__(self, value, unit):
+        self.value, self.unit, self.si = value, unit, value
+
+
+class _Sheet:  # a robotparts Datasheet, duck-typed: .specs
+    def __init__(self, **specs):
+        self.specs = specs
+
+
+class _Part:  # a robotparts RobotPart, duck-typed: its datasheet and its {standard parameter: datasheet key}
+    def __init__(self, datasheet, parameter_mapping):
+        self.datasheet, self.parameter_mapping = datasheet, parameter_mapping
+
+
+MOTEUS_LIKE = _Part(_Sheet(peak_phase_current=_Stated(20.0, "A"), voltage_max=_Stated(51.0, "V")),
+                    # max_current_a is a driver's name, not FocController's: a shared mapping, read per type
+                    {"max_phase_current": "peak_phase_current", "max_current_a": "peak_phase_current"})
+
+
+def test_from_part_reads_the_parts_own_parameter_mapping():
+    from robot_models.actuators.servo.foc_controller.foc_controller import FocController
+
+    drive = FocController.from_part(MOTEUS_LIKE)
+    assert (drive.max_phase_current, drive.voltage_max) == (20.0, 51.0)
+    assert "max_phase_current" not in FocController.missing(MOTEUS_LIKE)
+    assert "peak_phase_current" not in FocController.near_misses(MOTEUS_LIKE)
+    # the bare datasheet has no mapping: the field stays unfilled, and the near miss says why
+    assert FocController.from_part(MOTEUS_LIKE.datasheet).max_phase_current is None
+    assert FocController.near_misses(MOTEUS_LIKE.datasheet)["peak_phase_current"] == "max_phase_current"
+
+
+def test_an_explicit_mapping_overrides_the_parts_and_still_refuses_a_name_the_type_lacks():
+    from robot_models.actuators.servo.foc_controller.foc_controller import FocController
+
+    part = _Part(_Sheet(peak_phase_current=_Stated(20.0, "A"), continuous_phase_current=_Stated(5.0, "A")),
+                 {"max_phase_current": "peak_phase_current"})
+    drive = FocController.from_part(part, mapping={"max_phase_current": "continuous_phase_current"})
+    assert drive.max_phase_current == 5.0
+    with pytest.raises(KeyError, match="max_current_a"):
+        FocController.from_part(part, mapping={"max_current_a": "peak_phase_current"})
+
+
+def test_a_model_rung_binds_from_a_part_through_its_mapping_and_refuses_what_it_cannot_fill():
+    from robot_models import IntegratedServo as ServoFamily
+
+    part = _Part(_Sheet(inertia_at_output=_Stated(2e-3, "kg·m²"), ratio=_Stated(10.0, "")),
+                 {"output_inertia": "inertia_at_output", "gear_ratio": "ratio"})
+    ideal = ServoFamily["M0.ideal"].from_part(part)
+    assert ideal.values() == {"output_inertia": 2e-3, "gear_ratio": 10.0}
+    # Zach, 2026-12-11: "you should get a controlled error if you try to use a model that you cannot fill"
+    with pytest.raises(TypeError, match="needs coulomb_friction, viscous_friction"):
+        ServoFamily["M2.coulomb_viscous"].from_part(part)
