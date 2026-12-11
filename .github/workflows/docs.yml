@@ -33,8 +33,13 @@ jobs:
           uv pip install --group docs "robot-msgs @ git+https://github.com/zacharyyamaoka/robot_msgs" "numpy>=1.26"
       # WHY regenerate here: the pages are read from the code (contracts, ladders, generic defaults, a run example),
       # so the site always shows the code on main, even when a commit forgot `make_type_docs.py --site`.
+      # WHY conditional (docs/peps/0014): a type page's outside section reads robot_drivers, which has no public remote
+      # yet; where it does not install, the committed pages (generated locally with it) are built as they are.
       - name: Generate the type pages
-        run: .venv/bin/python tools/make_type_docs.py --site
+        run: |
+          uv pip install "robot-drivers @ git+https://github.com/zacharyyamaoka/robot_drivers" || true
+          if .venv/bin/python -c "import robot_drivers" 2>/dev/null; then .venv/bin/python tools/make_type_docs.py --site;
+          else echo "robot_drivers not installable here: building the committed type pages"; fi
       - name: Build
         run: .venv/bin/mkdocs build --strict
       - uses: actions/configure-pages@v5

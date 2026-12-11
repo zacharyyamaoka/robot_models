@@ -316,7 +316,7 @@ Variants on rung M4: [`M4.stretch`](#rung-m4-stretch).
 
 # Outside
 
-What a driver of this type (`conveyor`) offers the rest of the robot: the contract `conveyor`, `robot_models.interfaces.Conveyor` (defined in [`src/robot_models/interfaces/conveyor.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/interfaces/conveyor.py)), read from the code's `Contract` record. Input ports on the left, output ports on the right, each labelled with the robot_msgs type it carries. Spec: [PEP 0005](../../peps/0005-part-outsides.md).
+What a driver of this type (`conveyor`) offers the rest of the robot: the contract `conveyor`, `robot_drivers.Conveyor` (defined in [`robot_drivers/src/robot_drivers/conveyor.py`](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conveyor.py)), read from the code's `Contract` record. Input ports on the left, output ports on the right, each labelled with the robot_msgs type it carries. Spec: [PEP 0005](../../peps/0005-part-outsides.md).
 
 ```mermaid
 flowchart LR
@@ -339,7 +339,7 @@ flowchart LR
 
 Calls: `read`, `status`, `diagnostics`, `settings`, `configure`, `utilities`, `run`, `close`, `command`.
 
-**Drivers.** No stock generic driver for `conveyor` yet ([PEP 0012](../../peps/0012-every-part-type-has-one-stock-generic-driver.md)): [`IdealConveyor`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/interfaces/ideal.py) answers it by stepping its models directly; vendor drivers (`driver_<maker>` packages) answer the same contract.
+**Drivers.** No stock generic driver for `conveyor` yet ([PEP 0012](../../peps/0012-every-part-type-has-one-stock-generic-driver.md)): [`IdealConveyor`](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/ideal.py) answers it by stepping its models directly; vendor drivers (`driver_<maker>` packages) answer the same contract.
 
 ## Command (in)
 
@@ -400,7 +400,7 @@ Targets for servo `name[i]`, in SI.
 
 ### `ConveyorSettings`
 
-`robot_models.interfaces.conveyor.ConveyorSettings`.
+`robot_drivers.conveyor.ConveyorSettings`.
 
 - `max_speed`: m/s, the belt never runs faster whatever a command asks. - `acceleration`: m/s^2, how fast the belt changes speed.
 

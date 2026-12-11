@@ -3,18 +3,19 @@ type: decision
 id: "0012"
 title: "Every part type has one stock generic driver (an ideal firmware, no vendor) between the outside and inner contracts, and the Ideal parts are that driver over the M0 models"
 package: robot_models
-status: accepted
+status: superseded
 date: 2026-12-10
 decided_by: Zach
 supersedes:
-superseded_by:
+superseded_by: "[[0014-the-outside-moved-to-robot-drivers]]"
 related: ["[[0005-part-outsides]]", "[[0008-a-twin-copies-software-a-model-approximates-physics]]", "[[0009-which-types-have-an-outside]]", "[[0011-the-inner-seam-between-a-firmware-twin-and]]"]
 tags: [decision]
 ---
 
 # 0012 · Every part type has one stock generic driver (an ideal firmware, no vendor) between the outside and inner contracts, and the Ideal parts are that driver over the M0 models
 
-- **Status:** accepted, 2026-12-10.
+- **Status:** accepted, 2026-12-10; its location (robot_models) superseded the same day by
+  [[0014-the-outside-moved-to-robot-drivers]]: the generic driver and the Ideal parts live in robot_drivers.
 - **Ask:** Zach, 2026-12-10: "that's why I feel you need almost like this ideal driver or something, no? A generic
   driver is what you need so that you can use it even without like a specific manufacturer's driver. Yeah, very
   important."

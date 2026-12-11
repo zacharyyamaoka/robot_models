@@ -195,7 +195,7 @@ Variants on rung M2: [`M2.eccentricity`](#rung-m2-eccentricity).
 
 # Outside
 
-What a driver of this type (`encoder`) offers the rest of the robot: the contract `encoder`, `robot_models.interfaces.Encoder` (defined in [`src/robot_models/interfaces/encoder.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/interfaces/encoder.py)), read from the code's `Contract` record. Input ports on the left, output ports on the right, each labelled with the robot_msgs type it carries. Spec: [PEP 0005](../../peps/0005-part-outsides.md).
+What a driver of this type (`encoder`) offers the rest of the robot: the contract `encoder`, `robot_drivers.Encoder` (defined in [`robot_drivers/src/robot_drivers/encoder.py`](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/encoder.py)), read from the code's `Contract` record. Input ports on the left, output ports on the right, each labelled with the robot_msgs type it carries. Spec: [PEP 0005](../../peps/0005-part-outsides.md).
 
 ```mermaid
 flowchart LR
@@ -217,7 +217,7 @@ flowchart LR
 
 Calls: `read`, `status`, `diagnostics`, `settings`, `configure`, `utilities`, `run`, `close`.
 
-**Drivers.** No stock generic driver for `encoder` yet ([PEP 0012](../../peps/0012-every-part-type-has-one-stock-generic-driver.md)): [`IdealEncoder`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/interfaces/ideal.py) answers it by stepping its models directly; vendor drivers (`driver_<maker>` packages) answer the same contract.
+**Drivers.** No stock generic driver for `encoder` yet ([PEP 0012](../../peps/0012-every-part-type-has-one-stock-generic-driver.md)): [`IdealEncoder`](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/ideal.py) answers it by stepping its models directly; vendor drivers (`driver_<maker>` packages) answer the same contract.
 
 ## Command (in)
 
@@ -257,7 +257,7 @@ None: a sensor takes settings, never a command.
 
 ### `EncoderSettings`
 
-`robot_models.interfaces.encoder.EncoderSettings`.
+`robot_drivers.encoder.EncoderSettings`.
 
 - `zero_offset`: rad, subtracted from the shaft angle (the reading is angle - zero_offset). - `filter_bandwidth`: Hz, the low-pass on the velocity it reports.
 

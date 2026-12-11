@@ -11,7 +11,7 @@ vendor driver replaces it later ([PEP 0012](../peps/0012-every-part-type-has-one
 import numpy as np
 from robot_msgs.control import ServoCommand
 
-from robot_models.interfaces.generic import GenericServo
+from robot_drivers.generic import GenericServo
 from robot_models.interfaces.joint_model import joint_model_part
 from robot_models.joint_model import RigidJointModel
 
@@ -47,7 +47,7 @@ import numpy as np
 from robot_msgs.control import ServoCommand
 
 from robot_models import IntegratedServo
-from robot_models.interfaces.generic import GenericServo
+from robot_drivers.generic import GenericServo
 from robot_models.interfaces.joint_model import joint_model_part
 
 stribeck = IntegratedServo.m3.stribeck(output_inertia=0.02, gear_ratio=10.0, coulomb_friction=0.1,
@@ -69,7 +69,7 @@ One joint of a MuJoCo arm works the same way: `joint_model_part(world.joint("elb
 
 ```python
 from robot_models.interfaces.camera_model import camera_model_part
-from robot_models.interfaces.generic import GenericCamera
+from robot_drivers.generic import GenericCamera
 from robot_models.sensors.camera_model import IdealScene, PinholeCameraModel
 
 model = camera_model_part(PinholeCameraModel.ideal(), IdealScene(), name="overhead")

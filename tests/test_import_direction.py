@@ -18,7 +18,9 @@ CORE_ROOTS = {"numpy", "robot_msgs", "robot_models"}
 EXTRA_MODULES = {"homing/contact.py": {"coal", "trimesh"}, "homing/cad_bundle.py": {"coal", "trimesh"},
                  "mujoco_world.py": {"mujoco"},
                  # WHY: the shared driver rulers are pytest tests a driver inherits; nothing at runtime imports them.
-                 "interfaces/driver_rulers.py": {"pytest"}}
+                 # WHY: the mock backend is robot_drivers' IdealServo, imported lazily only when that backend runs
+                 # (docs/peps/0014); nothing else in robot_models may import robot_drivers.
+                 "parity.py": {"robot_drivers"}}
 
 
 def _roots(source: str, package_parts: list[str]) -> set[str]:
@@ -78,8 +80,11 @@ def test_core_import_pulls_in_no_contact_library():
     code = (
         "import sys, robot_models, robot_models.homing, robot_models.homing.fit, robot_models.homing.types\n"
         "import robot_models.joint_model, robot_models.actuators.servo.joint_models, robot_models.sensors.camera_model\n"
-        "import robot_models.interfaces.driver_spec, robot_models.interfaces.replay\n"
-        "bad = sorted(m for m in ('coal', 'trimesh', 'pinocchio', 'mujoco', 'scipy', 'sim2real', 'pidtuna', 'pytest')"
+        "import robot_models.interfaces, robot_models.interfaces.signatures, robot_models.interfaces.joint_model\n"
+        "import robot_models.interfaces.camera_model\n"
+        # WHY robot_drivers here (docs/peps/0014): it imports robot_models, so robot_models importing it is a cycle
+        "bad = sorted(m for m in ('coal', 'trimesh', 'pinocchio', 'mujoco', 'scipy', 'sim2real', 'pidtuna', 'pytest',"
+        " 'robot_drivers')"
         " if m in sys.modules)\n"
         "assert not bad, bad\n"
     )

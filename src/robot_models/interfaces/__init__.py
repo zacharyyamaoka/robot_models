@@ -1,41 +1,26 @@
-"""One outside per robot part type: its streams, standard channels, settings and utilities (docs/peps/0005-part-outsides.md).
+"""The INSIDE seam vocabulary of a robot part (docs/peps/0014-the-outside-moved-to-robot-drivers.md).
 
-    from robot_models.interfaces import IdealCamera, IdealServo, ServoSettings
-    from robot_msgs.sensor import CameraSettings
+    from robot_msgs.control import JointCommand
+    from robot_models.interfaces import JOINT_MODEL, joint_model_part
+    from robot_models.joint_model import RigidJointModel
 
-    servo = IdealServo("hinge")
-    state = servo.read()                                    # ServoState
-    servo.configure(ServoSettings(max_effort=2.0))          # the settings as they read back
-    servo.run("identify")                                   # UtilityResult: Identify (wiggle)
+    part = joint_model_part(RigidJointModel(), name="hinge", period_s=0.001)
+    part.command(JointCommand(joint="hinge", mode="effort", feedforward_effort=0.3))  # one period later
+    state = part.read()                                       # robot_msgs JointState
+    print(JOINT_MODEL.key, state.position)
 
-    camera = IdealCamera("front", "rgbd")                   # "rgb" / "rgbd" / "hyperspectral": the same calls
-    frame = camera.read()                                   # RgbdFrame (two robot_msgs Images)
-    camera.configure(CameraSettings(exposure_time=0.002))   # a sensor takes settings, never a command
+Here: the shared contract vocabulary every part speaks (`core`: Contract, Part, Utility, UtilityResult, ...), the part
+bookkeeping (`base`: PartBase, ActuatorBase), and the INNER contracts a firmware twin pushes on a physics model through
+(`JOINT_MODEL`, `CAMERA_MODEL`, derived from the typed signatures in `signatures`, docs/peps/0013).
 
-| type | read() | command() | settings | utilities |
-|---|---|---|---|---|
-| servo | ServoState | ServoCommand | ServoSettings | check_comms, reset, identify (wiggle) |
-| camera | Image / RgbdFrame / SpectralFrame (+ camera_info()) | none | robot_msgs CameraSettings | check_comms, reset, identify (snapshot) |
-| gripper | JointState (width m, force N) | GripperCommand | GripperSettings | check_comms, reset, identify (twitch) |
-| conveyor | JointState (travel m, speed m/s) | ServoCommand (velocity m/s) | ConveyorSettings | check_comms, reset, identify (jog) |
-| encoder | JointState (angle rad) | none | EncoderSettings | check_comms, reset |
-| compute | ComputerState (name, board, uptime, load_average, clock, filesystems) | none | ComputerSettings | check_comms, reset |
-| cpu | CpuState (model, load, frequency, temperature, cores) | none | CpuSettings | check_comms, reset |
-| memory | MemoryState (total, available, used, swap) | none | MemorySettings | check_comms, reset |
-| gpu | GpuState (load, memory, temperature, power, fan duty, clocks) | none | GpuSettings | check_comms, reset |
-| fan | FanState (rpm, duty, alarm) | none | FanSettings | check_comms, reset |
-| disk | DiskState (model, capacity, temperature, read/write rate, mountpoints) | none | DiskSettings | check_comms, reset |
-| network_interface | NetworkInterfaceState (up, link speed, receive/send rate) | none | NetworkInterfaceSettings | check_comms, reset |
-| can_bus | robot_msgs CanBusStatus (state, frame/error counts, bitrates, adapter) | none | robot_msgs CanBusSettings | check_comms, reset, identify (address) |
+The OUTSIDE of every part type (SERVO, CAMERA_RGB/RGBD/HYPERSPECTRAL, GRIPPER, CONVEYOR, ENCODER, COMPUTE and the
+computer's parts, CAN_BUS; `CONTRACTS`), the stock generic driver, the Ideal parts, the adapters and the driver
+rulers live in robot_drivers since 2026-12-10. Their old names here (`robot_models.interfaces.SERVO`,
+`robot_models.interfaces.conformance`, ...) still work as deprecated aliases of robot_drivers' (`_moved`).
 
-Every contract also carries its `page`, the page a viewer shows for that type, as data (`interfaces.page`).
-
-Every part also answers `status()`, `diagnostics()`, `utilities()`, `run(name, dry_run=False)` and `close()`.
-
-WHY (Zach, Daily Note 2026-11-29, 100% agreed): "each robot_models part type (servo, camera, gripper, belt) defines one
-outside: its streams, settings and utilities. That is how all cameras look the same." And: "before we make like a
-like_keras component ... we could almost just have a more pure functional robot part ... that later on you wrap inside a
-component". So: pure and synchronous (no thread, asyncio, callback or buffer), robot_msgs messages only, no like_keras.
+WHY (Zach, 2026-12-10): "I am proposing a new robot_drivers package. we use the types from robot models ... we just make
+different protocols for the drivers and the acceptance tests for each of them". robot_models is the inside: the models
+and the inner contracts; robot_drivers imports it, never the reverse.
 """
 
 from robot_models.interfaces.core import (
@@ -52,59 +37,10 @@ from robot_models.interfaces.core import (
 )
 
 # isort: split
-from robot_models.interfaces.camera import (
-    CAMERA_FRAMES,
-    CAMERA_HYPERSPECTRAL,
-    CAMERA_RGB,
-    CAMERA_RGBD,
-    Camera,
-    HyperspectralCamera,
-    RgbCamera,
-    RgbdCamera,
-    RgbdFrame,
-    SpectralFrame,
-)
-from robot_models.interfaces.can_bus import CAN_BUS
-from robot_models.interfaces.compute import COMPUTE, Computer, ComputerSettings, ComputerState, ReaderSettings
-from robot_models.interfaces.computer_parts import COMPUTER_PARTS, CPU, DISK, FAN, GPU, MEMORY, NETWORK_INTERFACE
-from robot_models.interfaces.conveyor import CONVEYOR, Conveyor, ConveyorSettings
-from robot_models.interfaces.encoder import ENCODER, Encoder, EncoderSettings
-from robot_models.interfaces.gripper import GRIPPER, Gripper, GripperSettings
-from robot_models.interfaces.servo import SERVO, Servo, ServoSettings
-
-CONTRACTS: dict[str, Contract] = {c.key: c for c in (SERVO, CAMERA_RGB, CAMERA_RGBD, CAMERA_HYPERSPECTRAL, GRIPPER, CONVEYOR, ENCODER, COMPUTE, CPU, MEMORY, GPU, FAN, DISK, NETWORK_INTERFACE, CAN_BUS)}
-"""Every part outside by key: ``servo``, ``camera/rgb``, ``camera/rgbd``, ``camera/hyperspectral``, ``gripper``,
-``conveyor``, ``encoder``, ``compute`` and the computer's own parts ``cpu``, ``memory``, ``gpu``, ``fan``, ``disk``,
-``network_interface``; ``can_bus``, a CAN adapter's bus."""
-
-# isort: split
-# WHY after the contracts: the base, the ideal parts and the adapters implement them.
+# WHY only the base here (docs/peps/0014): the part OUTSIDES (SERVO, CAMERA_*, ..., CONTRACTS), the generic driver, the
+# Ideal parts, the adapters and the rulers moved to robot_drivers; the old names below resolve there lazily (_moved).
 from robot_models.interfaces.base import ActuatorBase, PartBase
-# WHY the generic driver before the ideal parts: they are it, over the M0 models (docs/peps/0012)
-from robot_models.interfaces.generic import GenericCamera, GenericServo
-from robot_models.interfaces.ideal import (
-    IdealCamera,
-    IdealComputer,
-    IdealConveyor,
-    IdealCpu,
-    IdealDisk,
-    IdealEncoder,
-    IdealFan,
-    IdealGpu,
-    IdealGripper,
-    IdealMemory,
-    IdealNetworkInterface,
-    IdealServo,
-)
-from robot_models.interfaces.adapters import (
-    HardwareInterfaceCamera,
-    HardwareInterfaceServo,
-    ServoConveyor,
-    ServoEncoder,
-    ServoGripper,
-)
 from robot_models.interfaces.backlash_transmission import BacklashTransmission
-from robot_models.interfaces.triggered_camera import TaggedFrame, TriggeredCamera
 
 # isort: split
 # WHY apart from CONTRACTS (docs/peps/0011): these are the INNER seams, twin -> physics model, not part outsides.
@@ -118,6 +54,11 @@ through one of these; both are derived from typed function signatures (``interfa
 
 
 def __getattr__(name: str):
+    # WHY a deprecated alias (docs/peps/0014): every outside name moved to robot_drivers; read from there on first use.
+    from robot_models.interfaces._moved import MOVED_MODULES, MOVED_NAMES, moved_attribute  # noqa: PLC0415
+
+    if name in MOVED_MODULES or name in MOVED_NAMES:
+        return moved_attribute(__name__, name)
     # WHY a deprecated alias (PEP 0013 step 2): the joint's physics settings moved to robot_msgs as JointPhysics.
     if name == "JointModelSettings":
         import warnings  # noqa: PLC0415
@@ -128,17 +69,7 @@ def __getattr__(name: str):
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 __all__ = [
-    "ActuatorBase", "BacklashTransmission", "CAMERA_FRAMES", "CAMERA_HYPERSPECTRAL", "CAMERA_RGB", "CAMERA_RGBD", "CONTRACTS", "CONVEYOR", "Camera",
-    "Contract", "Conveyor", "ConveyorSettings", "ENCODER", "Encoder", "EncoderSettings", "GRIPPER", "Gripper",
-    "GripperSettings", "HardwareInterfaceCamera", "HardwareInterfaceServo", "HyperspectralCamera", "IdealCamera",
-    "IdealConveyor", "IdealEncoder", "IdealGripper", "IdealServo", "PART_CALLS", "Part", "PartBase", "RgbCamera",
-    "RgbdCamera", "RgbdFrame", "SERVO", "SIDE_EFFECTS", "STANDARD_TITLES", "Servo", "ServoConveyor", "ServoEncoder",
-    "ServoGripper", "ServoSettings", "SpectralFrame", "TaggedFrame", "TriggeredCamera", "Utility", "UtilityResult",
-    "same_value", "settings_changes", "settings_values",
-    "CAN_BUS",
-    "COMPUTE", "Computer", "ComputerSettings", "ComputerState", "IdealComputer", "ReaderSettings",
-    "COMPUTER_PARTS", "CPU", "MEMORY", "GPU", "FAN", "DISK", "NETWORK_INTERFACE",
-    "IdealCpu", "IdealMemory", "IdealGpu", "IdealFan", "IdealDisk", "IdealNetworkInterface",
-    "GenericCamera", "GenericServo",
+    "ActuatorBase", "BacklashTransmission", "Contract", "PART_CALLS", "Part", "PartBase", "SIDE_EFFECTS",
+    "STANDARD_TITLES", "Utility", "UtilityResult", "same_value", "settings_changes", "settings_values",
     "CAMERA_MODEL", "INNER_CONTRACTS", "JOINT_MODEL", "JointPhysics", "camera_model_part", "joint_model_part",
 ]

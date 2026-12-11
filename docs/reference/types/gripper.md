@@ -252,7 +252,7 @@ Variants on rung M2: [`M2.contact`](#rung-m2-contact).
 
 # Outside
 
-What a driver of this type (`gripper`) offers the rest of the robot: the contract `gripper`, `robot_models.interfaces.Gripper` (defined in [`src/robot_models/interfaces/gripper.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/interfaces/gripper.py)), read from the code's `Contract` record. Input ports on the left, output ports on the right, each labelled with the robot_msgs type it carries. Spec: [PEP 0005](../../peps/0005-part-outsides.md).
+What a driver of this type (`gripper`) offers the rest of the robot: the contract `gripper`, `robot_drivers.Gripper` (defined in [`robot_drivers/src/robot_drivers/gripper.py`](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/gripper.py)), read from the code's `Contract` record. Input ports on the left, output ports on the right, each labelled with the robot_msgs type it carries. Spec: [PEP 0005](../../peps/0005-part-outsides.md).
 
 ```mermaid
 flowchart LR
@@ -275,7 +275,7 @@ flowchart LR
 
 Calls: `read`, `status`, `diagnostics`, `settings`, `configure`, `utilities`, `run`, `close`, `command`.
 
-**Drivers.** No stock generic driver for `gripper` yet ([PEP 0012](../../peps/0012-every-part-type-has-one-stock-generic-driver.md)): [`IdealGripper`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/interfaces/ideal.py) answers it by stepping its models directly; vendor drivers (`driver_<maker>` packages) answer the same contract.
+**Drivers.** No stock generic driver for `gripper` yet ([PEP 0012](../../peps/0012-every-part-type-has-one-stock-generic-driver.md)): [`IdealGripper`](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/ideal.py) answers it by stepping its models directly; vendor drivers (`driver_<maker>` packages) answer the same contract.
 
 ## Command (in)
 
@@ -326,7 +326,7 @@ Block until the gripper applies the requested aperture (m) and effort cap (N).
 
 ### `GripperSettings`
 
-`robot_models.interfaces.gripper.GripperSettings`.
+`robot_drivers.gripper.GripperSettings`.
 
 - `max_effort`: N, the grip force cap the gripper never exceeds whatever a command asks. - `speed`: m/s, how fast the jaws open and close.
 

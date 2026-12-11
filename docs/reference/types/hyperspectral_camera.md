@@ -223,7 +223,7 @@ Variants on rung M3: [`M3.pushbroom`](#rung-m3-pushbroom).
 
 # Outside
 
-What a driver of this type (`hyperspectral_camera`) offers the rest of the robot: the contract `camera/hyperspectral`, `robot_models.interfaces.Camera` (defined in [`src/robot_models/interfaces/camera.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/interfaces/camera.py)), read from the code's `Contract` record. Input ports on the left, output ports on the right, each labelled with the robot_msgs type it carries. Spec: [PEP 0005](../../peps/0005-part-outsides.md).
+What a driver of this type (`hyperspectral_camera`) offers the rest of the robot: the contract `camera/hyperspectral`, `robot_drivers.Camera` (defined in [`robot_drivers/src/robot_drivers/camera.py`](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/camera.py)), read from the code's `Contract` record. Input ports on the left, output ports on the right, each labelled with the robot_msgs type it carries. Spec: [PEP 0005](../../peps/0005-part-outsides.md).
 
 ```mermaid
 flowchart LR
@@ -246,7 +246,7 @@ flowchart LR
 
 Calls: `read`, `status`, `diagnostics`, `settings`, `configure`, `utilities`, `run`, `close`, `camera_info`.
 
-**Drivers.** No stock generic driver for `camera/hyperspectral` yet ([PEP 0012](../../peps/0012-every-part-type-has-one-stock-generic-driver.md)): [`IdealCamera`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/interfaces/ideal.py) answers it as the generic camera driver plus a made-up spectral cube; vendor drivers (`driver_<maker>` packages) answer the same contract.
+**Drivers.** No stock generic driver for `camera/hyperspectral` yet ([PEP 0012](../../peps/0012-every-part-type-has-one-stock-generic-driver.md)): [`IdealCamera`](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/ideal.py) answers it as the generic camera driver plus a made-up spectral cube; vendor drivers (`driver_<maker>` packages) answer the same contract.
 
 ## Command (in)
 
@@ -258,7 +258,7 @@ None: a sensor takes settings, never a command.
 
 ### `SpectralFrame`
 
-`robot_models.interfaces.camera.SpectralFrame`.
+`robot_drivers.camera.SpectralFrame`.
 
 A spectral cube: `data` is (lines, pixels, bands), `wavelengths` the band centres in m (SI), increasing.
 

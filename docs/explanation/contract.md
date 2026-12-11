@@ -21,7 +21,7 @@ Anything not written here or in the type's page may change.
 
 A part with no manufacturer's driver runs today: give `GenericServo` or `GenericCamera` a model
 ([how-to](../how-to/use-the-generic-driver.md)). Every driver of a type is held to the same checks by
-`robot_models.interfaces.driver_rulers.DriverRulers`, on both contracts.
+`robot_drivers.driver_rulers.DriverRulers`, on both contracts.
 
 # The outside contract
 
@@ -46,7 +46,7 @@ A part with no manufacturer's driver runs today: give `GenericServo` or `Generic
 
 ## The types with an outside
 
-Read from `robot_models.interfaces.by_type.CONTRACT_BY_TYPE`; each type page draws its ports as a block diagram.
+Read from `robot_drivers.by_type.CONTRACT_BY_TYPE`; each type page draws its ports as a block diagram.
 
 | type | command (in) | read (out) | settings | utilities |
 | --- | --- | --- | --- | --- |
@@ -75,7 +75,7 @@ description assembled from parts, owned by robot_descriptions and sim2real. They
 
 ## How it is held
 
-`robot_models.interfaces.driver_rulers` (`DriverRulers`) runs the conformance suite against any driver of a type, and
+`robot_drivers.driver_rulers` (`DriverRulers`) runs the conformance suite against any driver of a type, and
 its firmware twin, so every driver of that type passes the same checks
 ([PEP 0008](../peps/0008-a-twin-copies-software-a-model-approximates-physics.md)).
 

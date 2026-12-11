@@ -40,7 +40,7 @@ flowchart TB
 
 - **The outside contract** (PEP 0005): per part type, the message a caller reads, the command it sends, its settings,
   status, diagnostics and utilities. Every servo looks like `SERVO`, whoever made it.
-- **A driver** answers that contract. The **generic driver** (`robot_models.interfaces.generic`: `GenericServo`,
+- **A driver** answers that contract. The **generic driver** (`robot_drivers.generic`: `GenericServo`,
   `GenericCamera`) ships here: a textbook firmware (a PD loop, a settings table, a watchdog; an exposure table and a
   developer for cameras), so a part runs without any manufacturer's driver. A **vendor driver** (driver_moteus,
   driver_realsense, driver_obsbot) is that same driver with the vendor's firmware copied in, talking to the real device
@@ -56,7 +56,7 @@ The generic driver over a model, with no vendor anywhere:
 import numpy as np
 from robot_msgs.control import ServoCommand
 
-from robot_models.interfaces.generic import GenericServo
+from robot_drivers.generic import GenericServo
 from robot_models.interfaces.joint_model import joint_model_part
 from robot_models.joint_model import RigidJointModel
 
@@ -225,10 +225,10 @@ print(joint.position_rad)                      # 0.3
   `mujoco_world.MujocoScene(world, camera_name)` (the same world, always current after a step). `MujocoScene` draws
   with OpenGL when it can (`MUJOCO_GL=egl`; 640 x 480 in ~2.6 ms on a GPU) and ray casts otherwise (~11 ms, no GL);
   `backend="raycast"` / `"opengl"` forces one, `scene.last_backend` says which ran.
-- `robot_models.interfaces.driver_spec.DriverSpec` + `robot_models.interfaces.driver_rulers.DriverRulers`: a driver
+- `robot_drivers.driver_spec.DriverSpec` + `robot_drivers.driver_rulers.DriverRulers`: a driver
   fills one record and inherits the shared rulers (twin conformance, recorded sessions replay identically, a doctored
   recording fails, a twin that ignores commands fails).
-- `robot_models.interfaces.generic`: the stock generic driver. `GenericServo(name, model=...)` answers SERVO over any
+- `robot_drivers.generic`: the stock generic driver. `GenericServo(name, model=...)` answers SERVO over any
   JOINT_MODEL part (`PdLoop` by default, `IdealLoop(inertia)` for the ideal drive; max_effort, max_velocity and a
   watchdog as its settings table); `GenericCamera(name, model=..., kind="rgbd")` answers CAMERA_RGB / CAMERA_RGBD over
   any CAMERA_MODEL part. `IdealServo` / `IdealCamera` are this driver over the M0 models
@@ -285,7 +285,7 @@ free-running one, one adapter (`InnerModel.of`) picked by what the model is:
 import numpy as np
 from robot_msgs.control import JointPhysics, ServoCommand
 
-from robot_models.interfaces.generic import GenericServo
+from robot_drivers.generic import GenericServo
 from robot_models.interfaces.signatures import SteppedRigidJoint
 
 joint = SteppedRigidJoint(physics=JointPhysics(inertia_kg_m2=0.01), name="hinge")
@@ -349,7 +349,8 @@ print(round(fitted.noise_sigma, 4), round(fitted.latency * 1e3, 2), "ms")   # 0.
 - `robot_models.homing`: the homing stop core: stops, the backlash ladder, stall evidence, the pure fit, the bench's
   five metrics ([PEP 0001](docs/peps/0001-homing-stop-core.md), [PEP 0002](docs/peps/0002-homing-bench.md)).
   numpy + robot_msgs only; exact mesh contact (`homing.contact`, `homing.cad_bundle`) is the `contact` extra.
-- `robot_models.interfaces`: one outside per part type (servo, camera rgb/rgbd/hyperspectral, gripper, conveyor,
+- `robot_models.interfaces`: the INNER seams (`JOINT_MODEL`, `CAMERA_MODEL`, the typed `signatures`) and the shared
+  contract vocabulary (`core`, `base`). **The outsides moved to robot_drivers** ([PEP 0014](docs/peps/0014-the-outside-moved-to-robot-drivers.md)); the old names here are deprecated aliases. Before that: one outside per part type (servo, camera rgb/rgbd/hyperspectral, gripper, conveyor,
   encoder, compute — the host computer itself, read only — and the computer's own parts, each a part type of its own:
   cpu, memory, gpu, fan, disk, network_interface in `interfaces.computer_parts`): `read()`, `command()` for actuators, `status()` / `diagnostics()`, a typed settings dataclass through
   `settings()` / `configure()`, and RobotDx's utilities (`check_comms`, `reset`, `identify`), with a conformance suite

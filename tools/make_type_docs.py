@@ -48,7 +48,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from robot_models import references as references_module
-from robot_models.interfaces.by_type import CONTRACT_BY_TYPE
+# WHY robot_drivers (docs/peps/0014): the part outsides moved there; a type page still shows its type's outside, so the
+# docs build (never the package) needs robot_drivers installed beside robot_models.
+from robot_drivers.by_type import CONTRACT_BY_TYPE
 from robot_models.ladder import (
     DEPLOYMENT_ROLES,
     LEARNED_LEVEL,
@@ -836,9 +838,10 @@ MKDOCS = PurePosixPath("mkdocs.yml")
 REGENERATE_SITE = "python tools/make_type_docs.py --site"
 GITHUB = "https://github.com/zacharyyamaoka/robot_models"
 SITE_URL = "https://zacharyyamaoka.github.io/robot_models/"
+DRIVERS_GITHUB = "https://github.com/zacharyyamaoka/robot_drivers"
 
 # WHY imported, not kept here (docs/peps/0009-which-types-have-an-outside.md, decision 5): the type -> contract map
-# lives once in robot_models.interfaces.by_type, held to PEP 0009's table by tests/test_contract_by_type.py. A type
+# lives once in robot_drivers.by_type, held to PEP 0009's table by tests/test_contract_by_type.py. A type
 # missing from it has no outside: a passive part or one inside another, described by its inside and generic part only.
 CONTRACT_OF = {part_type: contract.key for part_type, contract in CONTRACT_BY_TYPE.items()}
 
@@ -916,6 +919,11 @@ def _runnable(found: dict[str, Found]) -> dict[str, dict[str, tuple[str, str]]]:
     for name, rungs in explicit.items():
         runnable.setdefault(name, rungs)
     return runnable
+
+
+def drivers_github(path: PurePosixPath) -> str:
+    """A file of robot_drivers on GitHub (the part outsides live there since docs/peps/0014)."""
+    return f"{DRIVERS_GITHUB}/blob/main/{path.as_posix()}"
 
 
 def github(path: PurePosixPath, fragment: str = "") -> str:
@@ -1073,7 +1081,7 @@ NO_OUTSIDE_WHY = {
 
 # WHY a line per contract on who answers it (Zach, 2026-12-10: "there's no mention of the drivers ... A generic driver
 # is what you need so that you can use it even without like a specific manufacturer's driver. Yeah, very important"):
-# the stock generic driver of robot_models.interfaces.generic where one exists (docs/peps/0012), else the Ideal part
+# the stock generic driver of robot_drivers.generic where one exists (docs/peps/0012), else the Ideal part
 # that still steps its models directly (PEP 0012 "Not done"). Checked against the modules at build time.
 GENERIC_DRIVER_OF = {"servo": "GenericServo", "camera/rgb": "GenericCamera", "camera/rgbd": "GenericCamera"}
 STEPS_DIRECTLY = "by stepping its models directly"
@@ -1087,28 +1095,28 @@ IDEAL_PART_OF = {
 
 def drivers_line(contract, out: PurePosixPath) -> str:
     """One line: which drivers answer this contract, the stock generic one first."""
-    from robot_models.interfaces import generic, ideal  # noqa: PLC0415
+    from robot_drivers import generic, ideal  # noqa: PLC0415
 
     pep_0012 = link("PEP 0012", relative(out, PurePosixPath(
         "docs/peps/0012-every-part-type-has-one-stock-generic-driver.md")))
     vendors = f"vendor drivers ({code('driver_<maker>', False)} packages) answer the same contract"
-    source = PurePosixPath("src/robot_models/interfaces/generic.py")
+    source = PurePosixPath("src/robot_drivers/generic.py")
     name = GENERIC_DRIVER_OF.get(contract.key)
     if name is not None:
         cls = getattr(generic, name)  # raises when the class is renamed: the page must not name a driver that is gone
         kinds = getattr(cls, "KINDS", None)
         if kinds is not None and contract.key.split("/")[-1] not in kinds:
             raise ValueError(f"{name} makes {kinds}, not {contract.key}: fix GENERIC_DRIVER_OF")
-        return (f"**Drivers.** The stock generic driver {link(code(name, False), github(source))} answers "
+        return (f"**Drivers.** The stock generic driver {link(code(name, False), drivers_github(source))} answers "
                 f"{code(contract.key, False)} over any model, with a textbook firmware and no vendor ({pep_0012}); "
                 f"{vendors}, the generic driver with the vendor's firmware copied in.")
     ideal_name, how = IDEAL_PART_OF.get(contract.key, (None, ""))
     if ideal_name is None:
         raise KeyError(f"{contract.key}: name its generic driver or ideal part in GENERIC_DRIVER_OF / IDEAL_PART_OF")
     getattr(ideal, ideal_name)
-    ideal_source = PurePosixPath("src/robot_models/interfaces/ideal.py")
+    ideal_source = PurePosixPath("src/robot_drivers/ideal.py")
     return (f"**Drivers.** No stock generic driver for {code(contract.key, False)} yet ({pep_0012}): "
-            f"{link(code(ideal_name, False), github(ideal_source))} answers it {how}; "
+            f"{link(code(ideal_name, False), drivers_github(ideal_source))} answers it {how}; "
             f"{vendors}.")
 
 
@@ -1162,7 +1170,7 @@ def outside_section(type_: str, out: PurePosixPath) -> list[str]:
 
     from robot_msgs.std.diagnostic_record import MODES  # noqa: PLC0415
 
-    from robot_models.interfaces import CONTRACTS  # noqa: PLC0415
+    from robot_drivers import CONTRACTS  # noqa: PLC0415
     from robot_models.interfaces.core import Part, UtilityResult  # noqa: PLC0415
 
     pep_0005 = link("PEP 0005", relative(out, PurePosixPath("docs/peps/0005-part-outsides.md")))
@@ -1182,8 +1190,8 @@ def outside_section(type_: str, out: PurePosixPath) -> list[str]:
     lines = [
         (f"What a driver of this type ({code(type_, False)}) offers the rest of the robot: the contract "
          f"{code(contract.key, False)}, "
-         f"{code('robot_models.interfaces.' + contract.protocol.__name__, False)} (defined in "
-         f"{link(code(source.as_posix(), False), github(source))}), read from the code's {code('Contract', False)} "
+         f"{code('robot_drivers.' + contract.protocol.__name__, False)} (defined in "
+         f"{link(code('robot_drivers/' + source.as_posix(), False), drivers_github(source))}), read from the code's {code('Contract', False)} "
          f"record. Input ports on the left, output ports on the right, each labelled with the robot_msgs type it "
          f"carries. Spec: {pep_0005}."),
         "",

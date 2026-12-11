@@ -664,7 +664,7 @@ Variants on rung M5: [`M5.dcmotor`](#rung-m5-dcmotor), [`M5.envelope`](#rung-m5-
 
 # Outside
 
-What a driver of this type (`integrated_servo`) offers the rest of the robot: the contract `servo`, `robot_models.interfaces.Servo` (defined in [`src/robot_models/interfaces/servo.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/interfaces/servo.py)), read from the code's `Contract` record. Input ports on the left, output ports on the right, each labelled with the robot_msgs type it carries. Spec: [PEP 0005](../../peps/0005-part-outsides.md).
+What a driver of this type (`integrated_servo`) offers the rest of the robot: the contract `servo`, `robot_drivers.Servo` (defined in [`robot_drivers/src/robot_drivers/servo.py`](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/servo.py)), read from the code's `Contract` record. Input ports on the left, output ports on the right, each labelled with the robot_msgs type it carries. Spec: [PEP 0005](../../peps/0005-part-outsides.md).
 
 ```mermaid
 flowchart LR
@@ -687,7 +687,7 @@ flowchart LR
 
 Calls: `read`, `status`, `diagnostics`, `settings`, `configure`, `utilities`, `run`, `close`, `command`.
 
-**Drivers.** The stock generic driver [`GenericServo`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/interfaces/generic.py) answers `servo` over any model, with a textbook firmware and no vendor ([PEP 0012](../../peps/0012-every-part-type-has-one-stock-generic-driver.md)); vendor drivers (`driver_<maker>` packages) answer the same contract, the generic driver with the vendor's firmware copied in.
+**Drivers.** The stock generic driver [`GenericServo`](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/generic.py) answers `servo` over any model, with a textbook firmware and no vendor ([PEP 0012](../../peps/0012-every-part-type-has-one-stock-generic-driver.md)); vendor drivers (`driver_<maker>` packages) answer the same contract, the generic driver with the vendor's firmware copied in.
 
 ## Command (in)
 

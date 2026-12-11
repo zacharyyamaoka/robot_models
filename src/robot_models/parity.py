@@ -14,7 +14,7 @@ A backend is one way of running an integrated servo (``BACKENDS``):
 - ``mujoco``: torque tapes, one hinge of a ``robot_models.mujoco_world.MujocoWorld`` (the ``mujoco`` extra, imported
   only when this backend runs): M0.ideal and M2.coulomb_viscous.
 - ``kinematic``: position tapes, position = command: M0.ideal.
-- ``mock``: position tapes, ``interfaces/ideal.py`` ``IdealServo`` (the contract's behaviour): M0.ideal.
+- ``mock``: position tapes, robot_drivers' ``IdealServo`` (needs robot-drivers installed) (the contract's behaviour): M0.ideal.
 
 Every backend is fed the same part (default ``generic("integrated_servo")``, the hidden truth); a ``Backend`` may
 override some of its values for itself only, which is how the ruler proves it can fail (friction doubled is red).
@@ -207,7 +207,9 @@ def _run_mock(tape: CommandTape, values: Mapping[str, Any]) -> tuple[float, ...]
     import numpy as np  # noqa: PLC0415
     from robot_msgs.control import ServoCommand  # noqa: PLC0415
 
-    from robot_models.interfaces.ideal import IdealServo  # noqa: PLC0415
+    # WHY lazy and from robot_drivers (docs/peps/0014): the mock backend IS the servo outside's M0 behaviour, which moved
+    # there; robot_models never needs robot_drivers until someone runs this one backend.
+    from robot_drivers.ideal import IdealServo  # noqa: PLC0415
 
     options: dict[str, float] = {"period_s": tape.dt_s}
     # WHY the part's top speed: the mock is fed the same part as every other backend; it rate-limits at it.

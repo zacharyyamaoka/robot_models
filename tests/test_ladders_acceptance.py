@@ -1273,10 +1273,17 @@ def test_every_module_imports_in_a_fresh_interpreter():
     """Strengthens test_import_direction: a relative import that resolves nowhere passes an AST scan, not an import."""
     extras = {"homing/contact.py", "homing/cad_bundle.py"}
     have_extras = all(importlib.util.find_spec(name) for name in ("coal", "trimesh"))
+    # WHY (docs/peps/0014): the outsides' old module paths are aliases of robot_drivers'; without it they refuse by design
+    aliases = set()
+    if importlib.util.find_spec("robot_drivers") is None:
+        from robot_models.interfaces._moved import MOVED_MODULES
+
+        aliases = {f"interfaces/{name}.py" for name in MOVED_MODULES}
     names = []
     for path in sorted(SRC.rglob("*.py")):
         rel = path.relative_to(SRC.parent)
-        if "__pycache__" in rel.parts or (rel.relative_to("robot_models").as_posix() in extras and not have_extras):
+        if "__pycache__" in rel.parts or (rel.relative_to("robot_models").as_posix() in extras and not have_extras) \
+                or rel.relative_to("robot_models").as_posix() in aliases:
             continue
         parts = rel.with_suffix("").parts
         names.append(".".join(parts[:-1] if parts[-1] == "__init__" else parts))

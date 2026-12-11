@@ -256,7 +256,7 @@ Variants on rung M3: [`M3.rolling_shutter`](#rung-m3-rolling_shutter).
 
 # Outside
 
-What a driver of this type (`camera`) offers the rest of the robot: the contract `camera/rgb`, `robot_models.interfaces.Camera` (defined in [`src/robot_models/interfaces/camera.py`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/interfaces/camera.py)), read from the code's `Contract` record. Input ports on the left, output ports on the right, each labelled with the robot_msgs type it carries. Spec: [PEP 0005](../../peps/0005-part-outsides.md).
+What a driver of this type (`camera`) offers the rest of the robot: the contract `camera/rgb`, `robot_drivers.Camera` (defined in [`robot_drivers/src/robot_drivers/camera.py`](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/camera.py)), read from the code's `Contract` record. Input ports on the left, output ports on the right, each labelled with the robot_msgs type it carries. Spec: [PEP 0005](../../peps/0005-part-outsides.md).
 
 ```mermaid
 flowchart LR
@@ -279,7 +279,7 @@ flowchart LR
 
 Calls: `read`, `status`, `diagnostics`, `settings`, `configure`, `utilities`, `run`, `close`, `camera_info`.
 
-**Drivers.** The stock generic driver [`GenericCamera`](https://github.com/zacharyyamaoka/robot_models/blob/main/src/robot_models/interfaces/generic.py) answers `camera/rgb` over any model, with a textbook firmware and no vendor ([PEP 0012](../../peps/0012-every-part-type-has-one-stock-generic-driver.md)); vendor drivers (`driver_<maker>` packages) answer the same contract, the generic driver with the vendor's firmware copied in.
+**Drivers.** The stock generic driver [`GenericCamera`](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/generic.py) answers `camera/rgb` over any model, with a textbook firmware and no vendor ([PEP 0012](../../peps/0012-every-part-type-has-one-stock-generic-driver.md)); vendor drivers (`driver_<maker>` packages) answer the same contract, the generic driver with the vendor's firmware copied in.
 
 ## Command (in)
 

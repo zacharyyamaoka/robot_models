@@ -58,7 +58,7 @@ diagram. See [Contract](contract.md).
 The filling: it answers the outside contract and runs a firmware.
 
 - **The generic driver** ships here, one per type ([PEP 0012](../peps/0012-every-part-type-has-one-stock-generic-driver.md)):
-  `robot_models.interfaces.generic.GenericServo` (a PD position + velocity loop with feedforward, a settings table of
+  `robot_drivers.generic.GenericServo` (a PD position + velocity loop with feedforward, a settings table of
   max effort, max velocity and a watchdog) and `GenericCamera` (an exposure and gain table, and a developer that turns
   the model's linear colour into rgb8). It is what you run when there is no manufacturer's driver, or no
   manufacturer yet. `IdealServo` and `IdealCamera` are this driver over the M0 models.
@@ -66,8 +66,8 @@ The filling: it answers the outside contract and runs a firmware.
   with the vendor's firmware copied in: its settings keys, clamps, mode machine and faults. It talks robot_msgs on the
   outside and the vendor's types (moteus SDK, pyrealsense2, V4L2) on the inside.
 
-Both are held by the same rulers: `robot_models.interfaces.driver_spec.DriverSpec` +
-`robot_models.interfaces.driver_rulers.DriverRulers` run the conformance suite on the outside and on the inner seam.
+Both are held by the same rulers: `robot_drivers.driver_spec.DriverSpec` +
+`robot_drivers.driver_rulers.DriverRulers` run the conformance suite on the outside and on the inner seam.
 
 ### 4 · The real device, or its firmware twin
 
@@ -105,7 +105,7 @@ The generic driver over a rigid joint, through the inner contract; no vendor any
 import numpy as np
 from robot_msgs.control import ServoCommand
 
-from robot_models.interfaces.generic import GenericServo
+from robot_drivers.generic import GenericServo
 from robot_models.interfaces.joint_model import joint_model_part
 from robot_models.joint_model import RigidJointModel
 
@@ -157,9 +157,9 @@ imports robot_parts or any driver package (a test holds the first).
 | piece | module | what it does |
 | --- | --- | --- |
 | outside contracts | `robot_models.interfaces` | each driven type's contract: read, command, settings, status, diagnostics, utilities |
-| generic drivers | `robot_models.interfaces.generic` (`GenericServo`, `GenericCamera`) | the stock driver per type: a textbook firmware between the two contracts |
+| generic drivers | `robot_drivers.generic` (`GenericServo`, `GenericCamera`) | the stock driver per type: a textbook firmware between the two contracts |
 | inner contracts | `robot_models.interfaces.joint_model`, `robot_models.interfaces.camera_model` | `JOINT_MODEL` and `CAMERA_MODEL`: what a firmware pushes on |
-| driver rulers | `robot_models.interfaces.driver_spec`, `robot_models.interfaces.driver_rulers` | one record a driver fills; the shared conformance suite it inherits |
+| driver rulers | `robot_drivers.driver_spec`, `robot_drivers.driver_rulers` | one record a driver fills; the shared conformance suite it inherits |
 | the ladders | `robot_models.ladder`, each type's `ladder.py` | each type's parameters (vocabulary) and its models, as data |
 | stock dataclasses | `robot_models.actuators.servo` (`IntegratedServo`, `BldcMotor`, `Gearbox`, `FocController`) | a type's parameters in SI, bound from a datasheet with `from_part` |
 | generic parts | `robot_models.generic` | a default and a range for every parameter of every type |
