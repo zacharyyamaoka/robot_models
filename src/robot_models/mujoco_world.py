@@ -48,7 +48,7 @@ import numpy as np
 from robot_msgs.geometry import Pose
 
 from robot_models.joint_model import JointSnapshot
-from robot_models.sensors.camera_model import PinholeCameraModel, SceneView
+from robot_models.sensors.camera_model import IndexedSceneView, PinholeCameraModel, SceneView
 
 # The joint types a servo can drive, as plain ints (see ``MujocoWorld.joint``).
 ONE_DOF_JOINT_TYPES = (int(mujoco.mjtJoint.mjJNT_HINGE), int(mujoco.mjtJoint.mjJNT_SLIDE))
@@ -341,7 +341,9 @@ class _OpenGLView:
         z_far, z_near = np.float32(far), np.float32(near)
         c_coef = np.float32(-0.5) * (-(z_far + z_near) / (z_far - z_near)) - np.float32(0.5)
         d_coef = np.float32(-0.5) * (-(np.float32(2) * z_far * z_near) / (z_far - z_near))
-        depth = float(d_coef) / (self.depth_buffer[::-1].astype(np.float64) + float(c_coef))
+        depth = self.depth_buffer[::-1].astype(np.float64)
+        depth += float(c_coef)                          # WHY in place (0.9.1): the same two operations, one array
+        np.divide(float(d_coef), depth, out=depth)
         return geom_ids, depth
 
     def close(self) -> None:
@@ -442,10 +444,16 @@ class MujocoScene:
             with self._cache()["ray_lock"]:
                 geom_ids, depth = self._ray_cast(camera, pose)
             self._cache()["last"] = "raycast"
-        hit = (geom_ids >= 0) & (depth > 0.0) & (depth <= self.max_depth_m)
-        geom_ids = np.where(hit, geom_ids, -1)
-        radiance = np.take(self._albedo(), geom_ids, axis=0)   # row -1 of the table is black: no return
-        return SceneView(radiance=radiance, depth_m=np.where(hit, depth, 0.0))
+        hit = geom_ids >= 0
+        hit &= depth > 0.0
+        hit &= depth <= self.max_depth_m
+        miss = np.logical_not(hit, out=hit)
+        # WHY in place: both backends hand back fresh arrays this look owns
+        np.copyto(geom_ids, -1, where=miss)
+        np.copyto(depth, 0.0, where=miss)
+        # WHY indexed (0.9.1): radiance is albedo[geom], row -1 of the table black (no return); render applies the
+        # response to the table and looks up once, the same bytes as on the frame (camera_model.IndexedSceneView)
+        return IndexedSceneView(palette=self._albedo(), index=geom_ids, depth_m=depth)
 
     def close(self) -> None:
         """Free the OpenGL renderers (the ray cast holds nothing to free)."""
@@ -482,6 +490,7 @@ class MujocoScene:
             table[:model.ngeom] = model.geom_rgba[:, :3]
             with_material = model.geom_matid >= 0
             table[:model.ngeom][with_material] = model.mat_rgba[model.geom_matid[with_material], :3]
+            table.flags.writeable = False             # shared by every view's palette
             cache["albedo"] = table
         return cache["albedo"]
 

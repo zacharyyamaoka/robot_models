@@ -52,6 +52,41 @@ class SceneView:
     depth_m: np.ndarray
 
 
+class IndexedSceneView(SceneView):
+    """A ``SceneView`` whose radiance is a lookup: pixel (row, col) shows ``palette[index[row, col]]``.
+
+    ``palette`` (entries, 3) is one radiance per entry (a MuJoCo geom's albedo), ``index`` (height, width) the entry
+    each pixel sees, where -1 is the last entry (``np.take``'s wrap: a black "nothing" row). ``radiance`` is that
+    lookup, built on first read and kept.
+
+    WHY (0.9.1, driver_realsense at load 60+): a scene of flat-coloured surfaces has a handful of distinct radiances, and
+    every per-pixel step after it (the scene's illumination, the sensor's response, the float32 cast) is elementwise, so
+    ``render`` runs them on the palette and looks up once: the same value per pixel, so the same bytes
+    (tests/test_camera_render_parity.py), without three frame-sized float64 passes."""
+
+    def __init__(self, palette: np.ndarray, index: np.ndarray, depth_m: np.ndarray):
+        object.__setattr__(self, "palette", palette)
+        object.__setattr__(self, "index", index)
+        object.__setattr__(self, "depth_m", depth_m)
+
+    @property
+    def radiance(self) -> np.ndarray:  # type: ignore[override]
+        built = self.__dict__.get("_radiance")
+        if built is None:
+            built = np.take(self.palette, self.index, axis=0)
+            object.__setattr__(self, "_radiance", built)
+        return built
+
+    def scaled(self, factor: float) -> IndexedSceneView:
+        """The same view under ``factor`` times the light: ``palette * factor``, so pixel for pixel ``radiance *
+        factor``."""
+        return IndexedSceneView(self.palette * factor, self.index, self.depth_m)
+
+    def __repr__(self) -> str:
+        return (f"IndexedSceneView(palette={self.palette.shape[0]} entries, index={self.index.shape}, "
+                f"depth_m={np.shape(self.depth_m)})")
+
+
 @dataclass(frozen=True)
 class CameraRender:
     """What an ideal sensor reads: ``pixels`` (height, width, 3) in [0, 1] and ``depth_m`` (height, width)."""
@@ -156,12 +191,18 @@ class PinholeCameraModel:
 
     # --- the sensor ----------------------------------------------------------------------------------------------
 
-    def response(self, radiance: np.ndarray, settings: CameraSettings) -> np.ndarray:
-        """Linear radiance -> pixel values in [0, 1] under the settings' exposure time [s] and gain [dB]."""
+    def response(self, radiance: np.ndarray, settings: CameraSettings, dtype: Any = float) -> np.ndarray:
+        """Linear radiance -> pixel values in [0, 1] under the settings' exposure time [s] and gain [dB].
+
+        Computed in float64 whatever ``dtype`` is; ``dtype`` is only what it is stored as (``np.float32``: the float64
+        result rounded once, the same values as ``response(...).astype(np.float32)``, without the float64 frame)."""
         exposure_s = 0.004 if settings.exposure_time is None else float(settings.exposure_time)
         gain_db = 0.0 if settings.gain is None else float(settings.gain)
         scale = exposure_s * self.exposure_response * 10.0 ** (gain_db / 20.0)
-        pixels = np.multiply(radiance, scale, dtype=float)       # one new float64 frame, clipped in place
+        # WHY clipping after the cast is the same as before it: the cast is monotonic and keeps 0 and 1 exact, so
+        # clip(float32(x)) == float32(clip(x)) for every x, NaN included (tests/test_camera_render_parity.py).
+        pixels = np.empty(np.shape(radiance), dtype=dtype)
+        np.multiply(radiance, scale, out=pixels, dtype=float, casting="same_kind")  # float64 product, rounded once
         return np.clip(pixels, 0.0, 1.0, out=pixels)
 
     def _through_lens(self, image: np.ndarray) -> np.ndarray:
@@ -175,11 +216,19 @@ class PinholeCameraModel:
         out[sensor_pixels] = flat[source_pixels]
         return out.reshape(image.shape)
 
-    def render(self, scene: Scene, settings: CameraSettings, camera_pose: Pose | None = None) -> CameraRender:
-        """The ideal sensor's frame of ``scene``: pixels through the lens and the sensor's response, and depth."""
+    def render(self, scene: Scene, settings: CameraSettings, camera_pose: Pose | None = None, *,
+               dtype: Any = float) -> CameraRender:
+        """The ideal sensor's frame of ``scene``: pixels through the lens and the sensor's response, and depth.
+
+        ``dtype`` is how both are stored (default float64); ``np.float32`` gives exactly ``.astype(np.float32)`` of
+        the default frame, the response still computed in float64, at about half the memory traffic."""
         view = scene.look(self, camera_pose)
-        return CameraRender(pixels=self._through_lens(self.response(view.radiance, settings)),
-                            depth_m=self._through_lens(np.asarray(view.depth_m, dtype=float)))
+        if isinstance(view, IndexedSceneView):  # the response per palette entry, then one lookup (same bytes)
+            pixels = np.take(self.response(view.palette, settings, dtype), view.index, axis=0)
+        else:
+            pixels = self.response(view.radiance, settings, dtype)
+        return CameraRender(pixels=self._through_lens(pixels),
+                            depth_m=self._through_lens(np.asarray(view.depth_m, dtype=dtype)))
 
 
 @dataclass(frozen=True)
@@ -296,4 +345,4 @@ def _lens_resampling(width: int, height: int, fx: float, fy: float, cx: float, c
     return sensor_pixels, source_pixels
 
 
-__all__ = ["CameraRender", "IdealScene", "PinholeCameraModel", "Scene", "SceneView"]
+__all__ = ["CameraRender", "IdealScene", "IndexedSceneView", "PinholeCameraModel", "Scene", "SceneView"]

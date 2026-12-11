@@ -96,10 +96,11 @@ class CameraModelBehindContract(ActuatorBase):
         self._frame: RgbdFrame | None = None
 
     def _render(self) -> RgbdFrame:
-        render = self.model.render(self.scene, self._exposure, self._pose)
+        # WHY float32 (0.9.1): the same bytes as the float64 frame cast down (tests/test_camera_render_parity.py)
+        render = self.model.render(self.scene, self._exposure, self._pose, dtype=np.float32)
         header = Header(stamp=self._stamp, frame_id=self._info.header.frame_id)
-        color = Image(data=render.pixels.astype(np.float32), encoding="32FC3", header=header)
-        depth = Image(data=np.asarray(render.depth_m, dtype=np.float32), encoding="32FC1", header=header)
+        color = Image(data=render.pixels, encoding="32FC3", header=header)
+        depth = Image(data=render.depth_m, encoding="32FC1", header=header)
         return RgbdFrame(color=color, depth=depth, header=header)
 
     def _read(self) -> RgbdFrame:

@@ -230,10 +230,11 @@ class SteppedCamera:
 
     def __call__(self, settings: CameraSettings, pose: Pose | None, /, *, dt_s: float) -> RgbdFrame:
         self.time_s += dt_s
-        render = self.model.render(self.scene, settings, pose)
+        # WHY render in float32 (0.9.1): the same bytes as the float64 frame cast down, without the float64 frame
+        render = self.model.render(self.scene, settings, pose, dtype=np.float32)
         header = Header(stamp=self.time_s, frame_id=self.optics.header.frame_id or f"{self.name}_optical")
-        color = Image(data=render.pixels.astype(np.float32), encoding="32FC3", header=header)
-        depth = Image(data=np.asarray(render.depth_m, dtype=np.float32), encoding="32FC1", header=header)
+        color = Image(data=render.pixels, encoding="32FC3", header=header)
+        depth = Image(data=render.depth_m, encoding="32FC1", header=header)
         return RgbdFrame(color=color, depth=depth, header=header)
 
     def reset(self) -> None:

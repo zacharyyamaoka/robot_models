@@ -270,6 +270,8 @@ or velocity loop is firmware, so another mode is refused. In a twin's tick loop 
 they record. A driver declares its inner seam with `DriverSpec(..., inner=lambda: joint_model_part(...))`, and
 `DriverRulers` runs the conformance suite there too.
 
+**0.9.1: the camera model renders with fewer frame-sized passes, byte for byte the same.** A MuJoCo scene's look is an `IndexedSceneView` (each geom's albedo + which geom each pixel sees), so `render` applies the response to the palette and looks up once; `render(..., dtype=np.float32)` rounds the float64 response once instead of storing a float64 frame, and `SteppedCamera` uses it. Main-thread CPU of a 640x480 `SteppedCamera` frame over the sort cell: ray cast 2.7 -> 1.7 ms, OpenGL 4.7 -> 3.4 ms (best of 40, interleaved). `tests/test_camera_render_parity.py` holds every output to the 0.9.0 code's bytes.
+
 **0.9.0: an inner contract is a typed function signature** ([PEP 0013](docs/peps/0013-a-contract-is-a-typed-function-signature-contract.md),
 step 2). `JOINT_MODEL` and `CAMERA_MODEL` are now read off `signatures.joint_model` and `signatures.camera_model`; the
 joint's physics settings are robot_msgs `JointPhysics` (`JointModelSettings` is a deprecated alias); the camera model is
