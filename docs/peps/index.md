@@ -22,3 +22,4 @@ the old one; an old record is never rewritten. New record:
 | [0013](0013-a-contract-is-a-typed-function-signature-contract.md) | A contract is a typed function signature; Contract objects are derived from it | accepted | 2026-12-10 |
 | [0014](0014-the-outside-moved-to-robot-drivers.md) | The part outsides, the generic drivers and the driver rulers moved to robot_drivers; robot_models is the inside | accepted | 2026-12-10 |
 | [0015](0015-the-servo-s-inner-seam-is-current-and.md) | A servo's inner seam is q-axis current (the firmware's last decision), and the inside is a callable model (function or class, + reset) composed from its parts' pure functions | accepted (not built) | 2026-12-11 |
+| [0016](0016-a-part-s-standard-utilities-are-partbase-methods.md) | A part's standard utilities are PartBase methods (check_comms, reboot, identify), and the outside's reset is reboot | proposed | 2026-12-11 |

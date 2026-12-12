@@ -5,7 +5,10 @@ A driver, a twin or an adapter subclasses it and writes only what is its own:
 - `_read()` -> the type's message; `_command(command)` for an actuator (the base checks the names first);
 - `_settings()` -> the settings dataclass as the device reports it now; `_apply(changes)` sets the named fields (raise
   ValueError to refuse; nothing may change then);
-- `_reset()` brings it back at its stored settings; `_identify()` / `_check_comms()` return plain values.
+- `_reboot()` (or, written before docs/peps/0016, `_reset()`) brings it back at its stored settings; `_identify()` /
+  `_check_comms()` return plain values.
+
+Each standard utility is also a public method, `part.check_comms()`, `part.reboot()`, `part.identify()`: `run(name)`.
 
 The base answers `status()` / `diagnostics()` from what it saw (closed -> offline; a raised read -> error ReadFailed), checks
 every `configure` (type, unsupported field, read back), dispatches `run()` with its dry run, and refuses a command that
@@ -103,20 +106,42 @@ class PartBase:
 
     def run(self, name: str, *, dry_run: bool = False) -> UtilityResult:
         offered = {u.name: u for u in self.utilities()}
+        name = _offered_name(name, offered)
         if name not in offered:
             raise KeyError(f"{self.name!r} offers no utility {name!r}; it offers {sorted(offered)}")
         utility = offered[name]
         if dry_run:
             return UtilityResult(name, True, f"would {utility.summary}", dry_run=True)
-        if self._closed and name != "reset":
+        restarts = name in _RESTARTS
+        if self._closed and not restarts:
             return UtilityResult(name, False, f"{self.name!r} is closed")
         try:
             values = getattr(self, f"_{name}")()
         except Exception as error:  # noqa: BLE001  WHY: a utility's failure is its result, not the caller's crash
             return UtilityResult(name, False, f"{type(error).__name__}: {error}")
-        if name == "reset":
+        if restarts:
             self._closed, self._answered, self._fault = False, False, None
         return UtilityResult(name, True, f"{utility.title}: done", values=dict(values or {}))
+
+    # ---- the standard utilities as methods (docs/peps/0016)
+    # WHY public methods on the base (robot_drivers PEP 0008, 2026-12-11): a driver type's protocol declares each standard
+    # utility as a method (`ServoDriver.identify`), so every PartBase driver in every driver_* repo answers it without
+    # an edit. Each is `run(name)`: one path, the one RobotDx and the components call (failure is the result, a closed
+    # part refuses, a reboot reopens it). No public `reset()`: on the inner-model seam `reset()` means "back to the
+    # built sim state" (signatures.InnerModel.reset), a different thing from restarting a device.
+
+    def check_comms(self) -> UtilityResult:
+        return self.run("check_comms")
+
+    def reboot(self) -> UtilityResult:
+        return self.run("reboot")
+
+    def identify(self) -> UtilityResult:
+        return self.run("identify")
+
+    def _reboot(self) -> Any:
+        # WHY the fallback: every driver written before the rename implements `_reset`; it is the same restart.
+        return self._reset()
 
     def _check_comms(self) -> dict[str, Any]:
         started = time.perf_counter()
@@ -153,6 +178,26 @@ class PartBase:
 
     def _reset(self) -> None:
         raise NotImplementedError
+
+
+_RESTARTS = frozenset({"reboot", "reset"})
+"""The utilities that reopen a closed part: `reboot` (a device restart) and `reset` (an inner model back to how it was
+built, and the outside's name for reboot before docs/peps/0016)."""
+
+_ALIASES = {"reset": "reboot", "reboot": "reset"}
+
+
+def _offered_name(name: str, offered: dict[str, Any]) -> str:
+    """The utility `name` runs as on a part offering `offered`: itself when offered; `reset` on a part that now offers
+    `reboot` (deprecated, warns); `reboot` on a part that still offers only `reset` (a driver from before the rename)."""
+    if name in offered or _ALIASES.get(name) not in offered:
+        return name
+    if name == "reset":
+        import warnings  # noqa: PLC0415
+
+        warnings.warn("run('reset') is run('reboot') now (robot_models docs/peps/0016; RobotDx's own `reset` is its "
+                      "recovery ladder)", DeprecationWarning, stacklevel=3)
+    return _ALIASES[name]
 
 
 class ActuatorBase(PartBase):

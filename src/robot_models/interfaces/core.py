@@ -27,8 +27,10 @@ SIDE_EFFECTS = ("query", "interrupts", "changes", "moves")
 """RobotDx's danger classes (io-diagnostics docs/actions-vocabulary-v0.1.md): `query` reads only; `interrupts` stops or
 resets what runs; `changes` writes stored state; `moves` makes hardware move."""
 
-STANDARD_TITLES = {"check_comms": "Check communication", "reset": "Reset…", "identify": "Identify"}
-"""RobotDx's labels for the standard names. Same name, same meaning, same label on every part."""
+STANDARD_TITLES = {"check_comms": "Check communication", "reboot": "Reboot…", "reset": "Reset…", "identify": "Identify"}
+"""RobotDx's labels for the standard names. Same name, same meaning, same label on every part. `reboot` restarts a
+device (a part outside's standard utility since docs/peps/0016); `reset` stays the inner models' "back to how it was
+built" (RobotDx's own `reset` is its recovery ladder, never a driver's)."""
 
 # WHY identify alone may add a bracket: RobotDx's rule ("Identify carries its way in brackets": "Identify (wiggle)").
 _QUALIFIED = re.compile(r"^Identify \([a-z0-9][a-z0-9 ,'-]*\)$")
