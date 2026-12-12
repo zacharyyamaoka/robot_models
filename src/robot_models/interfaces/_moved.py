@@ -23,16 +23,16 @@ MOVED_MODULES = frozenset({
     "driver_spec", "encoder", "generic", "generic_spec", "gripper", "ideal", "page", "pages", "replay", "servo",
     "triggered_camera",
 })
+# WHY no *Settings names (2026-12-11): robot_drivers dropped them for *Config (robot_msgs 0.38); a forwarded old name
+# would only fail one step later with a less clear error.
 MOVED_NAMES = frozenset({
     "CAMERA_FRAMES", "CAMERA_HYPERSPECTRAL", "CAMERA_RGB", "CAMERA_RGBD", "CONTRACTS", "CONVEYOR", "Camera", "Conveyor",
-    "ConveyorSettings", "ENCODER", "Encoder", "EncoderSettings", "GRIPPER", "Gripper", "GripperSettings",
-    "HardwareInterfaceCamera", "HardwareInterfaceServo", "HyperspectralCamera", "IdealCamera", "IdealConveyor",
-    "IdealEncoder", "IdealGripper", "IdealServo", "RgbCamera", "RgbdCamera", "RgbdFrame", "SERVO", "Servo",
-    "ServoConveyor", "ServoEncoder", "ServoGripper", "ServoSettings", "SpectralFrame", "TaggedFrame", "TriggeredCamera",
-    "CAN_BUS", "COMPUTE", "Computer", "ComputerSettings", "ComputerState", "IdealComputer", "ReaderSettings",
-    "COMPUTER_PARTS", "CPU", "MEMORY", "GPU", "FAN", "DISK", "NETWORK_INTERFACE",
-    "IdealCpu", "IdealMemory", "IdealGpu", "IdealFan", "IdealDisk", "IdealNetworkInterface",
-    "GenericCamera", "GenericServo",
+    "ENCODER", "Encoder", "GRIPPER", "Gripper", "HardwareInterfaceCamera", "HardwareInterfaceServo",
+    "HyperspectralCamera", "IdealCamera", "IdealConveyor", "IdealEncoder", "IdealGripper", "IdealServo", "RgbCamera",
+    "RgbdCamera", "RgbdFrame", "SERVO", "Servo", "ServoConveyor", "ServoEncoder", "ServoGripper", "SpectralFrame",
+    "TaggedFrame", "TriggeredCamera", "CAN_BUS", "COMPUTE", "Computer", "ComputerState", "IdealComputer",
+    "COMPUTER_PARTS", "CPU", "MEMORY", "GPU", "FAN", "DISK", "NETWORK_INTERFACE", "IdealCpu", "IdealMemory", "IdealGpu",
+    "IdealFan", "IdealDisk", "IdealNetworkInterface", "GenericCamera", "GenericServo",
 })
 INSTALL = "install robot-drivers (/home/bam/robot_drivers) beside robot-models-lib"
 

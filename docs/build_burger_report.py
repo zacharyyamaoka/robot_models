@@ -49,7 +49,7 @@ contract, physics model">
   <line class="a" x1="380" y1="54" x2="380" y2="80"/>
   <rect class="bun" x="40" y="82" width="680" height="70" rx="30"/>
   <text class="t" x="380" y="110" text-anchor="middle">robot_models OUTSIDE contract (PEP 0005)</text>
-  <text class="s" x="380" y="132" text-anchor="middle">SERVO: ServoCommand → ServoState · CAMERA_RGBD: CameraSettings → RgbdFrame</text>
+  <text class="s" x="380" y="132" text-anchor="middle">SERVO: ServoCommand → ServoState · CAMERA_RGBD: CameraConfig → RgbdFrame</text>
   <line class="a" x1="380" y1="152" x2="380" y2="176"/>
   <rect class="meat" x="40" y="178" width="680" height="56" rx="10"/>
   <text class="t" x="380" y="203" text-anchor="middle">driver package: one API (driver_moteus · driver_realsense · driver_obsbot)</text>

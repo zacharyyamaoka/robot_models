@@ -27,21 +27,21 @@ OUT = ROOT / "reports/part-contracts-2026-11-29.html"
 
 GLANCE = '''\
 import numpy as np
-from robot_msgs.control import ServoCommand
-from robot_msgs.sensor import CameraSettings
-from robot_models.interfaces import IdealCamera, IdealServo, ServoSettings
+from robot_msgs.control import ServoCommand, ServoConfig
+from robot_msgs.sensor import CameraConfig
+from robot_models.interfaces import IdealCamera, IdealServo
 
 servo = IdealServo("hinge")
 servo.read().position
 servo.command(ServoCommand(name=("hinge",), position=np.array([0.01])))
 servo.read().position
-servo.configure(ServoSettings(max_effort=2.0))
+servo.configure(ServoConfig(max_effort=2.0))
 servo.run("identify").values
 [u.title for u in servo.utilities()]
 
 camera = IdealCamera("front", "rgbd")
 type(camera.read()).__name__
-camera.configure(CameraSettings(exposure_time=0.002)).exposure_time
+camera.configure(CameraConfig(exposure_time=0.002)).exposure_time
 hasattr(camera, "command")
 camera.status()
 '''
@@ -117,7 +117,8 @@ def sha(repo: Path) -> str:
 
 
 def build() -> Path:
-    from robot_models.interfaces import Camera, Servo, ServoSettings, Utility
+    from robot_msgs.control import ServoConfig
+    from robot_models.interfaces import Camera, Servo, Utility
     from robot_models.interfaces.adapters import HardwareInterfaceServo
     from robot_models.interfaces.camera import SpectralFrame
     from robot_models.interfaces.conformance import check_configure_refuses, check_reset
@@ -162,18 +163,18 @@ in the implementations (no settings, a fiducial camera, no lens model), listed b
 
 <h2>The five contracts</h2>
 <table class="types"><tr><th>type</th><th>read()</th><th>command()</th><th>settings</th><th>utilities</th></tr>
-<tr><td>servo</td><td>ServoState (one joint)</td><td>ServoCommand</td><td>ServoSettings: max_effort, max_velocity, watchdog_timeout</td><td>check_comms, reset, identify (wiggle)</td></tr>
-<tr><td>camera: rgb / rgbd / hyperspectral</td><td>Image / RgbdFrame / SpectralFrame, + camera_info() → CameraInfo</td><td>none</td><td>robot_msgs CameraSettings</td><td>check_comms, reset, identify (snapshot)</td></tr>
-<tr><td>gripper</td><td>JointState (width m, force N)</td><td>GripperCommand</td><td>GripperSettings: max_effort, speed</td><td>check_comms, reset, identify (twitch)</td></tr>
-<tr><td>conveyor</td><td>JointState (travel m, speed m/s)</td><td>ServoCommand (velocity, NaN position)</td><td>ConveyorSettings: max_speed, acceleration</td><td>check_comms, reset, identify (jog)</td></tr>
-<tr><td>encoder</td><td>JointState (angle rad)</td><td>none</td><td>EncoderSettings: zero_offset, filter_bandwidth</td><td>check_comms, reset</td></tr></table>
+<tr><td>servo</td><td>ServoState (one joint)</td><td>ServoCommand</td><td>ServoConfig: max_effort, max_velocity, watchdog_timeout</td><td>check_comms, reset, identify (wiggle)</td></tr>
+<tr><td>camera: rgb / rgbd / hyperspectral</td><td>Image / RgbdFrame / SpectralFrame, + camera_info() → CameraInfo</td><td>none</td><td>robot_msgs CameraConfig</td><td>check_comms, reset, identify (snapshot)</td></tr>
+<tr><td>gripper</td><td>JointState (width m, force N)</td><td>GripperCommand</td><td>GripperConfig: max_effort, speed</td><td>check_comms, reset, identify (twitch)</td></tr>
+<tr><td>conveyor</td><td>JointState (travel m, speed m/s)</td><td>ServoCommand (velocity, NaN position)</td><td>ConveyorConfig: max_speed, acceleration</td><td>check_comms, reset, identify (jog)</td></tr>
+<tr><td>encoder</td><td>JointState (angle rad)</td><td>none</td><td>EncoderConfig: zero_offset, filter_bandwidth</td><td>check_comms, reset</td></tr></table>
 <p>Every part also answers <code>status()</code>, <code>diagnostics()</code>, <code>utilities()</code>,
 <code>run(name, dry_run=False)</code> and <code>close()</code>. Settings fields are None for "not supported" (read) and
 "leave as is" (configure).</p>
 
 <h2>Code</h2>
 <p>The servo outside (<code>src/robot_models/interfaces/servo.py</code>):</p>
-<pre class="code">{excerpt(ServoSettings)}</pre><pre class="code">{excerpt(Servo)}</pre>
+<pre class="code">{excerpt(ServoConfig)}</pre><pre class="code">{excerpt(Servo)}</pre>
 <p>One camera outside; only the frame type differs (<code>camera.py</code>):</p>
 <pre class="code">{excerpt(Camera)}</pre>
 <pre class="code">{code('CAMERA_FRAMES = {"rgb": Image, "rgbd": RgbdFrame, "hyperspectral": SpectralFrame}')}</pre>
