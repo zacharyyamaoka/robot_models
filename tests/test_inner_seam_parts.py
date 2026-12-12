@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 from robot_msgs.control import JointCommand, ServoCommand
 from robot_msgs.geometry import Pose
-from robot_msgs.sensor import CameraCommand, CameraInfo, CameraSettings, JointState, RgbdFrame
+from robot_msgs.sensor import CameraCommand, CameraInfo, CameraConfig, JointState, RgbdFrame
 
 from robot_models import IntegratedServo
 from robot_models.actuators.servo.joint_models import STEPPABLE, joint_model_of
@@ -243,9 +243,9 @@ def test_the_camera_model_reads_a_float_colour_frame_and_metric_depth():
 
 def test_exposure_moves_the_pixels_and_never_the_depth():
     part = camera()
-    part.command(CameraCommand(settings=CameraSettings(exposure_time=0.001)))
+    part.command(CameraCommand(settings=CameraConfig(exposure_time=0.001)))
     short = part.read()
-    part.command(CameraCommand(settings=CameraSettings(exposure_time=0.002)))
+    part.command(CameraCommand(settings=CameraConfig(exposure_time=0.002)))
     long = part.read()
     assert np.mean(long.color.data) == pytest.approx(2 * np.mean(short.color.data), rel=1e-6)
     assert np.array_equal(long.depth.data, short.depth.data)

@@ -12,7 +12,7 @@ just supports on and off".
 from __future__ import annotations
 
 import pytest
-from robot_msgs.control import SwitchCommand, SwitchSettings, SwitchState
+from robot_msgs.control import SwitchCommand, SwitchConfig, SwitchState
 
 from robot_models.interfaces import INNER_CONTRACTS, SWITCH_MODEL
 from robot_models.interfaces.signatures import (
@@ -32,14 +32,14 @@ OFF = SwitchCommand(name=("lamps",), on=False)
 
 
 def lamps(watchdog_timeout: float = 0.0) -> SteppedSwitch:
-    return SteppedSwitch(switching=SwitchSettings(watchdog_timeout=watchdog_timeout), name="lamps")
+    return SteppedSwitch(switching=SwitchConfig(watchdog_timeout=watchdog_timeout), name="lamps")
 
 
 def test_the_signature_reads_as_a_block():
     block = block_of_signature(switch_model)
     assert block.inputs == (Port("command", SwitchCommand | None),)
     assert block.outputs == (Port("returns", SwitchState),)
-    assert block.settings == (Port("switching", SwitchSettings),)
+    assert block.settings == (Port("switching", SwitchConfig),)
     assert block.clock is not None and block.utilities == ("check_comms", "reset")
     assert SIGNATURES["switch_model"] is switch_model
 
@@ -50,7 +50,7 @@ def test_the_record_is_derived_and_registered_as_an_inner_contract():
     # WHY SwitchCommand and not `SwitchCommand | None`: None is "no command this tick" on the stepped port; a part
     # behind the record is commanded with a SwitchCommand.
     assert (SWITCH_MODEL.command_type, SWITCH_MODEL.read_type, SWITCH_MODEL.settings_type) == (
-        SwitchCommand, SwitchState, SwitchSettings)
+        SwitchCommand, SwitchState, SwitchConfig)
 
 
 def test_stepped_switch_conforms_to_the_signature():
@@ -111,4 +111,4 @@ def test_a_firmware_twin_pushes_on_it_through_the_one_adapter():
     assert inner.mode == "stepped"
     inner.push(ON, dt_s=DT_S)
     assert inner.read().on is True
-    assert inner.settings() == SwitchSettings(watchdog_timeout=2.0)
+    assert inner.settings() == SwitchConfig(watchdog_timeout=2.0)

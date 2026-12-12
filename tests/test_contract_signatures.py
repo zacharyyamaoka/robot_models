@@ -18,7 +18,7 @@ import dataclasses
 import pytest
 from robot_msgs.control import JointCommand
 from robot_msgs.geometry import Pose
-from robot_msgs.sensor import CameraCommand, CameraInfo, CameraSettings, JointState, RgbdFrame
+from robot_msgs.sensor import CameraCommand, CameraInfo, CameraConfig, JointState, RgbdFrame
 
 from robot_models.interfaces import CAMERA_MODEL, JOINT_MODEL, JointModelSettings, joint_model_part
 from robot_models.interfaces.core import Contract
@@ -99,7 +99,7 @@ def test_block_of_joint_model():
 def test_block_of_camera_model_has_two_inputs():
     assert block_of_signature(camera_model, "camera_model") == Block(
         "camera_model",
-        inputs=(Port("settings", CameraSettings), Port("pose", Pose | None)),
+        inputs=(Port("settings", CameraConfig), Port("pose", Pose | None)),
         outputs=(Port("returns", RgbdFrame),),
         settings=(Port("optics", CameraInfo),),
         clock=Port("dt_s", float),

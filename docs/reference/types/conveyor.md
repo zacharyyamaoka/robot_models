@@ -322,10 +322,10 @@ What a driver of this type (`conveyor`) offers the rest of the robot: the contra
 flowchart LR
   part["conveyor<br/>driver contract: conveyor"]
   command_in(["command(command)"]) -->|"ServoCommand"| part
-  configure_in(["configure(changes)"]) -->|"ConveyorSettings"| part
+  configure_in(["configure(changes)"]) -->|"ConveyorConfig"| part
   run_in(["run(name)"]) -->|"check_comms · reset · identify"| part
   part -->|"JointState"| read_out(["read()"])
-  part -->|"ConveyorSettings"| settings_out(["settings()"])
+  part -->|"ConveyorConfig"| settings_out(["settings()"])
   part -->|"str: lifecycle mode"| status_out(["status()"])
   part -->|"DiagnosticRecord"| diagnostics_out(["diagnostics()"])
   part -->|"UtilityResult"| run_out(["run(name) result"])
@@ -396,11 +396,11 @@ Targets for servo `name[i]`, in SI.
 
 ## Settings (in and out)
 
-`configure(changes)` applies and `settings()` returns `ConveyorSettings`, the type's config. A settings field of None means "not supported here" when read, "leave as is" when applied; `configure` returns what reads back.
+`configure(changes)` applies and `settings()` returns `ConveyorConfig`, the type's config. A settings field of None means "not supported here" when read, "leave as is" when applied; `configure` returns what reads back.
 
-### `ConveyorSettings`
+### `ConveyorConfig`
 
-`robot_drivers.conveyor.ConveyorSettings`.
+`robot_drivers.conveyor.ConveyorConfig`.
 
 - `max_speed`: m/s, the belt never runs faster whatever a command asks. - `acceleration`: m/s^2, how fast the belt changes speed.
 

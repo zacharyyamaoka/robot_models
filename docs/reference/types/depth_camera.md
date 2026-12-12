@@ -233,10 +233,10 @@ What a driver of this type (`depth_camera`) offers the rest of the robot: the co
 ```mermaid
 flowchart LR
   part["depth_camera<br/>driver contract: camera/rgbd"]
-  configure_in(["configure(changes)"]) -->|"CameraSettings"| part
+  configure_in(["configure(changes)"]) -->|"CameraConfig"| part
   run_in(["run(name)"]) -->|"check_comms · reset · identify"| part
   part -->|"RgbdFrame"| read_out(["read()"])
-  part -->|"CameraSettings"| settings_out(["settings()"])
+  part -->|"CameraConfig"| settings_out(["settings()"])
   part -->|"CameraInfo"| camera_info_out(["camera_info()"])
   part -->|"str: lifecycle mode"| status_out(["status()"])
   part -->|"DiagnosticRecord"| diagnostics_out(["diagnostics()"])
@@ -295,11 +295,11 @@ A colour image and the depth image registered to it, taken together. `depth` is 
 
 ## Settings (in and out)
 
-`configure(changes)` applies and `settings()` returns `CameraSettings`, the type's config. A settings field of None means "not supported here" when read, "leave as is" when applied; `configure` returns what reads back.
+`configure(changes)` applies and `settings()` returns `CameraConfig`, the type's config. A settings field of None means "not supported here" when read, "leave as is" when applied; `configure` returns what reads back.
 
-### `CameraSettings`
+### `CameraConfig`
 
-`robot_msgs.sensor.camera_settings.CameraSettings`.
+`robot_msgs.sensor.camera_config.CameraConfig`.
 
 Settings in effect for the frames stamped from `header.stamp` on, `header.frame_id` the camera. Every field is `None` when not set or not known.
 

@@ -44,7 +44,7 @@ def test_camera_command_is_deprecated():
 
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        sensor.CameraCommand(settings=sensor.CameraSettings())
+        sensor.CameraCommand(settings=sensor.CameraConfig())
     assert any(issubclass(w.category, DeprecationWarning) for w in caught), "CameraCommand warns it is deprecated"
 
 

@@ -16,7 +16,7 @@ import itertools
 import numpy as np
 import pytest
 from robot_msgs.geometry import Pose
-from robot_msgs.sensor import CameraSettings
+from robot_msgs.sensor import CameraConfig
 
 from robot_models.interfaces.camera_model import camera_model_part
 from robot_models.interfaces.signatures import SteppedCamera
@@ -25,7 +25,7 @@ from robot_models.sensors.camera_model import IdealScene, IndexedSceneView, Pinh
 # ---- the 0.9.0 code, verbatim: the oracles ------------------------------------------------------------------------
 
 
-def response_0_9_0(model: PinholeCameraModel, radiance: np.ndarray, settings: CameraSettings) -> np.ndarray:
+def response_0_9_0(model: PinholeCameraModel, radiance: np.ndarray, settings: CameraConfig) -> np.ndarray:
     exposure_s = 0.004 if settings.exposure_time is None else float(settings.exposure_time)
     gain_db = 0.0 if settings.gain is None else float(settings.gain)
     scale = exposure_s * model.exposure_response * 10.0 ** (gain_db / 20.0)
@@ -33,12 +33,12 @@ def response_0_9_0(model: PinholeCameraModel, radiance: np.ndarray, settings: Ca
     return np.clip(pixels, 0.0, 1.0, out=pixels)
 
 
-def render_0_9_0(model: PinholeCameraModel, view: SceneView, settings: CameraSettings) -> tuple[np.ndarray, np.ndarray]:
+def render_0_9_0(model: PinholeCameraModel, view: SceneView, settings: CameraConfig) -> tuple[np.ndarray, np.ndarray]:
     return (model._through_lens(response_0_9_0(model, view.radiance, settings)),
             model._through_lens(np.asarray(view.depth_m, dtype=float)))
 
 
-def stepped_0_9_0(model: PinholeCameraModel, view: SceneView, settings: CameraSettings) -> tuple[np.ndarray, np.ndarray]:
+def stepped_0_9_0(model: PinholeCameraModel, view: SceneView, settings: CameraConfig) -> tuple[np.ndarray, np.ndarray]:
     pixels, depth_m = render_0_9_0(model, view, settings)
     return pixels.astype(np.float32), np.asarray(depth_m, dtype=np.float32)
 
@@ -103,11 +103,11 @@ def turned(rx_deg: float = 0.0, ry_deg: float = 0.0, rz_deg: float = 0.0, origin
 
 
 SETTINGS = [
-    CameraSettings(),                                         # the defaults: 4 ms, 0 dB
-    CameraSettings(exposure_time=0.0123, gain=6.5),
-    CameraSettings(exposure_time=0.1, gain=24.0),             # saturates most pixels: the clip's upper edge
-    CameraSettings(exposure_time=1e-5, gain=-3.0),            # tiny values: rounding to float32 near zero
-    CameraSettings(gain=12.0),
+    CameraConfig(),                                         # the defaults: 4 ms, 0 dB
+    CameraConfig(exposure_time=0.0123, gain=6.5),
+    CameraConfig(exposure_time=0.1, gain=24.0),             # saturates most pixels: the clip's upper edge
+    CameraConfig(exposure_time=1e-5, gain=-3.0),            # tiny values: rounding to float32 near zero
+    CameraConfig(gain=12.0),
 ]
 LENSES = [
     PinholeCameraModel.ideal(64, 48),
@@ -150,7 +150,7 @@ def test_response_rounds_once_at_every_edge():
                       np.nan, 0.123456789123, 0.25, 1.0 / 3.0])
     generator = np.random.default_rng(3)
     radiance = np.concatenate([edges, generator.random(1000) * 8.0, generator.standard_normal(1000)])
-    for settings in SETTINGS + [CameraSettings(exposure_time=0.004, gain=0.0)]:
+    for settings in SETTINGS + [CameraConfig(exposure_time=0.004, gain=0.0)]:
         with np.errstate(invalid="ignore", over="ignore"):
             old = response_0_9_0(model, radiance, settings)
             same(model.response(radiance, settings), old)

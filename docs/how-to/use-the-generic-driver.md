@@ -27,7 +27,7 @@ print(round(float(servo.read().position[0]), 3))
 # 0.5
 
 print(servo.settings())
-# ServoSettings(max_effort=4.0, max_velocity=2.0, watchdog_timeout=0.1)
+# ServoConfig(max_effort=4.0, max_velocity=2.0, watchdog_timeout=0.1)
 ```
 
 - Each `command()` is one board period (`period_s`, the model's tick by default). `servo.tick()` runs a period on the

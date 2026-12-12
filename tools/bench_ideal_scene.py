@@ -19,7 +19,7 @@ import time
 
 import numpy as np
 from robot_msgs.geometry import Pose
-from robot_msgs.sensor import CameraSettings
+from robot_msgs.sensor import CameraConfig
 
 from robot_models.sensors.camera_model import IdealScene, PinholeCameraModel
 
@@ -49,7 +49,7 @@ def time_frames(work) -> tuple[float, float]:
 
 
 def main() -> int:
-    scene, settings, turned = IdealScene(depth_m=0.5), CameraSettings(exposure_time=0.004, gain=0.0), turned_pose()
+    scene, settings, turned = IdealScene(depth_m=0.5), CameraConfig(exposure_time=0.004, gain=0.0), turned_pose()
     load_before = os.getloadavg()[0]
     print(f"numpy {np.__version__}, {FRAMES} frames each, load average (1 min) {load_before:.1f}")
     print(f"{'size':>11} {'call':>7} {'pose':>7} {'cpu ms':>8} {'wall ms':>8}")

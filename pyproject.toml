@@ -45,7 +45,8 @@ requires-python = ">=3.11"
 # (2026-12-10, PEP 0013 step 2); camera_model's command is CameraSettings + Pose, no longer CameraCommand.
 # WHY >=0.36.0: interfaces.signatures' servo_model takes JointCommand mode "current" (q_axis_current), first
 # released in 0.36.0 (2026-12-11, PEP 0015 step 1).
-dependencies = ["robot-msgs>=0.36.0", "numpy>=1.26"]
+# WHY >=0.37.0: the settings types are named CameraConfig / SwitchConfig (Settings -> Config), first in 0.37.0 (2026-12-11).
+dependencies = ["robot-msgs>=0.37.0", "numpy>=1.26"]
 
 [project.optional-dependencies]
 # WHY coal (the hpp-fcl successor) and trimesh: the exact-mesh first contact of the kinematic homing

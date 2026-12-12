@@ -14,12 +14,12 @@ driver, or the physics under it, is one argument.
 ```mermaid
 flowchart TB
   code["1 · your code<br/>like_keras · RobotDx"]
-  outside["2 · OUTSIDE contract, one per type (PEP 0005)<br/>SERVO: ServoCommand in, ServoState out<br/>CAMERA_RGBD: CameraSettings in, RgbdFrame out"]
+  outside["2 · OUTSIDE contract, one per type (PEP 0005)<br/>SERVO: ServoCommand in, ServoState out<br/>CAMERA_RGBD: CameraConfig in, RgbdFrame out"]
   generic["3 · the stock GENERIC driver (PEP 0012)<br/>GenericServo · GenericCamera<br/>a textbook firmware, no vendor"]
   vendor["3 · a vendor driver<br/>driver_moteus · driver_realsense · driver_obsbot<br/>the generic driver with the vendor's firmware copied in"]
   real["4 · the real device<br/>its physics is the actual world"]
   twin["4 · its firmware twin<br/>a copy of the device's software"]
-  inner["5 · INNER contract (PEP 0011)<br/>JOINT_MODEL: JointCommand (effort) in, JointState out<br/>CAMERA_MODEL: CameraSettings + Pose in, RgbdFrame out"]
+  inner["5 · INNER contract (PEP 0011)<br/>JOINT_MODEL: JointCommand (effort) in, JointState out<br/>CAMERA_MODEL: CameraConfig + Pose in, RgbdFrame out"]
   model["6 · a robot_models model (PEP 0008)<br/>RigidJointModel · servo models · a MuJoCo world<br/>PinholeCameraModel + IdealScene or MujocoScene"]
   code --> outside
   outside --> generic
@@ -84,7 +84,7 @@ What a firmware pushes on ([PEP 0011](../peps/0011-the-inner-seam-between-a-firm
 
 - `JOINT_MODEL`: `JointCommand` with mode `"effort"` in, `JointState` out. Only effort crosses: a position or velocity
   loop is firmware, so it lives above this line.
-- `CAMERA_MODEL`: `CameraSettings` (an exposure) and a `Pose`, two ports, in, `RgbdFrame` (linear float colour, metric depth) out.
+- `CAMERA_MODEL`: `CameraConfig` (an exposure) and a `Pose`, two ports, in, `RgbdFrame` (linear float colour, metric depth) out.
 
 `joint_model_part(...)` and `camera_model_part(...)` put any model behind it. A joint part is also the float
 `JointModel` (`part.step(torque_nm, dt_s)`), the fast path a twin's 1 kHz loop steps; the message is read where it

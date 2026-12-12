@@ -135,7 +135,7 @@ class Contract:
 
 
 def settings_values(settings: Any) -> dict[str, Any]:
-    """Field name -> value of a settings dataclass, without its `header` (robot_msgs CameraSettings carries one)."""
+    """Field name -> value of a settings dataclass, without its `header` (robot_msgs CameraConfig carries one)."""
     return {f.name: getattr(settings, f.name) for f in fields(settings) if f.name != "header"}
 
 

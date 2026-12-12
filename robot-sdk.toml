@@ -90,7 +90,7 @@ symbols = [
 ]
 
 [[consumes]]
-type = "robot_msgs.sensor.CameraSettings"
+type = "robot_msgs.sensor.CameraConfig"
 symbols = [
   "robot_models.interfaces.camera.Camera.configure",
 ]
@@ -155,7 +155,7 @@ symbols = [
 ]
 
 [[produces]]
-type = "robot_msgs.sensor.CameraSettings"
+type = "robot_msgs.sensor.CameraConfig"
 symbols = [
   "robot_models.interfaces.camera.Camera.configure",
   "robot_models.interfaces.camera.Camera.settings",

@@ -19,7 +19,7 @@ function `signatures.joint_model` (docs/peps/0013):
 |---|---|---|
 | read() | ServoState | robot_msgs JointState (position rad, velocity rad/s, effort N.m applied) |
 | command() | ServoCommand (position loop) | robot_msgs JointCommand, mode "effort" only: feedforward_effort is the torque |
-| settings | ServoSettings (the board's) | robot_msgs JointPhysics (the model's physics) |
+| settings | ServoConfig (the board's) | robot_msgs JointPhysics (the model's physics) |
 | utilities | check_comms, reset, identify | check_comms, reset |
 
 One command advances the model one `period_s`; a read never advances it. Any other mode is refused (ValueError, nothing

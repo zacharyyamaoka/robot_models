@@ -200,10 +200,10 @@ What a driver of this type (`encoder`) offers the rest of the robot: the contrac
 ```mermaid
 flowchart LR
   part["encoder<br/>driver contract: encoder"]
-  configure_in(["configure(changes)"]) -->|"EncoderSettings"| part
+  configure_in(["configure(changes)"]) -->|"EncoderConfig"| part
   run_in(["run(name)"]) -->|"check_comms · reset"| part
   part -->|"JointState"| read_out(["read()"])
-  part -->|"EncoderSettings"| settings_out(["settings()"])
+  part -->|"EncoderConfig"| settings_out(["settings()"])
   part -->|"str: lifecycle mode"| status_out(["status()"])
   part -->|"DiagnosticRecord"| diagnostics_out(["diagnostics()"])
   part -->|"UtilityResult"| run_out(["run(name) result"])
@@ -253,11 +253,11 @@ None: a sensor takes settings, never a command.
 
 ## Settings (in and out)
 
-`configure(changes)` applies and `settings()` returns `EncoderSettings`, the type's config. A settings field of None means "not supported here" when read, "leave as is" when applied; `configure` returns what reads back.
+`configure(changes)` applies and `settings()` returns `EncoderConfig`, the type's config. A settings field of None means "not supported here" when read, "leave as is" when applied; `configure` returns what reads back.
 
-### `EncoderSettings`
+### `EncoderConfig`
 
-`robot_drivers.encoder.EncoderSettings`.
+`robot_drivers.encoder.EncoderConfig`.
 
 - `zero_offset`: rad, subtracted from the shaft angle (the reading is angle - zero_offset). - `filter_bandwidth`: Hz, the low-pass on the velocity it reports.
 

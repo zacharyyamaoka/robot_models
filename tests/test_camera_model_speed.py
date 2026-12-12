@@ -14,7 +14,7 @@ import time
 import numpy as np
 import pytest
 from robot_msgs.geometry import Pose
-from robot_msgs.sensor import CameraSettings
+from robot_msgs.sensor import CameraConfig
 
 from robot_models.sensors.camera_model import IdealScene, PinholeCameraModel
 
@@ -110,7 +110,7 @@ def test_a_turned_card_is_the_0_7_0_card(lens, pose):
 
 def test_the_default_card_at_home_is_byte_identical_and_float64():
     camera, scene = PinholeCameraModel.ideal(), IdealScene()
-    settings = CameraSettings(exposure_time=0.004, gain=0.0)
+    settings = CameraConfig(exposure_time=0.004, gain=0.0)
     for pose in (None, scene.camera_pose(), Pose.from_matrix(np.eye(4))):
         view = scene.look(camera, pose)
         assert view.radiance.dtype == np.float64 and view.depth_m.dtype == np.float64

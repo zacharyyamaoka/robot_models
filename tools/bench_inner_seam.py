@@ -109,14 +109,14 @@ def main() -> None:
 
 
 def camera_frames(frames: int = 30) -> None:
-    from robot_msgs.sensor import CameraCommand, CameraSettings
+    from robot_msgs.sensor import CameraCommand, CameraConfig
 
     from robot_models.interfaces.camera_model import camera_model_part
     from robot_models.sensors.camera_model import IdealScene, PinholeCameraModel
 
     model, scene = PinholeCameraModel.ideal(640, 480), IdealScene()
     part = camera_model_part(model, scene)
-    settings = CameraSettings(exposure_time=0.003)
+    settings = CameraConfig(exposure_time=0.003)
 
     def by_model() -> None:
         model.render(scene, settings)

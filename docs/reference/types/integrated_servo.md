@@ -670,10 +670,10 @@ What a driver of this type (`integrated_servo`) offers the rest of the robot: th
 flowchart LR
   part["integrated_servo<br/>driver contract: servo"]
   command_in(["command(command)"]) -->|"ServoCommand"| part
-  configure_in(["configure(changes)"]) -->|"ServoSettings"| part
+  configure_in(["configure(changes)"]) -->|"ServoConfig"| part
   run_in(["run(name)"]) -->|"check_comms · reset · identify"| part
   part -->|"ServoState"| read_out(["read()"])
-  part -->|"ServoSettings"| settings_out(["settings()"])
+  part -->|"ServoConfig"| settings_out(["settings()"])
   part -->|"str: lifecycle mode"| status_out(["status()"])
   part -->|"DiagnosticRecord"| diagnostics_out(["diagnostics()"])
   part -->|"UtilityResult"| run_out(["run(name) result"])
@@ -764,11 +764,11 @@ The simulator's truth for joints `name[i]` at `header.stamp` (s), the instant it
 
 ## Settings (in and out)
 
-`configure(changes)` applies and `settings()` returns `ServoSettings`, the type's config. A settings field of None means "not supported here" when read, "leave as is" when applied; `configure` returns what reads back.
+`configure(changes)` applies and `settings()` returns `ServoConfig`, the type's config. A settings field of None means "not supported here" when read, "leave as is" when applied; `configure` returns what reads back.
 
-### `ServoSettings`
+### `ServoConfig`
 
-`robot_msgs.control.servo_settings.ServoSettings`.
+`robot_msgs.control.servo_config.ServoConfig`.
 
 Settings in effect on one servo from `header.stamp` on, `header.frame_id` the joint (or empty). SI; every field is `None` when not supported (a read) or to leave it as is (a configure).
 

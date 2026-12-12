@@ -50,13 +50,13 @@ Read from `robot_drivers.by_type.CONTRACT_BY_TYPE`; each type page draws its por
 
 | type | command (in) | read (out) | settings | utilities |
 | --- | --- | --- | --- | --- |
-| [`integrated_servo`](../reference/types/integrated_servo.md) | `ServoCommand` | `ServoState` | `ServoSettings` | check_comms, reset, identify |
-| [`conveyor`](../reference/types/conveyor.md) | `ServoCommand` | `JointState` | `ConveyorSettings` | check_comms, reset, identify |
-| [`gripper`](../reference/types/gripper.md) | `GripperCommand` | `JointState` | `GripperSettings` | check_comms, reset, identify |
-| [`camera`](../reference/types/camera.md) | — | `Image` | `CameraSettings` | check_comms, reset, identify |
-| [`depth_camera`](../reference/types/depth_camera.md) | — | `RgbdFrame` | `CameraSettings` | check_comms, reset, identify |
-| [`hyperspectral_camera`](../reference/types/hyperspectral_camera.md) | — | `SpectralFrame` | `CameraSettings` | check_comms, reset, identify |
-| [`encoder`](../reference/types/encoder.md) | — | `JointState` | `EncoderSettings` | check_comms, reset |
+| [`integrated_servo`](../reference/types/integrated_servo.md) | `ServoCommand` | `ServoState` | `ServoConfig` | check_comms, reset, identify |
+| [`conveyor`](../reference/types/conveyor.md) | `ServoCommand` | `JointState` | `ConveyorConfig` | check_comms, reset, identify |
+| [`gripper`](../reference/types/gripper.md) | `GripperCommand` | `JointState` | `GripperConfig` | check_comms, reset, identify |
+| [`camera`](../reference/types/camera.md) | — | `Image` | `CameraConfig` | check_comms, reset, identify |
+| [`depth_camera`](../reference/types/depth_camera.md) | — | `RgbdFrame` | `CameraConfig` | check_comms, reset, identify |
+| [`hyperspectral_camera`](../reference/types/hyperspectral_camera.md) | — | `SpectralFrame` | `CameraConfig` | check_comms, reset, identify |
+| [`encoder`](../reference/types/encoder.md) | — | `JointState` | `EncoderConfig` | check_comms, reset |
 
 Every one of them answers `status()` and `diagnostics()` the same way; no type declares a status or diagnostics message
 of its own yet.
@@ -88,9 +88,9 @@ physics model. That allows us to just switch in and out the model and the driver
 | | outside (`SERVO`, `CAMERA_RGBD`) | inner (`JOINT_MODEL`, `CAMERA_MODEL`) |
 | --- | --- | --- |
 | joint read / command | `ServoState` / `ServoCommand` | `JointState` / `JointCommand`, mode `"effort"` only |
-| joint settings | `ServoSettings` (the board's) | robot_msgs `JointPhysics` (inertia, damping, Coulomb, gravity, armature) |
-| camera read / command | `RgbdFrame` / none | `RgbdFrame` (float colour, metric depth) / `CameraSettings` + `Pose` (two ports) |
-| camera settings | `CameraSettings` | `CameraInfo` (the optics) |
+| joint settings | `ServoConfig` (the board's) | robot_msgs `JointPhysics` (inertia, damping, Coulomb, gravity, armature) |
+| camera read / command | `RgbdFrame` / none | `RgbdFrame` (float colour, metric depth) / `CameraConfig` + `Pose` (two ports) |
+| camera settings | `CameraConfig` | `CameraInfo` (the optics) |
 
 - `robot_models.interfaces.joint_model.joint_model_part(model, name=..., period_s=...)` puts any joint model behind
   `JOINT_MODEL`: `RigidJointModel`, a servo ladder model's `joint_model()`, one joint of a `MujocoWorld`.

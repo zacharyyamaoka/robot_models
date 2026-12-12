@@ -38,9 +38,9 @@ from dataclasses import dataclass
 from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
-from robot_msgs.control import JointCommand, JointPhysics, SwitchCommand, SwitchSettings, SwitchState
+from robot_msgs.control import JointCommand, JointPhysics, SwitchCommand, SwitchConfig, SwitchState
 from robot_msgs.geometry import Pose
-from robot_msgs.sensor import CameraInfo, CameraSettings, Image, JointState, RgbdFrame
+from robot_msgs.sensor import CameraInfo, CameraConfig, Image, JointState, RgbdFrame
 from robot_msgs.std import Header
 
 from robot_models.interfaces.core import Contract, Utility, UtilityResult, settings_changes
@@ -79,9 +79,9 @@ def joint_model(command: JointCommand, /, *, dt_s: float, physics: JointPhysics)
 joint_model.utilities = JOINT_MODEL_UTILITIES  # check_comms, reset
 
 
-def camera_model(settings: CameraSettings, pose: Pose | None, /, *, dt_s: float, optics: CameraInfo) -> RgbdFrame:
+def camera_model(settings: CameraConfig, pose: Pose | None, /, *, dt_s: float, optics: CameraInfo) -> RgbdFrame:
     """The optics and the world in front of them: one exposure and one pose in (None = the scene's own camera), the
-    frame `dt_s` later out. Zach, 2026-12-10: the command type is CameraSettings; the pose is its own port."""
+    frame `dt_s` later out. Zach, 2026-12-10: the command type is CameraConfig; the pose is its own port."""
 
 
 camera_model.utilities = CAMERA_MODEL_UTILITIES  # check_comms, reset
@@ -95,7 +95,7 @@ SWITCH_MODEL_UTILITIES = (
 # WHY a model for a part this simple (robot_drivers PEP 0001: every driver's twin runs on robot_models' standard model
 # for its type) and WHY the watchdog lives in it: the dead-man is the one behaviour a relay-switched halogen has besides
 # on and off, so every twin (robot_drivers' IdealSwitch, driver_iot_relay's) times out the same way.
-def switch_model(command: SwitchCommand | None, /, *, dt_s: float, switching: SwitchSettings) -> SwitchState:
+def switch_model(command: SwitchCommand | None, /, *, dt_s: float, switching: SwitchConfig) -> SwitchState:
     """A relay: on or off as commanded (None = no command this tick), the switch `dt_s` later out. With
     `switching.watchdog_timeout` > 0 it switches off on its own once that long passes with no command; any command is
     the keep-alive; 0 = latched. Zach, 2026-12-03: "its very simple interface just supports on and off"."""
@@ -296,7 +296,7 @@ class SteppedCamera:
         self.model = PinholeCameraModel.from_camera_info(optics)
         self.time_s = 0.0
 
-    def __call__(self, settings: CameraSettings, pose: Pose | None, /, *, dt_s: float) -> RgbdFrame:
+    def __call__(self, settings: CameraConfig, pose: Pose | None, /, *, dt_s: float) -> RgbdFrame:
         self.time_s += dt_s
         # WHY render in float32 (0.9.1): the same bytes as the float64 frame cast down, without the float64 frame
         render = self.model.render(self.scene, settings, pose, dtype=np.float32)
@@ -312,14 +312,14 @@ class SteppedCamera:
 
 class SteppedSwitch:
     """`switch_model` in stepped mode: a relay with its watchdog. The settings (`switching`, robot_msgs
-    SwitchSettings) go to `__init__`; one command or None (no command this tick) and the clock to `__call__`.
+    SwitchConfig) go to `__init__`; one command or None (no command this tick) and the clock to `__call__`.
 
     Any command is the keep-alive: it sets the switch and restarts the watchdog. With `watchdog_timeout` > 0 the switch
     goes off once that long has passed with no command; 0 or None = latched (never times out)."""
 
-    def __init__(self, *, switching: SwitchSettings, name: str = "switch"):
-        if not isinstance(switching, SwitchSettings):
-            raise TypeError(f"a switch model takes robot_msgs SwitchSettings, got {type(switching).__name__}")
+    def __init__(self, *, switching: SwitchConfig, name: str = "switch"):
+        if not isinstance(switching, SwitchConfig):
+            raise TypeError(f"a switch model takes robot_msgs SwitchConfig, got {type(switching).__name__}")
         self.switching, self.name = switching, name
         self.reset()
 

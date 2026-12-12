@@ -4,12 +4,12 @@ The bottom of the camera burger. A camera's firmware twin (the code that runs on
 the depth pipeline, the option table) lives in its driver package; under it sits this model, which says what an ideal
 sensor would read::
 
-    from robot_msgs.sensor import CameraSettings
+    from robot_msgs.sensor import CameraConfig
     from robot_models.sensors.camera_model import IdealScene, PinholeCameraModel
 
     model = PinholeCameraModel.ideal(64, 48)                     # fx = fy = width, principal point at the centre
     scene = IdealScene(depth_m=0.5)                              # IdealCamera's test card, a flat plane 0.5 m away
-    render = model.render(scene, CameraSettings(exposure_time=0.004, gain=0.0))
+    render = model.render(scene, CameraConfig(exposure_time=0.004, gain=0.0))
     print(render.pixels.mean(), render.depth_m.mean())           # ideal pixels in [0, 1] and z-depth in metres
 
 ``Scene`` is what is in front of the lens: ``scene.look(model, camera_pose)`` returns a ``SceneView`` (linear radiance
@@ -36,7 +36,7 @@ from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
 from robot_msgs.geometry import Pose
-from robot_msgs.sensor import CameraInfo, CameraSettings
+from robot_msgs.sensor import CameraInfo, CameraConfig
 from robot_msgs.std import Header
 
 # WHY 1 / 0.004 s: IdealCamera's test card reaches full scale at its default 4 ms exposure and 0 dB.
@@ -191,7 +191,7 @@ class PinholeCameraModel:
 
     # --- the sensor ----------------------------------------------------------------------------------------------
 
-    def response(self, radiance: np.ndarray, settings: CameraSettings, dtype: Any = float) -> np.ndarray:
+    def response(self, radiance: np.ndarray, settings: CameraConfig, dtype: Any = float) -> np.ndarray:
         """Linear radiance -> pixel values in [0, 1] under the settings' exposure time [s] and gain [dB].
 
         Computed in float64 whatever ``dtype`` is; ``dtype`` is only what it is stored as (``np.float32``: the float64
@@ -216,7 +216,7 @@ class PinholeCameraModel:
         out[sensor_pixels] = flat[source_pixels]
         return out.reshape(image.shape)
 
-    def render(self, scene: Scene, settings: CameraSettings, camera_pose: Pose | None = None, *,
+    def render(self, scene: Scene, settings: CameraConfig, camera_pose: Pose | None = None, *,
                dtype: Any = float) -> CameraRender:
         """The ideal sensor's frame of ``scene``: pixels through the lens and the sensor's response, and depth.
 

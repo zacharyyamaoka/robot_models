@@ -15,12 +15,12 @@ driver plugs in between ([system](docs/explanation/system.md)):
 ```mermaid
 flowchart TB
   code["1 · your code<br/>like_keras · RobotDx"]
-  outside["2 · OUTSIDE contract, one per type (robot_models, PEP 0005)<br/>SERVO: ServoCommand in, ServoState out<br/>CAMERA_RGBD: CameraSettings in, RgbdFrame out"]
+  outside["2 · OUTSIDE contract, one per type (robot_models, PEP 0005)<br/>SERVO: ServoCommand in, ServoState out<br/>CAMERA_RGBD: CameraConfig in, RgbdFrame out"]
   generic["3 · the stock GENERIC driver (robot_models, PEP 0012)<br/>GenericServo · GenericCamera<br/>a textbook firmware, no vendor"]
   vendor["3 · a vendor driver<br/>driver_moteus · driver_realsense · driver_obsbot<br/>the generic driver with the vendor's firmware copied in"]
   real["4 · the real device<br/>its physics is the actual world"]
   twin["4 · its firmware twin<br/>a copy of the device's software"]
-  inner["5 · INNER contract (robot_models, PEP 0011)<br/>JOINT_MODEL: JointCommand (effort) in, JointState out<br/>CAMERA_MODEL: CameraSettings + Pose in, RgbdFrame out"]
+  inner["5 · INNER contract (robot_models, PEP 0011)<br/>JOINT_MODEL: JointCommand (effort) in, JointState out<br/>CAMERA_MODEL: CameraConfig + Pose in, RgbdFrame out"]
   model["6 · a robot_models model<br/>RigidJointModel · servo models · a MuJoCo world<br/>PinholeCameraModel + IdealScene or MujocoScene"]
   code --> outside
   outside --> generic
@@ -243,9 +243,9 @@ model sits behind a robot_msgs `Contract`, as a part's outside does ([PEP 0011](
 | | outside (`SERVO`, `CAMERA_RGBD`) | inside (`JOINT_MODEL`, `CAMERA_MODEL`) |
 |---|---|---|
 | joint read / command | `ServoState` / `ServoCommand` | `JointState` / `JointCommand`, mode `"effort"` only |
-| joint settings | `ServoSettings` (the board's) | robot_msgs `JointPhysics` (inertia, damping, Coulomb, gravity, armature) |
-| camera read / command | `RgbdFrame` / none | `RgbdFrame` (float colour, metric depth) / `CameraSettings` + `Pose` (two ports) |
-| camera settings | `CameraSettings` | `CameraInfo` (the optics) |
+| joint settings | `ServoConfig` (the board's) | robot_msgs `JointPhysics` (inertia, damping, Coulomb, gravity, armature) |
+| camera read / command | `RgbdFrame` / none | `RgbdFrame` (float colour, metric depth) / `CameraConfig` + `Pose` (two ports) |
+| camera settings | `CameraConfig` | `CameraInfo` (the optics) |
 
 ```python
 from robot_msgs.control import JointCommand
@@ -277,7 +277,7 @@ they record. A driver declares its inner seam with `DriverSpec(..., inner=lambda
 **0.9.0: an inner contract is a typed function signature** ([PEP 0013](docs/peps/0013-a-contract-is-a-typed-function-signature-contract.md),
 step 2). `JOINT_MODEL` and `CAMERA_MODEL` are now read off `signatures.joint_model` and `signatures.camera_model`; the
 joint's physics settings are robot_msgs `JointPhysics` (`JointModelSettings` is a deprecated alias); the camera model is
-commanded with two ports, `part.command(CameraSettings(...), pose)` (a `CameraCommand` bundle still works, with a
+commanded with two ports, `part.command(CameraConfig(...), pose)` (a `CameraCommand` bundle still works, with a
 `DeprecationWarning`). A generic driver pushes on any model with the signature: a part, a stepped callable or a
 free-running one, one adapter (`InnerModel.of`) picked by what the model is:
 

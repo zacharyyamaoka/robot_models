@@ -50,8 +50,8 @@ from robot_models.interfaces.switch_model import SWITCH_MODEL, SteppedSwitch
 
 INNER_CONTRACTS: dict[str, Contract] = {c.key: c for c in (JOINT_MODEL, CAMERA_MODEL, SWITCH_MODEL)}
 """The inner seams by key: ``joint_model`` (JointCommand effort in, JointState out, JointPhysics settings) and
-``camera_model`` (CameraSettings + Pose in, RgbdFrame out, CameraInfo optics) and ``switch_model`` (SwitchCommand in,
-SwitchState out, SwitchSettings with the watchdog; 0.11). A driver's firmware twin pushes on a model
+``camera_model`` (CameraConfig + Pose in, RgbdFrame out, CameraInfo optics) and ``switch_model`` (SwitchCommand in,
+SwitchState out, SwitchConfig with the watchdog; 0.11). A driver's firmware twin pushes on a model
 through one of these; both are derived from typed function signatures (``interfaces.signatures``, docs/peps/0013)."""
 
 

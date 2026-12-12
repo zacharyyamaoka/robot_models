@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-from robot_msgs.sensor import CameraSettings
+from robot_msgs.sensor import CameraConfig
 
 from robot_models.interfaces import IdealCamera
 from robot_models.sensors.camera_model import CameraRender, IdealScene, PinholeCameraModel, Scene, SceneView
@@ -18,8 +18,8 @@ from robot_models.sensors.camera_model import CameraRender, IdealScene, PinholeC
 
 def test_exposure_changes_the_pixel_mean_but_never_the_depth():
     model, scene = PinholeCameraModel.ideal(64, 48), IdealScene(depth_m=0.7)
-    short = model.render(scene, CameraSettings(exposure_time=0.002, gain=0.0))
-    long = model.render(scene, CameraSettings(exposure_time=0.004, gain=0.0))
+    short = model.render(scene, CameraConfig(exposure_time=0.002, gain=0.0))
+    long = model.render(scene, CameraConfig(exposure_time=0.004, gain=0.0))
     assert isinstance(short, CameraRender)
     assert long.pixels.mean() > short.pixels.mean() * 1.5
     np.testing.assert_array_equal(short.depth_m, long.depth_m)
@@ -29,17 +29,17 @@ def test_exposure_changes_the_pixel_mean_but_never_the_depth():
 def test_the_pixel_response_is_radiance_times_exposure_times_gain_then_clipped():
     model, scene = PinholeCameraModel.ideal(8, 6, exposure_response=250.0), IdealScene()
     view = scene.look(model)
-    rendered = model.render(scene, CameraSettings(exposure_time=0.001, gain=6.0))
+    rendered = model.render(scene, CameraConfig(exposure_time=0.001, gain=6.0))
     expected = np.clip(view.radiance * 0.001 * 250.0 * 10.0 ** (6.0 / 20.0), 0.0, 1.0)
     np.testing.assert_allclose(rendered.pixels, expected, rtol=1e-12)
-    assert model.render(scene, CameraSettings(exposure_time=1.0, gain=24.0)).pixels.max() == 1.0
+    assert model.render(scene, CameraConfig(exposure_time=1.0, gain=24.0)).pixels.max() == 1.0
 
 
 def test_ideal_camera_frames_are_the_model_rendering_the_ideal_scene():
     camera = IdealCamera("front", "rgbd", width=32, height=24, depth_m=0.9)
-    camera.configure(CameraSettings(exposure_time=0.003, gain=2.0))
+    camera.configure(CameraConfig(exposure_time=0.003, gain=2.0))
     frame = camera.read()
-    rendered = PinholeCameraModel.ideal(32, 24).render(IdealScene(depth_m=0.9), CameraSettings(exposure_time=0.003, gain=2.0))
+    rendered = PinholeCameraModel.ideal(32, 24).render(IdealScene(depth_m=0.9), CameraConfig(exposure_time=0.003, gain=2.0))
     level = rendered.pixels[..., 0]
     np.testing.assert_array_equal(frame.color.data[..., 0], np.round(level * 255).astype(np.uint8))
     # and both are IdealCamera's documented card, independently: the 0..1 diagonal ramp x exposure/4 ms x 10^(gain/20)
@@ -114,8 +114,8 @@ def test_a_mujoco_scene_renders_the_shared_world_from_the_named_camera(backend):
     row, col = int(round(block[1])), int(round(block[0]))
     assert view.depth_m[row, col] == pytest.approx(0.45, abs=tolerance)
     np.testing.assert_allclose(view.radiance[row, col], (1.0, 0.0, 0.0))
-    short = model.render(scene, CameraSettings(exposure_time=0.002, gain=0.0))
-    long = model.render(scene, CameraSettings(exposure_time=0.004, gain=0.0))
+    short = model.render(scene, CameraConfig(exposure_time=0.002, gain=0.0))
+    long = model.render(scene, CameraConfig(exposure_time=0.004, gain=0.0))
     assert long.pixels.mean() > short.pixels.mean()
     np.testing.assert_array_equal(long.depth_m, short.depth_m)
 

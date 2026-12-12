@@ -1,7 +1,7 @@
 """PEP 0013 step 2, the builder's own tests beside the frozen acceptance (tests/test_pep0013_step2.py).
 
 - the deprecated names still work and warn (JointModelSettings, a CameraCommand bundle);
-- JOINT_MODEL / CAMERA_MODEL are read off their signatures (camera_model: CameraSettings + pose, two ports);
+- JOINT_MODEL / CAMERA_MODEL are read off their signatures (camera_model: CameraConfig + pose, two ports);
 - `InnerModel.of` picks the adapter by what the model is; the rulers check stepped and free-running models;
 - SteppedCamera renders exactly what the CAMERA_MODEL part renders.
 
@@ -17,7 +17,7 @@ import numpy as np
 import pytest
 from robot_msgs.control import JointCommand, JointPhysics
 from robot_msgs.geometry import Pose
-from robot_msgs.sensor import CameraSettings
+from robot_msgs.sensor import CameraConfig
 
 from robot_models.interfaces import conformance
 from robot_models.interfaces.camera_model import CAMERA_MODEL, camera_model_part
@@ -56,17 +56,17 @@ def test_a_camera_command_bundle_still_drives_the_camera_part_with_a_warning():
     bundled, ported = (camera_model_part(PinholeCameraModel.ideal(), IdealScene()) for _ in range(2))
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", DeprecationWarning)  # robot_msgs' own warning on building one
-        command = CameraCommand(settings=CameraSettings(exposure_time=0.002))
+        command = CameraCommand(settings=CameraConfig(exposure_time=0.002))
     with pytest.warns(DeprecationWarning, match="two ports"):
         bundled.command(command)
-    ported.command(CameraSettings(exposure_time=0.002), None)
+    ported.command(CameraConfig(exposure_time=0.002), None)
     assert np.array_equal(bundled.read().color.data, ported.read().color.data)
 
 
 def test_the_camera_part_refuses_a_pose_that_is_not_a_pose():
     part = camera_model_part(PinholeCameraModel.ideal(), IdealScene())
     with pytest.raises(ValueError):
-        part.command(CameraSettings(), "not a pose")
+        part.command(CameraConfig(), "not a pose")
 
 
 # ------------------------------------------------------------------------------------ records from signatures
@@ -78,7 +78,7 @@ def test_the_inner_records_carry_their_signatures():
 
 
 def test_camera_models_command_is_camera_settings_with_the_pose_beside_it():
-    assert CAMERA_MODEL.command_type is CameraSettings
+    assert CAMERA_MODEL.command_type is CameraConfig
     ports = [port.name for port in block_of_signature(CAMERA_MODEL.signature).inputs]
     assert ports == ["settings", "pose"]
 
@@ -128,8 +128,8 @@ def test_stepped_camera_renders_what_the_camera_part_renders():
     turned = Pose.from_matrix(np.array([[math.cos(0.1), 0.0, math.sin(0.1), 0.0], [0.0, 1.0, 0.0, 0.0],
                                         [-math.sin(0.1), 0.0, math.cos(0.1), 0.0], [0.0, 0.0, 0.0, 1.0]]))
     for exposure_s, pose in ((0.001, None), (0.004, None), (0.002, turned)):
-        frame = stepped(CameraSettings(exposure_time=exposure_s), pose, dt_s=1 / 30)
-        part.command(CameraSettings(exposure_time=exposure_s), pose)
+        frame = stepped(CameraConfig(exposure_time=exposure_s), pose, dt_s=1 / 30)
+        part.command(CameraConfig(exposure_time=exposure_s), pose)
         theirs = part.read()
         assert np.array_equal(frame.color.data, theirs.color.data)
         assert np.array_equal(frame.depth.data, theirs.depth.data)

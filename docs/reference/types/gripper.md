@@ -258,10 +258,10 @@ What a driver of this type (`gripper`) offers the rest of the robot: the contrac
 flowchart LR
   part["gripper<br/>driver contract: gripper"]
   command_in(["command(command)"]) -->|"GripperCommand"| part
-  configure_in(["configure(changes)"]) -->|"GripperSettings"| part
+  configure_in(["configure(changes)"]) -->|"GripperConfig"| part
   run_in(["run(name)"]) -->|"check_comms · reset · identify"| part
   part -->|"JointState"| read_out(["read()"])
-  part -->|"GripperSettings"| settings_out(["settings()"])
+  part -->|"GripperConfig"| settings_out(["settings()"])
   part -->|"str: lifecycle mode"| status_out(["status()"])
   part -->|"DiagnosticRecord"| diagnostics_out(["diagnostics()"])
   part -->|"UtilityResult"| run_out(["run(name) result"])
@@ -322,11 +322,11 @@ Block until the gripper applies the requested aperture (m) and effort cap (N).
 
 ## Settings (in and out)
 
-`configure(changes)` applies and `settings()` returns `GripperSettings`, the type's config. A settings field of None means "not supported here" when read, "leave as is" when applied; `configure` returns what reads back.
+`configure(changes)` applies and `settings()` returns `GripperConfig`, the type's config. A settings field of None means "not supported here" when read, "leave as is" when applied; `configure` returns what reads back.
 
-### `GripperSettings`
+### `GripperConfig`
 
-`robot_drivers.gripper.GripperSettings`.
+`robot_drivers.gripper.GripperConfig`.
 
 - `max_effort`: N, the grip force cap the gripper never exceeds whatever a command asks. - `speed`: m/s, how fast the jaws open and close.
 

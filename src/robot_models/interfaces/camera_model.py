@@ -1,11 +1,11 @@
 """The INNER seam of a camera: the contract between a camera's firmware twin and the physics model under it.
 
-    from robot_msgs.sensor import CameraSettings
+    from robot_msgs.sensor import CameraConfig
     from robot_models.interfaces.camera_model import CAMERA_MODEL, camera_model_part
     from robot_models.sensors.camera_model import IdealScene, PinholeCameraModel
 
     part = camera_model_part(PinholeCameraModel.ideal(), IdealScene(), name="overhead")
-    part.command(CameraSettings(exposure_time=0.002), None)  # one frame, at this exposure and pose (None: the scene's)
+    part.command(CameraConfig(exposure_time=0.002), None)  # one frame, at this exposure and pose (None: the scene's)
     frame = part.read()                         # robot_msgs RgbdFrame: colour 32FC3 in [0, 1], depth 32FC1 m (0 = none)
     part.settings()                             # robot_msgs CameraInfo: the optics
     part.configure(part.settings().scaled(0.5)) # new optics: the next frame is rendered through them
@@ -17,8 +17,8 @@ derived from the typed function `signatures.camera_model` (docs/peps/0013):
 | | outside (CAMERA_RGBD) | inside (CAMERA_MODEL) |
 |---|---|---|
 | read() | RgbdFrame (what the device sends) | robot_msgs RgbdFrame: the ideal sensor, linear float colour + metric depth |
-| command() | none | two ports: robot_msgs CameraSettings (the exposure) + the optical frame's Pose (None = the scene's own camera) |
-| settings | CameraSettings (exposure, gain...) | robot_msgs CameraInfo (the optics: size, k, plumb_bob d) |
+| command() | none | two ports: robot_msgs CameraConfig (the exposure) + the optical frame's Pose (None = the scene's own camera) |
+| settings | CameraConfig (exposure, gain...) | robot_msgs CameraInfo (the optics: size, k, plumb_bob d) |
 | utilities | check_comms, reset, identify | check_comms, reset |
 
 One command renders one frame (it advances one frame period); a read returns the latest frame and never advances. The
@@ -34,7 +34,7 @@ from typing import Any, ClassVar, Protocol, runtime_checkable
 
 import numpy as np
 from robot_msgs.geometry import Pose
-from robot_msgs.sensor import CameraInfo, CameraSettings, Image, RgbdFrame
+from robot_msgs.sensor import CameraInfo, CameraConfig, Image, RgbdFrame
 from robot_msgs.std import Header
 
 from robot_models.interfaces.base import ActuatorBase
@@ -50,7 +50,7 @@ DEFAULT_FRAME_RATE_HZ = 30.0
 class CameraModelPart(Part, Protocol):
     def read(self) -> RgbdFrame: ...
 
-    def command(self, settings: CameraSettings, pose: Pose | None = None, /) -> None: ...
+    def command(self, settings: CameraConfig, pose: Pose | None = None, /) -> None: ...
 
     def settings(self) -> CameraInfo: ...
 
@@ -60,8 +60,8 @@ class CameraModelPart(Part, Protocol):
 CHECK_COMMS, RESET = CAMERA_MODEL_UTILITIES
 UTILITIES = CAMERA_MODEL_UTILITIES
 
-# WHY derived, and CameraSettings the command type with the pose beside it (PEP 0013 step 2; Zach, 2026-12-10: "the
-# command type is CameraSettings"): the signature is the one declaration; CameraCommand, the bundle, is deprecated.
+# WHY derived, and CameraConfig the command type with the pose beside it (PEP 0013 step 2; Zach, 2026-12-10: "the
+# command type is CameraConfig"): the signature is the one declaration; CameraCommand, the bundle, is deprecated.
 CAMERA_MODEL = contract_from_signature(camera_model, protocol=CameraModelPart, command_port="settings")
 
 
@@ -78,7 +78,7 @@ class CameraModelBehindContract(ActuatorBase):
     """A `PinholeCameraModel` looking at a `Scene`, behind CAMERA_MODEL (build it with `camera_model_part`)."""
 
     settings_type = CameraInfo
-    command_type = CameraSettings
+    command_type = CameraConfig
     UTILITIES: ClassVar[tuple[Utility, ...]] = UTILITIES
 
     def __init__(self, model: PinholeCameraModel, scene: Scene, *, name: str = "camera",
@@ -91,7 +91,7 @@ class CameraModelBehindContract(ActuatorBase):
         self._built_model = model
         self._built_info = model.camera_info(frame_id=f"{name}_optical")
         self.model, self._info = self._built_model, self._built_info
-        self._exposure, self._pose = CameraSettings(), None
+        self._exposure, self._pose = CameraConfig(), None
         self._stamp = 0.0
         self._frame: RgbdFrame | None = None
 
@@ -108,7 +108,7 @@ class CameraModelBehindContract(ActuatorBase):
             self._frame = self._render()
         return self._frame
 
-    def command(self, settings: CameraSettings, pose: Pose | None = None, /) -> None:
+    def command(self, settings: CameraConfig, pose: Pose | None = None, /) -> None:
         """One frame at this exposure and pose (None: the scene's own camera): it advances one frame period."""
         if self._closed:
             raise RuntimeError(f"{self.name!r} is closed")
@@ -117,8 +117,8 @@ class CameraModelBehindContract(ActuatorBase):
             warnings.warn("camera_model's command is two ports, command(settings, pose); a CameraCommand bundle is "
                           "deprecated (robot_models 0.9.0, docs/peps/0013)", DeprecationWarning, stacklevel=2)
             settings, pose = settings.settings, settings.pose
-        if not isinstance(settings, CameraSettings):
-            raise ValueError(f"{self.name!r} takes CameraSettings (and a Pose or None), got {type(settings).__name__}")
+        if not isinstance(settings, CameraConfig):
+            raise ValueError(f"{self.name!r} takes CameraConfig (and a Pose or None), got {type(settings).__name__}")
         if pose is not None and not isinstance(pose, Pose):
             raise ValueError(f"{self.name!r} takes a robot_msgs Pose or None as its pose, got {type(pose).__name__}")
         frame_rate = settings.frame_rate or self.frame_rate_hz
@@ -139,7 +139,7 @@ class CameraModelBehindContract(ActuatorBase):
 
     def _reset(self) -> None:
         self.model, self._info = self._built_model, self._built_info
-        self._exposure, self._pose = CameraSettings(), None
+        self._exposure, self._pose = CameraConfig(), None
         self._frame = None
 
     def _check_comms(self) -> dict[str, Any]:
